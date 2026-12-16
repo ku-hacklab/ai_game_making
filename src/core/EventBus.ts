@@ -6,7 +6,8 @@ export type TelegraphColor = 'GOLD' | 'CRIMSON' | 'CYAN';
 
 export interface EventMap {
   // Audio & Music
-  'audio:music': { state: 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH'; zoneId?: number };
+  'audio:music': { state: 'SILENCE' | 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH'; zoneId?: number };
+  'audio:muffle': { active: boolean; cutoffHz?: number };
   'audio:sfx': {
     name:
       | 'swing'
@@ -46,7 +47,12 @@ export interface EventMap {
       | 'impact_heavy'
       | 'impact_ultimate'
       | 'sonic_boom'
-      | 'eclipse_pinch';
+      | 'eclipse_pinch'
+      | 'bird_chirp'
+      | 'rumble'
+      | 'explosion'
+      | 'door_step'
+      | 'wisp_chime';
     intensity?: number;
     pitch?: number;
   };
@@ -77,6 +83,7 @@ export interface EventMap {
   'boss:defeated': { id: string };
   'story:subtitle': { speaker?: string; text: string; duration: number; color?: string };
   'story:letterbox': { active: boolean };
+  'story:skipProgress': { visible: boolean; progress: number };
   'story:prompt': { visible: boolean; key?: string; text?: string; highlight?: boolean };
   'story:objective': { text: string };
   'story:zoneChanged': { zoneId: number; name: string };

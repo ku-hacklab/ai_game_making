@@ -8,19 +8,25 @@ import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
 import { createSacredRuneMaterial } from '../shaders/SpellShaders';
 import { DIALOGUE } from './DialogueScript';
+import { CutsceneDirector } from './CutsceneDirector';
+import { PrologueHouse, TrainingDummy } from './PrologueHouse';
+import { buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 import { ZONES } from '../world/WorldMapConfig';
 
 export type StoryStage =
   | 'TITLE'
-  | 'ACT0_MORNING'
-  | 'ACT0_SPARRING_COMBO'
-  | 'ACT0_SPARRING_DODGE'
-  | 'ACT0_SPARRING_PARRY'
-  | 'ACT0_CATACLYSM'
-  | 'ACT0_WARDROBE'
-  | 'ACT1_AWAKENING'
+  | 'PROLOGUE_WAKE_CS'
+  | 'PROLOGUE_HOUSE_FREE'
+  | 'PROLOGUE_DOOR_TRANSITION'
+  | 'PROLOGUE_YARD_TALK'
+  | 'PROLOGUE_TRAIN_COMBO'
+  | 'PROLOGUE_TRAIN_DODGE'
+  | 'PROLOGUE_TRAIN_PARRY'
+  | 'PROLOGUE_RETURN_HOME'
+  | 'PROLOGUE_DRAGON_CS'
+  | 'PROLOGUE_RUINS_CS'
   | 'JOURNEY'
   | 'WING_AWAKENING_CS'
   | 'CLIMAX_TWIST'
@@ -28,11 +34,19 @@ export type StoryStage =
   | 'ENDING_ORBIT'
   | 'FREE_ROAM';
 
+// Module-level scratch vectors (ZERO allocations in frame loop!)
+const _csCamPos = new THREE.Vector3();
+const _csCamLook = new THREE.Vector3();
+const _vfxPos = new THREE.Vector3();
+const _titleOrbitCenter = new THREE.Vector3(0, 6.2, 140);
+
 /**
  * Orchestrates the entire narrative arc:
- * Act 0 Golden Morning -> Mother & Father 3-Move Sparring -> Ignis Rex Cataclysm ->
- * 1st-Person Wardrobe POV -> Act 1 Ashes Awakening -> Boss Intros -> Wing Awakening ->
- * Parents' Sacrifice Twist -> HOLD [T] Chrono Rebirth -> Twin-Feather Final Orbit & Free Roam.
+ * - Scene 1: Morning Wake-Up Cutscene (~8s) -> Free movement inside house ("Go outside to Father")
+ * - Scene 2: Father's Yard Training (Talk -> wpn_0_club -> 3-Hit Combo on Dummy -> Shift Dodge -> Gold Parry -> Mother calls "Come inside for dinner")
+ * - Scene 3: Ignis Rex Dragon Attack Cutscene (~20s) -> Silence, tremor, crimson shift, dragon silhouette, parents blocking front, shockwave collapse & blackout
+ * - Scene 4: Ruined Village Awakening (~12s) -> Half-ruined house, ash, wide morning-angle vista, Dual Wisps -> Journey ("Follow the Wisps")
+ * - Plus Boss Climax, Wing Awakening, Parents' Sacrifice Twist, Chrono Rebirth & Ending Orbit.
  */
 export class StoryDirector {
   stage: StoryStage = 'TITLE';
@@ -45,27 +59,45 @@ export class StoryDirector {
   private readonly wisps: DualWispGuide;
   private readonly vfx: VFXManager;
 
-  // Act 0 Village Cast & Props
+  // Data-driven CutsceneDirector & Prologue Setpieces
+  readonly cutscene: CutsceneDirector;
+  readonly house: PrologueHouse;
+  private readonly timelines: PrologueTimelineSet;
+  private readonly dummy: TrainingDummy;
+
+  // Village Cast & Dragon Flyover Props
   readonly villageCastGroup = new THREE.Group();
   private motherAnim: ProceduralAnimator | null = null;
   private fatherAnim: ProceduralAnimator | null = null;
-  private wardrobeMesh: THREE.Group | null = null;
   private cataclysmDragon: THREE.Group | null = null;
   private cataclysmFireLight: THREE.PointLight | null = null;
-  private readonly motherPos = new THREE.Vector3(-4.2, 4, 134);
-  private readonly fatherPos = new THREE.Vector3(4.2, 4, 133);
-  private readonly wardrobePos = new THREE.Vector3(0, 4, 152);
+  private readonly motherYardPos = new THREE.Vector3(-4.2, 4, 143.5);
+  private readonly fatherYardPos = new THREE.Vector3(4.2, 4, 134.8);
+  private readonly dummyPos = new THREE.Vector3(2.2, 4, 136.4);
 
-  // Interactive Father Sparring dummy state
+  // Scene 3 live animation flags
+  private dragonPassActive = false;
+  private dragonPassTimer = 0;
+  private villageBurning = false;
+  private fireSpawnAcc = 0;
+
+  // Door fade transition state
+  private doorTransitionDir: 'OUT_TO_YARD' | 'IN_TO_DRAGON' = 'OUT_TO_YARD';
+  private doorTransitionTimer = 0;
+  private doorTransitionSwapped = false;
+
+  // Interactive Scene 2 Training state
   sparringTarget: CombatTarget | null = null;
-  private sparringHits = 0;
+  private comboProgress = 0;
   private fatherAttackTimer = 0;
   private fatherTelegraphMesh: THREE.Mesh;
   private fatherAttackKind: 'NONE' | 'CRIMSON' | 'GOLD' = 'NONE';
   private fatherWindup = 0;
+  private playerDodgedThisSwing = false;
 
   // Cutscene timers & screen fade
   private stageTimer = 0;
+  private elapsed = 0;
   private screenFadeEl: HTMLElement | null;
   private wardrobeSlatsEl: HTMLElement | null;
 
@@ -87,6 +119,7 @@ export class StoryDirector {
   onShowCredits?: (visible: boolean) => void;
   onStoryMorphTarget?: (morph: number) => void;
   onSaveProgress?: () => void;
+  onGrantStarterClub?: () => void;
 
   constructor(
     scene: THREE.Scene,
@@ -107,6 +140,14 @@ export class StoryDirector {
     this.screenFadeEl = document.getElementById('screen-fade');
     this.wardrobeSlatsEl = document.getElementById('wardrobe-slats');
 
+    this.cutscene = new CutsceneDirector(player, camera);
+    this.house = new PrologueHouse(scene, assets, terrain);
+    this.timelines = buildPrologueTimelines(this.house);
+
+    // Training dummy in village yard
+    this.dummyPos.y = this.terrain.getTerrainHeight(this.dummyPos.x, this.dummyPos.z);
+    this.dummy = new TrainingDummy(this.villageCastGroup, this.dummyPos.x, this.dummyPos.y, this.dummyPos.z);
+
     // Father telegraph ring (Gold/Crimson)
     const tGeo = new THREE.RingGeometry(0.65, 1.05, 24);
     tGeo.rotateX(-Math.PI / 2);
@@ -121,82 +162,92 @@ export class StoryDirector {
         depthWrite: false,
       }),
     );
+    this.fatherTelegraphMesh.visible = false;
     this.scene.add(this.fatherTelegraphMesh);
     this.scene.add(this.villageCastGroup);
 
-    this.spawnAct0Cast();
+    this.spawnPrologueCast();
   }
 
-  private spawnAct0Cast(): void {
+  private spawnPrologueCast(): void {
     // Mother
-    const mY = this.terrain.getTerrainHeight(this.motherPos.x, this.motherPos.z);
-    this.motherPos.y = mY;
+    this.motherYardPos.y = this.terrain.getTerrainHeight(this.motherYardPos.x, this.motherYardPos.z);
     const mInst = this.assets.instantiate('npc_mother');
     this.motherAnim = new ProceduralAnimator(mInst.root, mInst.animations, 1.68);
-    this.motherAnim.root.position.copy(this.motherPos);
-    this.motherAnim.root.rotation.y = 0.45;
+    this.motherAnim.root.position.copy(this.motherYardPos);
+    this.motherAnim.root.rotation.y = 0.4;
     this.villageCastGroup.add(this.motherAnim.root);
 
     // Father
-    const fY = this.terrain.getTerrainHeight(this.fatherPos.x, this.fatherPos.z);
-    this.fatherPos.y = fY;
+    this.fatherYardPos.y = this.terrain.getTerrainHeight(this.fatherYardPos.x, this.fatherYardPos.z);
     const fInst = this.assets.instantiate('npc_father');
     this.fatherAnim = new ProceduralAnimator(fInst.root, fInst.animations, 1.8);
-    this.fatherAnim.root.position.copy(this.fatherPos);
-    this.fatherAnim.root.rotation.y = -0.45;
+    this.fatherAnim.root.position.copy(this.fatherYardPos);
+    this.fatherAnim.root.rotation.y = -0.35;
     const fClub = this.assets.instantiate('wpn_0_club');
     this.fatherAnim.attachWeapon(fClub.root);
     this.villageCastGroup.add(this.fatherAnim.root);
 
-    // Hero's Wardrobe
-    const wY = this.terrain.getTerrainHeight(this.wardrobePos.x, this.wardrobePos.z);
-    this.wardrobePos.y = wY;
-    const wInst = this.assets.instantiate('prop_wardrobe');
-    this.wardrobeMesh = wInst.root;
-    this.wardrobeMesh.position.copy(this.wardrobePos);
-    this.wardrobeMesh.rotation.y = Math.PI;
-    this.villageCastGroup.add(this.wardrobeMesh);
-
-    // Cataclysm Ignis Rex flyover prop (hidden until Cataclysm)
+    // Cataclysm Ignis Rex flyover prop (hidden until Scene 3)
     const dInst = this.assets.instantiate('boss_ignis_rex');
     this.cataclysmDragon = dInst.root;
     this.cataclysmDragon.visible = false;
     this.villageCastGroup.add(this.cataclysmDragon);
 
-    this.cataclysmFireLight = new THREE.PointLight(0xff5518, 0, 55, 1.4);
+    // Non-shadow fiery sky glow for Scene 3
+    this.cataclysmFireLight = new THREE.PointLight(0xff4a16, 0, 58, 1.4);
     this.cataclysmFireLight.castShadow = false;
     this.cataclysmFireLight.position.set(0, 12, 136);
     this.villageCastGroup.add(this.cataclysmFireLight);
 
-    // Sparring Target adapter for Father
+    // Training dummy target for Scene 2 Step 1 (3-hit combo)
     this.sparringTarget = {
-      id: 'npc_father_sparring',
-      position: this.fatherPos,
-      height: 1.8,
-      radius: 0.9,
+      id: 'training_dummy',
+      position: this.dummyPos,
+      height: 1.85,
+      radius: 0.72,
       alive: false,
-      takeDamage: () => {
-        if (this.stage === 'ACT0_SPARRING_COMBO') {
-          this.sparringHits++;
-          this.fatherAnim?.triggerHitFlash(0xffd27a, 0.16);
-          this.fatherAnim?.setPose('stagger', 0.25);
-          bus.emit('story:sparringStep', { step: 1, text: `SPAR STEP 1/3 — 3-Hit Combo (${Math.min(3, this.sparringHits)}/3)` });
-          if (this.sparringHits >= 3) {
-            this.stage = 'ACT0_SPARRING_DODGE';
-            this.fatherAttackTimer = 1.1;
-            bus.emit('story:subtitle', DIALOGUE.fatherStep2);
-            bus.emit('story:sparringStep', { step: 2, text: 'SPAR STEP 2/3 — Dodge Father’s CRIMSON swing ([Shift])' });
-          }
-        }
+      takeDamage: (_dmg, _posture, knockDir, _kb, _source) => {
+        if (this.stage !== 'PROLOGUE_TRAIN_COMBO') return;
+        const isThird = this.comboProgress >= 2;
+        this.dummy.hit(knockDir.x, knockDir.z, isThird);
       },
     };
   }
 
+  /** Called from main.ts onMeleeHitCallback so we get exact comboIndex (0, 1, 2) for Step 1! */
+  onMeleeHitTarget(targetId: string, comboIndex: number): void {
+    if (this.stage !== 'PROLOGUE_TRAIN_COMBO' || targetId !== 'training_dummy') return;
+
+    if (comboIndex === 0) {
+      this.comboProgress = Math.max(this.comboProgress, 1);
+    } else if (comboIndex === 1 && this.comboProgress >= 1) {
+      this.comboProgress = Math.max(this.comboProgress, 2);
+    } else if (comboIndex === 2 && this.comboProgress >= 2) {
+      this.comboProgress = 3;
+    } else {
+      // Restart combo chain cleanly if player paused
+      this.comboProgress = 1;
+    }
+
+    bus.emit('story:sparringStep', {
+      step: 1,
+      text: `TRAINING 1/3 — Left-Click to land a 3-Hit Combo on the Dummy (${Math.min(3, this.comboProgress)}/3)`,
+    });
+
+    if (this.comboProgress >= 3) {
+      this.enterTrainDodge();
+    }
+  }
+
   enterTitleMode(): void {
+    this.cutscene.stop();
     this.stage = 'TITLE';
+    this.resetPrologueProps(false);
+    this.house.setInteriorMode(false);
     this.villageCastGroup.visible = true;
-    if (this.cataclysmDragon) this.cataclysmDragon.visible = false;
-    if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 0;
+    this.player.interiorBounds = null;
+    this.player.controlsLocked = true;
     this.setScreenFade(0);
     this.setWardrobeSlats(false);
     WorldMorphUniforms.uRebirthMorph.value = 0.0;
@@ -206,54 +257,402 @@ export class StoryDirector {
     this.onHudVisibleChange?.(false);
     this.onShowCredits?.(false);
     bus.emit('story:objective', { text: '' });
-    this.camera.setTitleOrbit(new THREE.Vector3(0, 6.2, 140));
+    bus.emit('story:sparringStep', { step: 0, text: '' });
+    bus.emit('story:prompt', { visible: false });
+    this.camera.setTitleOrbit(_titleOrbitCenter);
     bus.emit('audio:music', { state: 'PEACEFUL' });
   }
 
+  /** Starts (or cleanly restarts) from Scene 1: Morning Wake-Up Cutscene (~8s). */
   startAct0Morning(): void {
-    this.stage = 'ACT0_MORNING';
+    this.cutscene.stop();
+    this.resetPrologueProps(false);
+    this.stage = 'PROLOGUE_WAKE_CS';
     this.stageTimer = 0;
-    this.sparringHits = 0;
-    this.villageCastGroup.visible = true;
-    if (this.motherAnim) this.motherAnim.root.visible = true;
-    if (this.fatherAnim) this.fatherAnim.root.visible = true;
-    if (this.cataclysmDragon) this.cataclysmDragon.visible = false;
-    if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 0;
-    this.setScreenFade(0);
-    this.setWardrobeSlats(false);
+    this.comboProgress = 0;
+    this.fatherAttackKind = 'NONE';
+    this.fatherTelegraphMesh.visible = false;
+    if (this.sparringTarget) this.sparringTarget.alive = false;
 
+    this.villageCastGroup.visible = true;
+    this.setWardrobeSlats(false);
     WorldMorphUniforms.uRebirthMorph.value = 0.0;
     WorldMorphUniforms.uRebirthRadius.value = -10.0;
     this.onStoryMorphTarget?.(0.0);
 
-    const spawnY = this.terrain.getTerrainHeight(0, 141);
-    this.player.position.set(0, spawnY, 141);
-    this.player.velocity.set(0, 0, 0);
-    this.player.yaw = Math.PI;
     this.player.flying = false;
-    this.player.controlsLocked = false;
+    this.player.controlsLocked = true;
+    this.player.interiorBounds = this.house.getInteriorBounds();
     this.player.setWeaponVisible(false);
+    this.player.hp = this.player.maxHp;
+    this.player.stamina = this.player.maxStamina;
     this.wisps.setVisible(false);
     this.onHudVisibleChange?.(false);
+    this.onShowCredits?.(false);
 
+    bus.emit('story:objective', { text: '' });
+    bus.emit('story:sparringStep', { step: 0, text: '' });
+    bus.emit('story:prompt', { visible: false });
+
+    this.cutscene.play(this.timelines.scene1Wake, {
+      onAction: (name) => this.handleCutsceneAction(name),
+      onMorph: (m) => this.onStoryMorphTarget?.(m),
+      onComplete: () => this.enterHouseFreeControl(),
+    });
+  }
+
+  private resetPrologueProps(ruined: boolean): void {
+    this.house.setRuined(ruined);
+    this.house.setDoorHighlight(false);
+    this.dragonPassActive = false;
+    this.dragonPassTimer = 0;
+    this.villageBurning = false;
+    this.fireSpawnAcc = 0;
+    if (this.cataclysmDragon) this.cataclysmDragon.visible = false;
+    if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 0;
+    if (this.motherAnim) {
+      this.motherAnim.root.visible = !ruined;
+      this.motherAnim.root.position.copy(this.motherYardPos);
+      this.motherAnim.root.rotation.y = 0.4;
+    }
+    if (this.fatherAnim) {
+      this.fatherAnim.root.visible = !ruined;
+      this.fatherAnim.root.position.copy(this.fatherYardPos);
+      this.fatherAnim.root.rotation.y = -0.35;
+    }
+    this.dummy.group.visible = !ruined;
+  }
+
+  private enterHouseFreeControl(): void {
+    this.stage = 'PROLOGUE_HOUSE_FREE';
+    this.stageTimer = 0;
+    this.player.cutscenePose = 'none';
+    this.player.cutsceneWalkSpeed = 0;
+    this.player.position.copy(this.house.bedStandPos);
+    this.player.velocity.set(0, 0, 0);
+    this.player.yaw = Math.PI * 0.85;
+    this.player.interiorBounds = this.house.getInteriorBounds();
+    this.player.controlsLocked = false;
+    this.house.setDoorHighlight(true);
+
+    this.camera.yaw = Math.PI * 0.85;
+    this.camera.pitch = 0.16;
+    this.camera.setGameplayMode(this.player.position);
+
+    bus.emit('story:objective', { text: 'Go outside to Father' });
+    bus.emit('story:prompt', { visible: false });
+  }
+
+  private startDoorTransition(dir: 'OUT_TO_YARD' | 'IN_TO_DRAGON'): void {
+    this.stage = 'PROLOGUE_DOOR_TRANSITION';
+    this.doorTransitionDir = dir;
+    this.doorTransitionTimer = 0;
+    this.doorTransitionSwapped = false;
+    this.player.controlsLocked = true;
+    this.player.velocity.set(0, 0, 0);
+    bus.emit('story:prompt', { visible: false });
+    bus.emit('audio:sfx', { name: 'door_step', intensity: 0.9 });
+    if (this.screenFadeEl) {
+      this.screenFadeEl.style.transition = 'none';
+    }
+  }
+
+  private enterYardTalk(): void {
+    this.stage = 'PROLOGUE_YARD_TALK';
+    this.stageTimer = 0;
+    this.house.setInteriorMode(false);
+    this.house.setDoorHighlight(false);
+    this.player.interiorBounds = null;
+    this.player.position.copy(this.house.doorOutsidePos);
+    this.player.velocity.set(0, 0, 0);
+    this.player.yaw = Math.PI;
+    this.player.controlsLocked = false;
     this.camera.yaw = Math.PI;
     this.camera.pitch = 0.2;
     this.camera.setGameplayMode(this.player.position);
 
-    bus.emit('story:letterbox', { active: false });
-    bus.emit('story:objective', { text: 'Speak with Mother or spar with Father [E]' });
+    bus.emit('story:objective', { text: 'Go outside to Father (Press [E] to talk)' });
+  }
+
+  private enterTrainCombo(): void {
+    this.stage = 'PROLOGUE_TRAIN_COMBO';
+    this.stageTimer = 0;
+    this.comboProgress = 0;
+    this.player.equipWeapon(0);
+    this.player.setWeaponVisible(true);
+    this.onGrantStarterClub?.();
+    if (this.sparringTarget) this.sparringTarget.alive = true;
+
+    bus.emit('story:prompt', { visible: false });
     bus.emit('story:subtitle', {
-      speaker: 'Village of Home',
-      text: 'A warm golden morning in the valley. Approach Mother or Father and press [E].',
-      duration: 5.5,
-      color: '#ffe4b5',
+      speaker: 'Father',
+      text: 'Take this wooden club and strike the training dummy with a full 3-hit combo!',
+      duration: 4.2,
+      color: '#ffe09e',
     });
-    bus.emit('audio:music', { state: 'PEACEFUL' });
+    bus.emit('story:objective', { text: 'Train with Father: Land a 3-Hit Combo on the Dummy' });
+    bus.emit('story:sparringStep', {
+      step: 1,
+      text: 'TRAINING 1/3 — Left-Click to land a 3-Hit Combo on the Dummy (0/3)',
+    });
+  }
+
+  private enterTrainDodge(): void {
+    this.stage = 'PROLOGUE_TRAIN_DODGE';
+    this.stageTimer = 0;
+    if (this.sparringTarget) this.sparringTarget.alive = false;
+    this.fatherAttackKind = 'NONE';
+    this.fatherAttackTimer = 1.4;
+    this.playerDodgedThisSwing = false;
+
+    bus.emit('story:subtitle', {
+      speaker: 'Father',
+      text: 'Well done! Now tap Shift to dodge my swing.',
+      duration: 4.0,
+      color: '#ffe09e',
+    });
+    bus.emit('story:objective', { text: 'Train with Father: Tap [Shift] to Dodge once' });
+    bus.emit('story:sparringStep', {
+      step: 2,
+      text: 'TRAINING 2/3 — Tap [Shift] to dodge Father’s swing once',
+    });
+  }
+
+  private enterTrainParry(): void {
+    this.stage = 'PROLOGUE_TRAIN_PARRY';
+    this.stageTimer = 0;
+    this.fatherAttackKind = 'NONE';
+    this.fatherAttackTimer = 1.6;
+
+    bus.emit('story:subtitle', {
+      speaker: 'Father',
+      text: 'Do not rush—wait for the golden flash, then parry.',
+      duration: 4.5,
+      color: '#ffe09e',
+    });
+    bus.emit('story:objective', { text: 'Train with Father: Right-Click Parry on the Gold flash' });
+    bus.emit('story:sparringStep', {
+      step: 3,
+      text: 'TRAINING 3/3 — Right-Click to Parry on the GOLDEN signal once',
+    });
+  }
+
+  private enterReturnHome(): void {
+    this.stage = 'PROLOGUE_RETURN_HOME';
+    this.stageTimer = 0;
+    this.fatherAttackKind = 'NONE';
+    this.fatherTelegraphMesh.visible = false;
+    this.fatherAnim?.setPose('stagger', 0.45);
+    this.house.setDoorHighlight(true);
+
+    bus.emit('story:sparringStep', { step: 0, text: '' });
+    bus.emit('story:subtitle', {
+      speaker: 'Mother',
+      text: 'Come inside for dinner!',
+      duration: 4.5,
+      color: '#a8e6ff',
+    });
+    bus.emit('story:objective', { text: 'Return inside the house' });
+  }
+
+  private startScene3Dragon(): void {
+    this.stage = 'PROLOGUE_DRAGON_CS';
+    this.stageTimer = 0;
+    this.house.setDoorHighlight(false);
+    this.player.interiorBounds = null;
+    this.player.controlsLocked = true;
+    this.player.setWeaponVisible(false);
+
+    this.cutscene.play(this.timelines.scene3Dragon, {
+      keepLetterboxOnEnd: true,
+      onAction: (name, isSkipping) => this.handleCutsceneAction(name, isSkipping),
+      onMorph: (m) => this.onStoryMorphTarget?.(m),
+      onComplete: () => this.startScene4Ruins(),
+    });
+  }
+
+  private startScene4Ruins(): void {
+    this.stage = 'PROLOGUE_RUINS_CS';
+    this.stageTimer = 0;
+    this.player.controlsLocked = true;
+    this.player.setWeaponVisible(true);
+    this.player.equipWeapon(0);
+
+    this.cutscene.play(this.timelines.scene4Ruins, {
+      onAction: (name, isSkipping) => this.handleCutsceneAction(name, isSkipping),
+      onMorph: (m) => this.onStoryMorphTarget?.(m),
+      onComplete: () => this.finishPrologueToJourney(),
+    });
+  }
+
+  private finishPrologueToJourney(): void {
+    this.stage = 'JOURNEY';
+    this.stageTimer = 0;
+    this.house.setRuined(true);
+    this.house.setInteriorMode(false);
+    this.house.setDoorHighlight(false);
+    this.villageCastGroup.visible = false;
+    this.dragonPassActive = false;
+    this.villageBurning = false;
+
+    WorldMorphUniforms.uRebirthMorph.value = 1.0;
+    WorldMorphUniforms.uRebirthRadius.value = -10.0;
+    this.onStoryMorphTarget?.(1.0);
+
+    this.player.cutscenePose = 'none';
+    this.player.cutsceneWalkSpeed = 0;
+    this.player.interiorBounds = null;
+    this.player.position.set(this.house.doorOutsidePos.x, this.house.doorOutsidePos.y, this.house.doorOutsidePos.z - 2.5);
+    this.player.velocity.set(0, 0, 0);
+    this.player.yaw = -Math.PI * 0.72;
+    this.player.controlsLocked = false;
+    this.player.setWeaponVisible(true);
+    this.player.equipWeapon(0);
+    this.player.restAtShrine();
+
+    this.wisps.setVisible(true);
+    this.wisps.exitClimaxShield();
+    this.wisps.setObjective(ZONES[1].shrinePos);
+
+    this.camera.yaw = -Math.PI * 0.72;
+    this.camera.pitch = 0.22;
+    this.camera.setGameplayMode(this.player.position);
+
+    this.setScreenFade(0);
+    this.onHudVisibleChange?.(true);
+    bus.emit('audio:muffle', { active: false });
+    bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 0 });
+    bus.emit('story:letterbox', { active: false });
+    bus.emit('story:prompt', { visible: false });
+    bus.emit('story:sparringStep', { step: 0, text: '' });
+    bus.emit('story:objective', { text: 'Follow the Wisps' });
+    this.onSaveProgress?.();
+  }
+
+  private handleCutsceneAction(name: string, isSkipping = false): void {
+    switch (name) {
+      case 'setupMorningInterior':
+        this.house.setRuined(false);
+        this.house.setInteriorMode(true);
+        this.house.setWindowLight(0xffd68a, 3.4, 0.2);
+        this.villageCastGroup.visible = true;
+        if (this.motherAnim) {
+          this.motherAnim.root.visible = true;
+          this.motherAnim.root.position.copy(this.motherYardPos);
+        }
+        if (this.fatherAnim) {
+          this.fatherAnim.root.visible = true;
+          this.fatherAnim.root.position.copy(this.fatherYardPos);
+        }
+        break;
+
+      case 'setupDinnerInterior':
+        this.house.setRuined(false);
+        this.house.setInteriorMode(true);
+        this.house.setWindowLight(0xffd68a, 3.0, 0.16);
+        this.villageCastGroup.visible = true;
+        if (this.motherAnim) {
+          this.motherAnim.root.visible = true;
+          this.motherAnim.root.position.set(this.house.tablePos.x + 1.15, this.house.floorY, this.house.tablePos.z - 0.1);
+          this.motherAnim.root.rotation.y = -Math.PI * 0.5;
+        }
+        if (this.fatherAnim) {
+          this.fatherAnim.root.visible = true;
+          this.fatherAnim.root.position.set(this.house.doorInsidePos.x, this.house.floorY, this.house.doorInsidePos.z + 0.8);
+          this.fatherAnim.root.rotation.y = Math.PI;
+        }
+        break;
+
+      case 'windowRedShift':
+        this.house.setWindowLight(0xff2a12, 5.2, 0.28);
+        if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 4.2;
+        break;
+
+      case 'showParentsAtDoor':
+        // Mother & Father stand bravely side-by-side blocking the front of the house
+        if (this.motherAnim) {
+          this.motherAnim.root.visible = true;
+          const my = this.terrain.getTerrainHeight(this.house.origin.x - 1.1, this.house.origin.z - 6.8);
+          this.motherAnim.root.position.set(this.house.origin.x - 1.1, my, this.house.origin.z - 6.8);
+          this.motherAnim.root.rotation.y = Math.PI;
+        }
+        if (this.fatherAnim) {
+          this.fatherAnim.root.visible = true;
+          const fy = this.terrain.getTerrainHeight(this.house.origin.x + 0.6, this.house.origin.z - 6.8);
+          this.fatherAnim.root.position.set(this.house.origin.x + 0.6, fy, this.house.origin.z - 6.8);
+          this.fatherAnim.root.rotation.y = Math.PI;
+        }
+        break;
+
+      case 'dragonPass':
+        if (!isSkipping) {
+          this.dragonPassActive = true;
+          this.dragonPassTimer = 0;
+          if (this.cataclysmDragon) this.cataclysmDragon.visible = true;
+        }
+        break;
+
+      case 'igniteVillage':
+        if (!isSkipping) {
+          this.villageBurning = true;
+          this.fireSpawnAcc = 0;
+          // Immediate burst of flames visible right through the window
+          _vfxPos.set(-4.5, this.house.floorY + 0.4, 136);
+          this.vfx.spawnFlamePillar(_vfxPos, 0xff5a1f, 1.8, 12, 2.8);
+          _vfxPos.set(5.5, this.house.floorY + 0.4, 134);
+          this.vfx.spawnFlamePillar(_vfxPos, 0xff6e24, 1.6, 11, 2.6);
+          _vfxPos.set(0, this.house.floorY + 0.6, 130);
+          this.vfx.spawnSparks(_vfxPos, 0xff8830, 80, 18, 1.2, 1.6, 4);
+        }
+        break;
+
+      case 'shockwaveBlast':
+        if (!isSkipping) {
+          _vfxPos.set(this.house.origin.x - 1.4, this.house.floorY + 1.5, this.house.origin.z - 4.2);
+          this.vfx.spawnRing(_vfxPos, 0xff7b29, 0.8, 14, 0.65);
+          this.vfx.spawnSparks(_vfxPos, 0xffaa44, 90, 22, 1.3, 0.9, -4);
+        }
+        break;
+
+      case 'ruinHouse':
+        this.house.setRuined(true);
+        this.house.setInteriorMode(true);
+        this.dragonPassActive = false;
+        this.villageBurning = false;
+        if (this.cataclysmDragon) this.cataclysmDragon.visible = false;
+        if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 0;
+        if (this.motherAnim) this.motherAnim.root.visible = false;
+        if (this.fatherAnim) this.fatherAnim.root.visible = false;
+        this.dummy.group.visible = false;
+        this.wisps.setVisible(false);
+        break;
+
+      case 'showExteriorHouse':
+        this.house.setInteriorMode(false);
+        break;
+
+      case 'spawnWisps':
+        this.wisps.setVisible(true);
+        this.wisps.exitClimaxShield();
+        this.wisps.setObjective(this.player.position);
+        break;
+
+      case 'wispsLeadToZone1':
+        this.wisps.setVisible(true);
+        this.wisps.setObjective(ZONES[1].shrinePos);
+        break;
+    }
   }
 
   enterJourneyAtZone(zoneId: number): void {
+    this.cutscene.stop();
     this.stage = 'JOURNEY';
+    this.house.setRuined(true);
+    this.house.setInteriorMode(false);
+    this.house.setDoorHighlight(false);
     this.villageCastGroup.visible = false;
+    this.dragonPassActive = false;
+    this.villageBurning = false;
     this.setScreenFade(0);
     this.setWardrobeSlats(false);
     WorldMorphUniforms.uRebirthMorph.value = 1.0;
@@ -264,6 +663,9 @@ export class StoryDirector {
 
     const z = ZONES[Math.min(ZONES.length - 1, Math.max(0, zoneId))];
     const sy = z.id === 4 ? z.shrinePos.y : this.terrain.getTerrainHeight(z.shrinePos.x, z.shrinePos.z);
+    this.player.cutscenePose = 'none';
+    this.player.cutsceneWalkSpeed = 0;
+    this.player.interiorBounds = null;
     this.player.position.set(z.shrinePos.x, sy, z.shrinePos.z + 3.5);
     this.player.velocity.set(0, 0, 0);
     this.player.flying = false;
@@ -272,12 +674,14 @@ export class StoryDirector {
     this.player.restAtShrine();
     this.wisps.setVisible(true);
     this.wisps.exitClimaxShield();
+    this.wisps.setObjective(ZONES[Math.min(ZONES.length - 1, Math.max(1, zoneId))].shrinePos);
     this.onHudVisibleChange?.(true);
     this.onShowCredits?.(false);
 
     this.camera.yaw = Math.PI;
     this.camera.pitch = 0.24;
     this.camera.setGameplayMode(this.player.position);
+    bus.emit('audio:muffle', { active: false });
     bus.emit('story:letterbox', { active: false });
     bus.emit('story:prompt', { visible: false });
     bus.emit('story:sparringStep', { step: 0, text: '' });
@@ -285,29 +689,50 @@ export class StoryDirector {
   }
 
   handleInteract(): boolean {
-    if (this.stage === 'ACT0_MORNING') {
-      if (this.player.position.distanceTo(this.motherPos) < 4.5) {
-        bus.emit('story:subtitle', DIALOGUE.motherMorning);
+    if (this.stage === 'PROLOGUE_HOUSE_FREE') {
+      if (this.player.position.distanceTo(this.house.doorInsidePos) < 2.4) {
+        this.startDoorTransition('OUT_TO_YARD');
+        return true;
+      }
+      return false;
+    }
+
+    if (this.stage === 'PROLOGUE_YARD_TALK') {
+      if (this.player.position.distanceTo(this.fatherYardPos) < 4.5) {
+        bus.emit('audio:sfx', { name: 'ui_click' });
+        this.enterTrainCombo();
+        return true;
+      }
+      if (this.player.position.distanceTo(this.motherYardPos) < 4.2) {
+        bus.emit('story:subtitle', {
+          speaker: 'Mother',
+          text: 'Go see your father, dear. He is waiting in the yard to teach you.',
+          duration: 3.6,
+          color: '#a8e6ff',
+        });
         bus.emit('audio:sfx', { name: 'ui_click' });
         return true;
       }
-      if (this.player.position.distanceTo(this.fatherPos) < 4.8) {
-        this.stage = 'ACT0_SPARRING_COMBO';
-        this.sparringHits = 0;
-        this.player.setWeaponVisible(true);
-        if (this.sparringTarget) this.sparringTarget.alive = true;
-        bus.emit('story:subtitle', DIALOGUE.fatherInvite);
-        setTimeout(() => {
-          if (this.stage === 'ACT0_SPARRING_COMBO') {
-            bus.emit('story:subtitle', DIALOGUE.fatherStep1);
-          }
-        }, 3200);
-        bus.emit('story:sparringStep', { step: 1, text: 'SPAR STEP 1/3 — Land a 3-Hit Combo on Father (Left-Click ×3)' });
-        bus.emit('story:objective', { text: 'Spar with Father (3-Hit Combo -> Dodge -> Perfect Parry)' });
-        bus.emit('story:prompt', { visible: false });
+      return false;
+    }
+
+    if (this.stage === 'PROLOGUE_RETURN_HOME') {
+      if (this.player.position.distanceTo(this.house.doorOutsidePos) < 3.2) {
+        this.startDoorTransition('IN_TO_DRAGON');
         return true;
       }
+      if (this.player.position.distanceTo(this.motherYardPos) < 4.2) {
+        bus.emit('story:subtitle', {
+          speaker: 'Mother',
+          text: 'Come inside for dinner before it gets cold!',
+          duration: 3.2,
+          color: '#a8e6ff',
+        });
+        return true;
+      }
+      return false;
     }
+
     return false;
   }
 
@@ -327,6 +752,7 @@ export class StoryDirector {
 
   /** Triggered when Ignis Rex reaches 0 HP (or via F9 Showcase Hotkey). */
   triggerParentsSacrificeClimax(ignisPos: THREE.Vector3): void {
+    this.cutscene.stop();
     this.stage = 'CLIMAX_TWIST';
     this.stageTimer = 0;
     this.rebirthHoldProgress = 0;
@@ -334,6 +760,7 @@ export class StoryDirector {
     this.rebirthPinchTimer = 0;
     this.player.controlsLocked = true;
     this.player.flying = false;
+    this.player.interiorBounds = null;
     this.player.stamina = 0;
     this.player.aether = 0;
     this.player.unlockedTimeReverse = true;
@@ -344,11 +771,9 @@ export class StoryDirector {
     this.player.yaw = Math.PI;
     this.player.animator.setPose('kneel', 1.2);
 
-    // Position Dual-Wisp transformed Parents Shield between Hero and Ignis Rex
-    const shieldPos = new THREE.Vector3(arena.x, arena.y, arena.z + 11.5);
-    this.wisps.enterClimaxShield(shieldPos, ignisPos);
+    _vfxPos.set(arena.x, arena.y, arena.z + 11.5);
+    this.wisps.enterClimaxShield(_vfxPos, ignisPos);
 
-    // World-Ender Crimson-Black Beam from Ignis Rex slamming into Parents' Shield
     if (!this.rebirthBeamMesh) {
       const geo = new THREE.CylinderGeometry(1.15, 2.2, 26, 16, 1, true);
       geo.rotateX(Math.PI / 2);
@@ -367,14 +792,14 @@ export class StoryDirector {
     this.rebirthBeamMesh.position.set(arena.x, arena.y + 3.2, arena.z - 1.5);
     this.rebirthBeamMesh.scale.set(1, 1, 1);
 
-    // Unfold 3 Colossal Concentric Celestial Sacred-Geometry Sky Rings (36m, 50m, 64m wide!) + God-Ray Shaft + Temporal Debris Vortex!
     this.ensureEclipseSpectacle(arena);
     if (this.eclipseGroup) this.eclipseGroup.visible = true;
-    this.vfx.flashSpellLight(new THREE.Vector3(arena.x, arena.y + 16, arena.z), 0xffd56b, 45, 65, 3.0);
+    _vfxPos.set(arena.x, arena.y + 16, arena.z);
+    this.vfx.flashSpellLight(_vfxPos, 0xffd56b, 45, 65, 3.0);
 
-    const camPos = new THREE.Vector3(arena.x + 11.5, arena.y + 5.8, arena.z + 25);
-    const camLook = new THREE.Vector3(arena.x, arena.y + 5.5, arena.z + 2);
-    this.camera.setCutscenePose(camPos, camLook, false);
+    _csCamPos.set(arena.x + 11.5, arena.y + 5.8, arena.z + 25);
+    _csCamLook.set(arena.x, arena.y + 5.5, arena.z + 2);
+    this.camera.setCutscenePose(_csCamPos, _csCamLook, false);
 
     bus.emit('story:letterbox', { active: true });
     bus.emit('story:subtitle', DIALOGUE.climaxReveal);
@@ -389,7 +814,6 @@ export class StoryDirector {
     const grp = new THREE.Group();
     grp.position.set(arena.x, arena.y, arena.z);
 
-    // 3 Colossal Concentric Counter-Rotating Celestial Rings (36m, 50m, 64m) high in the heavens!
     const ringSpecs = [
       { size: 36, y: 34, color: 0x52e8ff, spin: 0.65 },
       { size: 50, y: 38, color: 0xffd56b, spin: -0.45 },
@@ -406,7 +830,6 @@ export class StoryDirector {
       this.eclipseRings.push({ mesh, mat, spin: rs.spin });
     }
 
-    // Colossal 70m Celestial God-Ray Shaft piercing straight down from the rings!
     const shaftGeo = new THREE.CylinderGeometry(5.5, 13.5, 70, 18, 1, true);
     const shaftMat = new THREE.MeshBasicMaterial({
       color: 0xffe49e,
@@ -420,7 +843,6 @@ export class StoryDirector {
     shaft.position.y = 26;
     grp.add(shaft);
 
-    // Gravitational / Temporal Vortex: 48 shattered stonework shards spiraling skyward (1 InstancedMesh draw call!)
     const chunkGeo = new THREE.DodecahedronGeometry(0.65, 0);
     const chunkMat = new THREE.MeshStandardMaterial({
       color: 0x3b3540,
@@ -445,15 +867,17 @@ export class StoryDirector {
     WorldMorphUniforms.uRebirthRadius.value = 0;
     if (this.rebirthBeamMesh) this.rebirthBeamMesh.visible = false;
 
-    // ULTIMATE Supernova Detonation (55ms Blackout + 80ms Radiant Impact Frame + Bloom 2.4 + Radial Shockwave + 30Hz Sub-Bass!)
-    this.vfx.triggerImpact('ULTIMATE', arena.clone().add(new THREE.Vector3(0, 5, 0)));
-    this.vfx.flashSpellLight(arena.clone().add(new THREE.Vector3(0, 12, 0)), 0xffe28a, 48, 70, 2.2);
+    _vfxPos.set(arena.x, arena.y + 5, arena.z);
+    this.vfx.triggerImpact('ULTIMATE', _vfxPos);
+    _vfxPos.set(arena.x, arena.y + 12, arena.z);
+    this.vfx.flashSpellLight(_vfxPos, 0xffe28a, 48, 70, 2.2);
     this.vfx.spawnFlamePillar(arena, 0xffe28a, 5.5, 75, 2.4);
     this.vfx.spawnFlamePillar(arena, 0x52e8ff, 3.2, 82, 2.0);
     this.vfx.spawnRing(arena, 0xffe28a, 2, 42, 1.1);
     this.vfx.spawnRing(arena, 0x52e8ff, 1.5, 58, 1.45);
-    this.vfx.spawnSparks(arena.clone().add(new THREE.Vector3(0, 4, 0)), 0xffe484, 180, 32, 1.6, 1.4, 2);
-    this.vfx.spawnSparks(arena.clone().add(new THREE.Vector3(0, 4, 0)), 0x52e8ff, 140, 28, 1.5, 1.4, 3);
+    _vfxPos.set(arena.x, arena.y + 4, arena.z);
+    this.vfx.spawnSparks(_vfxPos, 0xffe484, 180, 32, 1.6, 1.4, 2);
+    this.vfx.spawnSparks(_vfxPos, 0x52e8ff, 140, 28, 1.5, 1.4, 3);
     bus.emit('audio:sfx', { name: 'rebirth_wave' });
     bus.emit('story:prompt', { visible: false });
     bus.emit('story:subtitle', DIALOGUE.rebirthComplete);
@@ -466,18 +890,18 @@ export class StoryDirector {
     if (this.eclipseGroup) this.eclipseGroup.visible = false;
     this.wisps.exitClimaxShield();
     this.wisps.setVisible(false);
+    this.house.setRuined(false);
+    this.house.setInteriorMode(false);
     WorldMorphUniforms.uRebirthMorph.value = 0.0;
     WorldMorphUniforms.uRebirthRadius.value = -10.0;
     this.onStoryMorphTarget?.(0.0);
 
-    // Place hero on sunlit overlook above restored Village of Home
-    const overlook = new THREE.Vector3(0, this.terrain.getTerrainHeight(0, 114), 114);
-    this.player.position.copy(overlook);
+    const overlookY = this.terrain.getTerrainHeight(0, 114);
+    this.player.position.set(0, overlookY, 114);
     this.player.yaw = 0;
     this.player.animator.setPose('idle', 1.0);
     this.onHudVisibleChange?.(false);
 
-    // Spawn twin luminous feathers (Gold & Sky-Blue) drifting skyward
     for (const f of this.endingFeathers) this.scene.remove(f);
     this.endingFeathers.length = 0;
     const fShape = new THREE.Shape();
@@ -497,7 +921,7 @@ export class StoryDirector {
           depthWrite: false,
         }),
       );
-      mesh.position.set(overlook.x + (i === 0 ? -1.4 : 1.4), overlook.y + 1.8, overlook.z + 2.5);
+      mesh.position.set(i === 0 ? -1.4 : 1.4, overlookY + 1.8, 116.5);
       this.scene.add(mesh);
       this.endingFeathers.push(mesh);
     }
@@ -527,85 +951,94 @@ export class StoryDirector {
     bus.emit('story:objective', { text: 'Free Roam — All Elemental Powers, Wings & Time Reverse [T] Unlocked' });
   }
 
-  update(dt: number, unscaledDt: number, holdingTimeReverse: boolean): void {
+  update(dt: number, unscaledDt: number, holdingTimeReverse: boolean, spaceHeld = false): void {
     this.stageTimer += unscaledDt;
+    this.elapsed += unscaledDt;
+
+    this.house.update(dt, this.elapsed);
 
     if (this.villageCastGroup.visible) {
       this.motherAnim?.update(dt, 0, 0);
       this.fatherAnim?.update(dt, 0, 0);
+      this.dummy.update(dt);
+    }
+
+    // Drive active data-driven cutscene
+    if (this.cutscene.active) {
+      this.cutscene.update(unscaledDt, spaceHeld);
+      this.updateScene3LiveEffects(dt, unscaledDt);
+      return;
     }
 
     switch (this.stage) {
-      case 'ACT0_MORNING': {
-        const dMother = this.player.position.distanceTo(this.motherPos);
-        const dFather = this.player.position.distanceTo(this.fatherPos);
-        if (dFather < 4.8) {
-          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Spar with Father' });
-        } else if (dMother < 4.5) {
-          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Speak with Mother' });
+      case 'PROLOGUE_HOUSE_FREE': {
+        const dDoor = this.player.position.distanceTo(this.house.doorInsidePos);
+        if (dDoor < 1.35) {
+          this.startDoorTransition('OUT_TO_YARD');
+        } else if (dDoor < 2.4) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Go outside to Father' });
         } else {
           bus.emit('story:prompt', { visible: false });
         }
         break;
       }
 
-      case 'ACT0_SPARRING_DODGE':
-      case 'ACT0_SPARRING_PARRY': {
-        this.updateFatherSparringAttack(dt);
-        break;
-      }
-
-      case 'ACT0_CATACLYSM': {
-        // Sky rips crimson, Ignis Rex swoops overhead roaring as fire engulfs village
-        const t = Math.min(1, this.stageTimer / 4.2);
-        WorldMorphUniforms.uRebirthMorph.value = t * 0.85;
-        this.onStoryMorphTarget?.(t * 0.85);
-        if (this.cataclysmDragon) {
-          this.cataclysmDragon.visible = true;
-          this.cataclysmDragon.position.set(
-            THREE.MathUtils.lerp(-55, 65, t),
-            24 - Math.sin(t * Math.PI) * 7,
-            THREE.MathUtils.lerp(115, 146, t),
-          );
-          this.cataclysmDragon.rotation.y = Math.PI * 0.42;
-          this.cataclysmDragon.rotation.z = -0.18;
-        }
-        if (this.cataclysmFireLight) {
-          this.cataclysmFireLight.intensity = 4.5 + Math.sin(this.stageTimer * 18) * 1.4;
-        }
-        if (this.stageTimer > 4.2) {
-          this.enterWardrobeCutscene();
-        }
-        break;
-      }
-
-      case 'ACT0_WARDROBE': {
-        // Flickering fire outside wardrobe slats; Mother & Father embrace blocking doorway
-        if (this.cataclysmFireLight) {
-          this.cataclysmFireLight.intensity = 6.2 + Math.sin(this.stageTimer * 24) * 2.2;
-        }
-        if (this.stageTimer > 3.6 && this.stageTimer < 5.0) {
-          this.setScreenFade((this.stageTimer - 3.6) / 1.4, '#fff4df');
-        } else if (this.stageTimer >= 5.0 && this.stageTimer < 6.4) {
-          this.setScreenFade(1, '#09070a');
-        } else if (this.stageTimer >= 6.4) {
-          this.enterAct1Awakening();
+      case 'PROLOGUE_DOOR_TRANSITION': {
+        this.doorTransitionTimer += unscaledDt;
+        const half = 0.38;
+        if (this.doorTransitionTimer < half) {
+          this.setScreenFade(this.doorTransitionTimer / half, '#060508');
+        } else if (!this.doorTransitionSwapped) {
+          this.doorTransitionSwapped = true;
+          this.setScreenFade(1, '#060508');
+          if (this.doorTransitionDir === 'OUT_TO_YARD') {
+            this.enterYardTalk();
+            // Keep stage in transition briefly to fade back in
+            this.stage = 'PROLOGUE_DOOR_TRANSITION';
+            this.player.controlsLocked = true;
+          } else {
+            this.startScene3Dragon();
+            return;
+          }
+        } else {
+          const fadeOut = 1 - Math.min(1, (this.doorTransitionTimer - half) / half);
+          this.setScreenFade(fadeOut, '#060508');
+          if (this.doorTransitionTimer >= half * 2) {
+            this.setScreenFade(0, '#060508');
+            this.stage = 'PROLOGUE_YARD_TALK';
+            this.player.controlsLocked = false;
+          }
         }
         break;
       }
 
-      case 'ACT1_AWAKENING': {
-        const fade = Math.max(0, 1 - this.stageTimer / 1.6);
-        this.setScreenFade(fade, '#09070a');
-        if (this.stageTimer >= 1.8) {
-          this.stage = 'JOURNEY';
-          this.player.controlsLocked = false;
-          this.onHudVisibleChange?.(true);
-          bus.emit('story:letterbox', { active: false });
-          bus.emit('story:subtitle', DIALOGUE.wispIntroGold);
-          setTimeout(() => bus.emit('story:subtitle', DIALOGUE.wispIntroBlue), 4300);
-          bus.emit('story:objective', { text: 'Follow the Dual-Wisp to Frostfang River Valley (West)' });
-          this.onSaveProgress?.();
+      case 'PROLOGUE_YARD_TALK': {
+        const dFather = this.player.position.distanceTo(this.fatherYardPos);
+        const dMother = this.player.position.distanceTo(this.motherYardPos);
+        if (dFather < 4.5) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Talk to Father' });
+        } else if (dMother < 4.2) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Talk to Mother' });
+        } else {
+          bus.emit('story:prompt', { visible: false });
+        }
+        break;
+      }
+
+      case 'PROLOGUE_TRAIN_DODGE':
+      case 'PROLOGUE_TRAIN_PARRY': {
+        this.updateFatherTrainingSwing(dt);
+        break;
+      }
+
+      case 'PROLOGUE_RETURN_HOME': {
+        const dDoor = this.player.position.distanceTo(this.house.doorOutsidePos);
+        if (dDoor < 1.85) {
+          this.startDoorTransition('IN_TO_DRAGON');
+        } else if (dDoor < 3.2) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Enter House' });
+        } else {
+          bus.emit('story:prompt', { visible: false });
         }
         break;
       }
@@ -613,10 +1046,9 @@ export class StoryDirector {
       case 'WING_AWAKENING_CS': {
         const ang = this.stageTimer * 0.95;
         const p = this.player.position;
-        this.camera.setCutscenePose(
-          new THREE.Vector3(p.x + Math.cos(ang) * 5.2, p.y + 2.4 + this.stageTimer * 0.35, p.z + Math.sin(ang) * 5.2),
-          new THREE.Vector3(p.x, p.y + 1.5, p.z),
-        );
+        _csCamPos.set(p.x + Math.cos(ang) * 5.2, p.y + 2.4 + this.stageTimer * 0.35, p.z + Math.sin(ang) * 5.2);
+        _csCamLook.set(p.x, p.y + 1.5, p.z);
+        this.camera.setCutscenePose(_csCamPos, _csCamLook);
         if (this.stageTimer > 4.2) {
           this.stage = 'JOURNEY';
           this.player.controlsLocked = false;
@@ -634,7 +1066,6 @@ export class StoryDirector {
       case 'CLIMAX_TWIST': {
         this.animateEclipseVortex(unscaledDt, 1 + this.rebirthHoldProgress * 2.5);
         if (this.rebirthPinchActive) {
-          // 0.3s Vacuum Pinch before Supernova Detonation!
           this.rebirthPinchTimer -= unscaledDt;
           if (this.rebirthPinchTimer <= 0) {
             this.rebirthPinchActive = false;
@@ -666,7 +1097,6 @@ export class StoryDirector {
 
       case 'CHRONO_REBIRTH': {
         this.animateEclipseVortex(unscaledDt, 4.0);
-        // Expanding 0m -> 450m Golden-Blue Spherical Rebirth Wave morphing uRebirthMorph 1.0 -> 0.0!
         this.rebirthWaveRadius += unscaledDt * 125;
         WorldMorphUniforms.uRebirthRadius.value = this.rebirthWaveRadius;
         const morphVal = Math.max(0, 1 - this.rebirthWaveRadius / 340);
@@ -681,10 +1111,9 @@ export class StoryDirector {
       case 'ENDING_ORBIT': {
         this.endingOrbitAngle += unscaledDt * 0.22;
         const p = this.player.position;
-        this.camera.setCutscenePose(
-          new THREE.Vector3(p.x + Math.sin(this.endingOrbitAngle) * 11, p.y + 4.8, p.z + Math.cos(this.endingOrbitAngle) * 11),
-          new THREE.Vector3(p.x, p.y + 1.8, p.z + 6),
-        );
+        _csCamPos.set(p.x + Math.sin(this.endingOrbitAngle) * 11, p.y + 4.8, p.z + Math.cos(this.endingOrbitAngle) * 11);
+        _csCamLook.set(p.x, p.y + 1.8, p.z + 6);
+        this.camera.setCutscenePose(_csCamPos, _csCamLook);
         for (let i = 0; i < this.endingFeathers.length; i++) {
           const f = this.endingFeathers[i];
           f.position.y += unscaledDt * 0.95;
@@ -699,120 +1128,111 @@ export class StoryDirector {
     }
   }
 
-  private updateFatherSparringAttack(dt: number): void {
-    const isCrimson = this.stage === 'ACT0_SPARRING_DODGE';
-    // Face player
-    const dx = this.player.position.x - this.fatherPos.x;
-    const dz = this.player.position.z - this.fatherPos.z;
+  private updateScene3LiveEffects(dt: number, unscaledDt: number): void {
+    if (this.stage !== 'PROLOGUE_DRAGON_CS') return;
+
+    if (this.dragonPassActive && this.cataclysmDragon) {
+      this.dragonPassTimer += unscaledDt;
+      const t = Math.min(1, this.dragonPassTimer / 4.8);
+      this.cataclysmDragon.position.set(
+        THREE.MathUtils.lerp(-42, 46, t),
+        19 - Math.sin(t * Math.PI) * 5.5,
+        THREE.MathUtils.lerp(112, 134, t),
+      );
+      this.cataclysmDragon.rotation.y = Math.PI * 0.45;
+      this.cataclysmDragon.rotation.z = -0.16;
+      if (t >= 1) {
+        this.dragonPassActive = false;
+        this.cataclysmDragon.visible = false;
+      }
+    }
+
+    if (this.villageBurning) {
+      if (this.cataclysmFireLight) {
+        this.cataclysmFireLight.intensity = 5.4 + Math.sin(this.elapsed * 22) * 1.6;
+      }
+      this.fireSpawnAcc += dt;
+      if (this.fireSpawnAcc >= 0.45) {
+        this.fireSpawnAcc = 0;
+        const fx = (Math.sin(this.elapsed * 3.7) * 9.5);
+        const fz = 128 + (Math.cos(this.elapsed * 2.3) * 8.0);
+        _vfxPos.set(fx, this.terrain.getTerrainHeight(fx, fz) + 0.3, fz);
+        this.vfx.spawnSparks(_vfxPos, 0xff6e24, 18, 12, 0.9, 1.1, 3);
+      }
+    }
+  }
+
+  private updateFatherTrainingSwing(dt: number): void {
+    const isDodgeStep = this.stage === 'PROLOGUE_TRAIN_DODGE';
+    const dx = this.player.position.x - this.fatherYardPos.x;
+    const dz = this.player.position.z - this.fatherYardPos.z;
     if (this.fatherAnim) {
       this.fatherAnim.root.rotation.y = Math.atan2(dx, dz);
+    }
+
+    // Track if player triggered Shift dodge during Father's windup
+    if (isDodgeStep && this.fatherAttackKind !== 'NONE' && this.player.iFrameTimer > 0) {
+      this.playerDodgedThisSwing = true;
     }
 
     if (this.fatherAttackKind === 'NONE') {
       this.fatherAttackTimer -= dt;
       if (this.fatherAttackTimer <= 0) {
-        this.fatherAttackKind = isCrimson ? 'CRIMSON' : 'GOLD';
-        this.fatherWindup = 0.62;
-        this.fatherAnim?.setPose('windup', 0.62);
+        this.fatherAttackKind = isDodgeStep ? 'CRIMSON' : 'GOLD';
+        this.fatherWindup = 0.72;
+        this.playerDodgedThisSwing = false;
+        this.fatherAnim?.setPose('windup', 0.72);
         this.fatherTelegraphMesh.visible = true;
-        this.fatherTelegraphMesh.position.set(this.fatherPos.x, this.fatherPos.y + 0.12, this.fatherPos.z);
+        this.fatherTelegraphMesh.position.set(this.fatherYardPos.x, this.fatherYardPos.y + 0.14, this.fatherYardPos.z);
         const tMat = this.fatherTelegraphMesh.material as THREE.MeshBasicMaterial;
-        tMat.color.setHex(isCrimson ? 0xff2233 : 0xffd24c);
-        tMat.opacity = 0.9;
-        bus.emit('audio:sfx', { name: isCrimson ? 'telegraph_crimson' : 'telegraph_gold' });
+        tMat.color.setHex(isDodgeStep ? 0xff2c3a : 0xffd24c);
+        tMat.opacity = 0.92;
+        bus.emit('audio:sfx', { name: isDodgeStep ? 'telegraph_crimson' : 'telegraph_gold' });
       }
     } else {
       this.fatherWindup -= dt;
-      this.fatherTelegraphMesh.scale.setScalar(1.0 + (0.62 - Math.max(0, this.fatherWindup)) * 1.6);
+      this.fatherTelegraphMesh.scale.setScalar(1.0 + (0.72 - Math.max(0, this.fatherWindup)) * 1.55);
       if (this.fatherWindup <= 0) {
         this.fatherTelegraphMesh.visible = false;
         this.fatherAnim?.setPose('lunge', 0.35);
-        const dist = this.player.position.distanceTo(this.fatherPos);
-        const result = dist < 5.5
-          ? this.player.receiveAttack(8, this.fatherAttackKind, this.fatherPos)
+        const dist = this.player.position.distanceTo(this.fatherYardPos);
+        const result = dist < 6.2
+          ? this.player.receiveAttack(0, this.fatherAttackKind, this.fatherYardPos)
           : 'DODGED';
-        // Never kill player during sparring
+        // Never lose HP during Father's training!
         this.player.hp = this.player.maxHp;
 
-        if (isCrimson && (result === 'DODGED' || dist >= 4.2)) {
-          this.stage = 'ACT0_SPARRING_PARRY';
-          this.fatherAttackTimer = 1.15;
-          bus.emit('story:subtitle', DIALOGUE.fatherStep3);
-          bus.emit('story:sparringStep', { step: 3, text: 'SPAR STEP 3/3 — Baseball Parry Father’s GOLD swing (Tap Right-Click)' });
-        } else if (!isCrimson && result === 'PERFECT_PARRY') {
-          this.completeSparringAndTriggerCataclysm();
+        if (isDodgeStep) {
+          if (this.playerDodgedThisSwing || (dist < 6.2 && result === 'DODGED')) {
+            this.enterTrainParry();
+          } else {
+            bus.emit('story:subtitle', {
+              speaker: 'Father',
+              text: 'Try again—step closer and tap Shift right as I swing!',
+              duration: 3.0,
+              color: '#ffe09e',
+            });
+            this.fatherAttackTimer = 1.4;
+          }
         } else {
-          // Retry same move smoothly
-          this.fatherAttackTimer = 1.45;
+          if (result === 'PERFECT_PARRY') {
+            this.enterReturnHome();
+          } else {
+            bus.emit('story:subtitle', {
+              speaker: 'Father',
+              text: 'Do not rush—wait for the golden flash, then parry.',
+              duration: 3.2,
+              color: '#ffe09e',
+            });
+            this.fatherAttackTimer = 1.45;
+          }
         }
         this.fatherAttackKind = 'NONE';
       }
     }
   }
 
-  private completeSparringAndTriggerCataclysm(): void {
-    if (this.sparringTarget) this.sparringTarget.alive = false;
-    this.fatherTelegraphMesh.visible = false;
-    this.fatherAnim?.setPose('stagger', 0.5);
-    bus.emit('story:sparringStep', { step: 0, text: '' });
-    bus.emit('story:subtitle', DIALOGUE.fatherProud);
-    setTimeout(() => {
-      this.stage = 'ACT0_CATACLYSM';
-      this.stageTimer = 0;
-      this.player.controlsLocked = true;
-      bus.emit('story:letterbox', { active: true });
-      bus.emit('story:subtitle', DIALOGUE.cataclysmWarn);
-      bus.emit('audio:music', { state: 'BOSS_PHASE_1' });
-      bus.emit('audio:sfx', { name: 'boss_roar' });
-      bus.emit('camera:trauma', { amount: 0.72 });
-      this.camera.setCutscenePose(
-        new THREE.Vector3(0, this.player.position.y + 3.2, 148),
-        new THREE.Vector3(0, 15, 126),
-      );
-    }, 2800);
-  }
-
-  private enterWardrobeCutscene(): void {
-    this.stage = 'ACT0_WARDROBE';
-    this.stageTimer = 0;
-    this.setWardrobeSlats(true);
-    // Position Mother & Father embracing directly in front of the wardrobe doorway
-    if (this.motherAnim && this.fatherAnim) {
-      this.motherAnim.root.position.set(this.wardrobePos.x - 0.35, this.wardrobePos.y, this.wardrobePos.z - 3.6);
-      this.fatherAnim.root.position.set(this.wardrobePos.x + 0.35, this.wardrobePos.y, this.wardrobePos.z - 3.6);
-      this.motherAnim.root.rotation.y = 0;
-      this.fatherAnim.root.rotation.y = 0;
-    }
-    this.camera.setWardrobePOV(
-      new THREE.Vector3(this.wardrobePos.x, this.wardrobePos.y + 1.35, this.wardrobePos.z - 0.3),
-      new THREE.Vector3(this.wardrobePos.x, this.wardrobePos.y + 1.25, this.wardrobePos.z - 6.0),
-    );
-    bus.emit('story:subtitle', DIALOGUE.wardrobePromise);
-    bus.emit('camera:trauma', { amount: 0.55 });
-  }
-
-  private enterAct1Awakening(): void {
-    this.stage = 'ACT1_AWAKENING';
-    this.stageTimer = 0;
-    this.setWardrobeSlats(false);
-    this.villageCastGroup.visible = false;
-    WorldMorphUniforms.uRebirthMorph.value = 1.0;
-    this.onStoryMorphTarget?.(1.0);
-
-    const sy = this.terrain.getTerrainHeight(0, 132);
-    this.player.position.set(0, sy, 132);
-    this.player.yaw = Math.PI;
-    this.player.setWeaponVisible(true);
-    this.player.equipWeapon(0);
-    this.wisps.setVisible(true);
-    this.wisps.setObjective(ZONES[1].shrinePos);
-    this.camera.yaw = Math.PI;
-    this.camera.pitch = 0.24;
-    this.camera.setGameplayMode(this.player.position);
-    bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 0 });
-  }
-
-  private setScreenFade(opacity: number, color = '#09070a'): void {
+  private setScreenFade(opacity: number, color = '#060508'): void {
     if (!this.screenFadeEl) return;
     this.screenFadeEl.style.backgroundColor = color;
     this.screenFadeEl.style.opacity = String(Math.min(1, Math.max(0, opacity)));
