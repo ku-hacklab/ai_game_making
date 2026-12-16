@@ -1,5 +1,8 @@
+import * as THREE from 'three';
 import { bus } from '../core/EventBus';
 import type { SliceLineScreen } from '../core/InputManager';
+
+const _mProj = new THREE.Vector3();
 
 /**
  * Cinematic story layer kept from the world branch: subtitles, letterbox, boss title card,
@@ -22,6 +25,16 @@ export class StoryOverlay {
   private readonly xpTextEl = document.createElement('span');
   private readonly xpFillEl = document.createElement('div');
   private readonly lootToastEl = document.createElement('div');
+  // Act 0 Onboarding Markers ONLY (auto-hides completely once Act 1 begins!)
+  private readonly act0MarkerEl = document.createElement('div');
+  private readonly act0MarkerBadge = document.createElement('div');
+  private readonly act0MarkerDist = document.createElement('div');
+  private readonly act0ObjEl = document.createElement('div');
+  private act0Active = false;
+  private act0Kind: 'NPC' | 'WAYPOINT' = 'NPC';
+  private readonly act0WorldPos = new THREE.Vector3();
+  private act0HasPos = false;
+  private act0Time = 0;
   private readonly timers = [0, 0, 0, 0, 0];
   onToggleInspectClick?: () => void;
 
@@ -73,6 +86,56 @@ export class StoryOverlay {
       'background:rgba(10,8,14,0.84);border:1px solid rgba(229,185,104,0.45);' +
       'font-family:var(--font-serif);font-size:13px;letter-spacing:0.12em;color:#ffe09e;pointer-events:none;z-index:36;';
     this.layer.appendChild(this.lootToastEl);
+
+    // Act 0 Floating Golden ! / Waypoint Marker (pointer-events: none, hidden outside Act 0!)
+    this.act0MarkerEl.style.cssText =
+      'position:fixed;left:0;top:0;transform:translate(-50%,-100%);display:none;flex-direction:column;align-items:center;' +
+      'gap:3px;pointer-events:none;z-index:38;';
+    this.act0MarkerBadge.style.cssText =
+      'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
+      'background:radial-gradient(circle, rgba(255,224,132,0.96), rgba(212,146,42,0.92));' +
+      'border:2px solid #fff5d4;box-shadow:0 0 18px rgba(255,206,92,0.9), 0 4px 12px rgba(0,0,0,0.75);' +
+      'font-family:var(--font-serif);font-size:20px;font-weight:700;color:#1b1206;line-height:1;';
+    this.act0MarkerDist.style.cssText =
+      'padding:2px 8px;border-radius:3px;background:rgba(10,8,14,0.82);border:1px solid rgba(229,185,104,0.45);' +
+      'font-family:var(--font-serif);font-size:11px;letter-spacing:0.12em;color:#ffe5a8;white-space:nowrap;' +
+      'text-shadow:0 1px 6px #000;';
+    this.act0MarkerEl.append(this.act0MarkerBadge, this.act0MarkerDist);
+    this.layer.appendChild(this.act0MarkerEl);
+
+    // Act 0 Minimal 1-Line Objective Whisper (top-left, hidden outside Act 0!)
+    this.act0ObjEl.style.cssText =
+      'position:fixed;top:20px;left:22px;display:none;padding:7px 14px;border-radius:4px;' +
+      'background:rgba(10,8,14,0.74);border-left:2px solid #f0c264;' +
+      'font-family:var(--font-serif);font-size:13px;letter-spacing:0.1em;color:#ffe6b0;' +
+      'text-shadow:0 2px 10px rgba(0,0,0,0.9);pointer-events:none;z-index:38;';
+    this.layer.appendChild(this.act0ObjEl);
+
+    bus.on('story:act0Marker', ({ visible, kind, worldPos, label, objective }) => {
+      this.act0Active = visible;
+      if (!visible) {
+        this.act0MarkerEl.style.display = 'none';
+        this.act0ObjEl.style.display = 'none';
+        this.act0HasPos = false;
+        return;
+      }
+      if (objective) {
+        this.act0ObjEl.textContent = objective;
+        this.act0ObjEl.style.display = 'block';
+      } else {
+        this.act0ObjEl.style.display = 'none';
+      }
+      if (worldPos && kind) {
+        this.act0HasPos = true;
+        this.act0Kind = kind;
+        this.act0WorldPos.copy(worldPos);
+        this.act0MarkerBadge.textContent = kind === 'NPC' ? '!' : '▼';
+        this.act0MarkerDist.dataset.label = label ?? '';
+      } else {
+        this.act0HasPos = false;
+        this.act0MarkerEl.style.display = 'none';
+      }
+    });
     // Radial HOLD ring (HOLD [T] TO REWIND THE WORLD)
     const hold = document.createElement('div');
     hold.style.cssText = 'position:fixed;left:50%;top:62%;translate:-50% -50%;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:40;' +
@@ -251,7 +314,30 @@ export class StoryOverlay {
     this.slice.innerHTML = html;
   }
 
-  update(dt: number): void {
+  update(dt: number, camera?: THREE.Camera, heroPos?: THREE.Vector3): void {
+    this.act0Time += dt;
+    if (this.act0Active && this.act0HasPos && camera) {
+      _mProj.copy(this.act0WorldPos).project(camera);
+      if (_mProj.z > -1 && _mProj.z < 1) {
+        const sx = THREE.MathUtils.clamp((_mProj.x * 0.5 + 0.5) * 100, 5, 95);
+        const sy = THREE.MathUtils.clamp((-_mProj.y * 0.5 + 0.5) * 100, 8, 88);
+        const bobPx = Math.sin(this.act0Time * 3.8) * 5.0;
+        this.act0MarkerEl.style.display = 'flex';
+        this.act0MarkerEl.style.left = `${sx.toFixed(2)}vw`;
+        this.act0MarkerEl.style.top = `calc(${sy.toFixed(2)}vh + ${bobPx.toFixed(1)}px)`;
+        const lbl = this.act0MarkerDist.dataset.label ?? '';
+        if (this.act0Kind === 'WAYPOINT' && heroPos) {
+          const m = Math.max(0, Math.round(heroPos.distanceTo(this.act0WorldPos)));
+          this.act0MarkerDist.textContent = lbl ? `${lbl} · ${m}m` : `${m}m`;
+        } else {
+          this.act0MarkerDist.textContent = lbl;
+        }
+        this.act0MarkerDist.style.display = this.act0MarkerDist.textContent ? 'block' : 'none';
+      } else {
+        this.act0MarkerEl.style.display = 'none';
+      }
+    }
+
     const els = [this.subtitle, this.zone, this.title, this.banner];
     for (let i = 0; i < 4; i++) {
       if (this.timers[i] <= 0) continue;

@@ -34,7 +34,7 @@ export class HeroRig {
     const knee = this.joint('knee', thigh, side * 0.08, 0.265, -0.01);
     const ankle = this.joint('ankle', knee, side * 0.108, 0.06, -0.01);
     return {
-      side, arm, elbow, wrist, thigh, knee, ankle, z: 0, lift: 0, floor: 0, slope: 0,
+      side, arm, elbow, wrist, thigh, knee, ankle, z: 0, lift: 0, floor: 0, slope: 0, fold: 0,
       anchor: new T.Vector3(), planted: false, heading: 0, yaw: 0, x: 0, correction: 0,
     };
   }
@@ -46,6 +46,8 @@ export class HeroRig {
   private speed = 0;
   private air = 0;
   private landing = 0;
+  private takeoff = 0;
+  private fallVy = 0;
   private wasGrounded = true;
 
   private joint(name: string, parent: T.Bone | null, x: number, y: number, z: number) {
@@ -64,13 +66,31 @@ export class HeroRig {
   private offset = new T.Quaternion();
   private angles = new T.Euler();
   private pelvisY = 0;
+  private q0 = new T.Quaternion();
+  private q1 = new T.Quaternion();
+
+  // End-of-frame damping state (see finish()).
+  private damped: T.Quaternion[] = [];
+  private lambdas: number[] = [];
+  private legOf: (ReturnType<HeroRig['limb']> | null)[] = [];
+  private dampedHip = new T.Vector3();
+  private hipComp = 0;
+  private primed = false;
 
   constructor(source: T.Mesh | null, private root: T.Group, private blocks: Block[], private scale: number,
     private model: Human, private floorSampler?: (x: number, z: number, y: number) => number) {
     const profile = proportions[model];
     this.head = this.joint('head', this.chest, 0, profile.neck, 0);
     this.limbs = [this.limb(-1), this.limb(1)];
-    for (const bone of this.bones) this.rest.set(bone, bone.quaternion.clone());
+    for (const bone of this.bones) {
+      this.rest.set(bone, bone.quaternion.clone());
+      this.damped.push(bone.quaternion.clone());
+      const leg = this.limbs.find((l) => l.thigh === bone || l.knee === bone || l.ankle === bone) ?? null;
+      this.legOf.push(leg);
+      const n = bone.name;
+      this.lambdas.push(leg ? 32 : n === 'hips' ? 20 : n === 'chest' ? 16 : n === 'head' ? 13
+        : n.startsWith('arm') ? 16 : n.startsWith('elbow') ? 18 : 20);
+    }
     if (!source) return;
     const hero = model === 'hero_boy';
     const mother = model === 'npc_mother';
@@ -152,9 +172,57 @@ export class HeroRig {
       leg.planted = false;
       leg.correction = leg.x = leg.yaw = 0;
     }
+    this.takeoff = this.fallVy = 0;
     this.pelvisY = this.root.position.y;
+    this.primed = false;
     if (this.model === 'hero_boy') this.update(0, 0, true, 0);
     else this.social('idle', 0, 0);
+  }
+
+  /**
+   * End-of-frame smoothing. Call ONCE per frame after update()/cutscenePose() and every layer
+   * (attack, quickstep, fly, channel, guard, hug, shield, skyCast). Each bone eases from last
+   * frame's displayed rotation toward this frame's target (frame-rate independent). Planted legs
+   * are never damped so IK feet stay locked. The first frame, after reset(), or on a hitch
+   * (dt <= 0 or > 0.25 s) it snaps. Skipping the call simply leaves the raw (undamped) pose.
+   */
+  finish(dt: number) {
+    const bones = this.bones;
+    if (!this.primed || !(dt > 0) || dt > 0.25 || !Number.isFinite(dt)) {
+      for (let i = 0; i < bones.length; i++) this.damped[i].copy(bones[i].quaternion);
+      const h = this.hips.position;
+      this.dampedHip.set(h.x, h.y - this.hipComp, h.z);
+      this.primed = Number.isFinite(h.y);
+      return;
+    }
+    const grounded = this.wasGrounded;
+    let planted = false;
+    for (let i = 0; i < bones.length; i++) {
+      const bone = bones[i], d = this.damped[i], leg = this.legOf[i];
+      if ((leg && leg.planted && grounded) || !Number.isFinite(d.x + d.y + d.z + d.w)) {
+        if (leg && leg.planted) planted = true;
+        d.copy(bone.quaternion);
+        continue;
+      }
+      d.slerp(bone.quaternion, 1 - Math.exp(-this.lambdas[i] * dt));
+      bone.quaternion.copy(d);
+    }
+    // Damp the pelvis offset only; the root-height compensation term must stay instantaneous.
+    const h = this.hips.position, k = 1 - Math.exp(-(planted ? 45 : 22) * dt);
+    const dh = this.dampedHip;
+    if (!Number.isFinite(dh.x + dh.y + dh.z)) dh.set(h.x, h.y - this.hipComp, h.z);
+    dh.x += (h.x - dh.x) * k;
+    dh.y += (h.y - this.hipComp - dh.y) * k;
+    dh.z += (h.z - dh.z) * k;
+    h.set(dh.x, dh.y + this.hipComp, dh.z);
+  }
+
+  /** Rotate the pelvis toward a layer pose while counter-rotating the thighs so feet stay put. */
+  protected turnHips(weight: number, x: number, y: number, z: number) {
+    this.q0.copy(this.hips.quaternion);
+    this.blend(this.hips, weight, x, y, z);
+    this.q1.copy(this.hips.quaternion).invert().multiply(this.q0);
+    for (const l of this.limbs) l.thigh.quaternion.premultiply(this.q1);
   }
 
   // Store a world-space ankle target at touchdown. Convert it back to the
@@ -235,15 +303,26 @@ export class HeroRig {
   }
 
   update(speed: number, vy: number, grounded: boolean, dt: number, preview = false) {
-    if (grounded && !this.wasGrounded) this.landing = 1;
+    dt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+    if (!Number.isFinite(speed)) speed = 0;
+    if (!Number.isFinite(vy)) vy = 0;
+    // Harder falls cushion deeper; leaving the ground upward starts a push-off/arm-sweep envelope.
+    if (grounded && !this.wasGrounded) {
+      this.landing = Math.max(this.landing, 0.45 + 0.55 * smoothstep(-this.fallVy, 2, 11));
+    }
+    if (!grounded && this.wasGrounded && vy > 0.5) this.takeoff = 1;
+    if (!grounded) this.fallVy = vy;
     this.wasGrounded = grounded;
-    this.landing = damp(this.landing, 0, 12, dt);
+    this.landing = damp(this.landing, 0, 7, dt);
+    this.takeoff = damp(this.takeoff, 0, 5, dt);
     this.speed = damp(this.speed, speed, 18, dt);
     this.air = damp(this.air, grounded ? 0 : 1, 24, dt);
     const run = smoothstep(this.speed, 4, 7);
     const move = smoothstep(this.speed, 0, 3.8);
     const stride = move * (1 - this.air);
+    const idle = (1 - move) * (1 - this.air);
     const rise = grounded ? 0 : smoothstep(vy, -6, 6);
+    const fall = grounded ? 0 : smoothstep(-vy, 1, 9) * this.air;
     this.time += dt;
     // Resolved horizontal velocity includes wall slides. Only travel advances phase.
     const length = lerp(1.96, 2.68, run);
@@ -265,6 +344,8 @@ export class HeroRig {
       const recovery = Math.max(0, (phase - contact) / (1 - contact));
       // Peak clearance early, then extend the lower leg into the next plant.
       leg.lift = Math.sin(Math.PI * recovery) * (1.25 - 0.65 * recovery) * move;
+      // Extra heel kick while running (folds the knee beyond the IK solution mid-swing).
+      leg.fold = Math.sin(Math.PI * recovery) * (1 - 0.5 * recovery) * stride * run;
       leg.z = move * (phase < contact
         ? span * (0.5 - phase / contact)
         : -0.5 * span * Math.cos(Math.PI * recovery));
@@ -290,39 +371,62 @@ export class HeroRig {
     const walkDrop = 0.035 - 0.029 * Math.cos(2 * tau * this.cycle);
     const runDrop = 0.05 + 0.018 * Math.cos(2 * tau * this.cycle);
     let drop = stride * lerp(walkDrop, runDrop, run) +
-      0.032 * this.landing + 0.003 * (1 - breath);
+      0.06 * this.landing + 0.003 * (1 - breath);
     // Keep planted legs within reach, including the first accelerating step.
     for (const leg of this.limbs) {
       if (!leg.planted && this.stopped === 0) continue;
-      const reach = Math.sqrt(0.41 ** 2 - leg.x ** 2 - leg.z ** 2);
+      const reach = Math.sqrt(Math.max(0, 0.41 ** 2 - leg.x ** 2 - leg.z ** 2));
       drop = Math.max(drop, 0.41 - reach);
     }
-    this.hips.position.set(0, 0.47 - drop + (this.pelvisY - y) / this.scale, -0.01);
-    this.pose(this.hips, 0, 0, 0);
-    const lean = 0.025 + stride * (0.08 + run * 0.15) + this.air * 0.13 +
-      this.landing * 0.22 + breath * 0.018;
-    this.pose(this.chest, lean, 0.13 * twist, 0.025 * twist);
-    this.pose(this.head, -lean * 0.7, -0.1 * twist);
+    this.hipComp = (this.pelvisY - y) / this.scale;
+    this.hips.position.set(0, 0.47 - drop + this.hipComp, -0.01);
+    // Pelvis: drops toward the swing leg and counter-twists against the chest; idle weight shift.
+    // Thighs are counter-rotated below, so none of this moves the IK feet.
+    const t = this.time;
+    const hipRoll = -stride * lerp(0.03, 0.045, run) * Math.cos(tau * this.cycle) +
+      idle * 0.022 * Math.sin(t * 0.83);
+    const hipYaw = -stride * lerp(0.09, 0.05, run) * swing + idle * 0.02 * Math.sin(t * 0.53);
+    const hipPitch = stride * run * 0.07 + this.landing * 0.1 - this.takeoff * rise * 0.06;
+    this.pose(this.hips, hipPitch, hipYaw, hipRoll);
+    this.q1.copy(this.hips.quaternion).invert();
+    // ~12 degrees total forward lean at a run, split between pelvis and spine.
+    const lean = 0.025 + stride * (0.07 + run * 0.115) + this.air * (0.1 + fall * 0.08) +
+      this.landing * 0.3 + breath * 0.018;
+    this.pose(this.chest, lean - hipPitch, 0.11 * twist - hipYaw, 0.025 * twist - hipRoll * 0.75);
+    this.pose(this.head, -lean * 0.7 - this.takeoff * rise * 0.12,
+      -0.1 * twist + idle * (0.07 * Math.sin(t * 0.41) + 0.025 * Math.sin(t * 1.37 + 1)),
+      idle * 0.025 * Math.sin(t * 0.29) - hipRoll * 0.2);
 
-    for (const { side, arm, elbow, wrist, thigh, knee, ankle, x, yaw, z, lift, floor, slope } of this.limbs) {
+    const push = this.takeoff * rise;
+    for (const { side, arm, elbow, wrist, thigh, knee, ankle, x, yaw, z, lift, floor, slope, fold } of this.limbs) {
       const down = 0.41 - drop + (this.pelvisY - floor) / this.scale -
-        lift * (0.065 + run * 0.075);
+        lift * (0.065 + run * 0.085);
       const bend = Math.acos(Math.min(1, Math.hypot(x, z, down) / 0.41));
       const angle = -Math.atan2(z, Math.hypot(x, down)) - bend;
       const roll = Math.atan2(x, down) * (1 - this.air);
       const lead = side > 0;
-      this.pose(thigh, lerp(angle, lead ? -0.52 - rise * 0.74 : 0.18 - rise * 0.3, this.air), 0, roll, 'ZXY');
-      this.pose(knee, lerp(2 * bend, lead ? 0.85 : 0.72 + rise * 0.84, this.air));
+      // Air: lead knee drives high while rising, trail leg extends on push-off, then the legs
+      // stagger and the lead reaches down to meet the ground while falling.
+      const airThigh = lead ? -0.52 - rise * 0.74 + fall * 0.22 : 0.18 - rise * 0.3 + push * 0.3 + fall * 0.1;
+      const airKnee = lead ? 0.85 - fall * 0.3 : (0.72 + rise * 0.84) * (1 - push * 0.6) + fall * 0.2;
+      this.pose(thigh, lerp(angle, airThigh, this.air), 0, roll, 'ZXY');
+      thigh.quaternion.premultiply(this.q1);
+      this.pose(knee, lerp(2 * bend + fold * 0.75, airKnee, this.air));
       // Fixed toe-in offsets cancel the outward angle sculpted into the boots.
-      this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32, 0.24, this.air), yaw - side * 0.32, -roll);
+      this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32 - fold * 0.35, 0.24 + push * 0.3, this.air),
+        yaw - side * 0.32, -roll);
 
       // Swing from the shoulder. Flex on the forward stroke, extend behind
       // the body and twist along the forearm so the palms face the thighs.
       const stroke = side * Math.sin(tau * this.cycle - 0.24);
       const pump = move * (0.13 + 0.17 * run + stroke * (0.45 + 0.22 * run));
-      this.pose(arm, lerp(0.04 + pump, lead ? 0.82 : -0.75, this.air), 0,
-        -side * (1.37 - 0.035 * breath - this.air * (0.62 - rise * 0.32)));
-      const flex = 0.18 + move * (0.27 + 0.56 * run - stroke * 0.21);
+      // Arms sweep forward-up on the rise, open out for balance on the fall, brace on landing.
+      const sweep = rise * (0.4 + 0.6 * this.takeoff);
+      const airArm = lead ? 0.82 - sweep * 0.9 : -0.75 - sweep * 0.75;
+      this.pose(arm, lerp(0.04 + pump, airArm, this.air) - this.landing * 0.3, 0,
+        -side * (1.37 - 0.035 * breath - this.air * (0.62 - rise * 0.32 + fall * 0.15) - this.landing * 0.25));
+      const flex = 0.26 + 0.04 * breath + move * (0.24 + 0.82 * run - stroke * (0.2 + 0.1 * run)) +
+        this.landing * 0.3;
       // Both thumbs point along +Y in the bind mesh. Twist about +X on
       // both sides so they face forward, mirroring only the elbow bend.
       this.pose(elbow, 0.65, -side * lerp(flex, 0.7, this.air), 0, 'YXZ');
@@ -332,64 +436,99 @@ export class HeroRig {
     }
   }
 
-  // Layer the strike over locomotion after posing the legs. The chest leads,
-  // then the arm extends and the wrist follows through before recovery.
+  // Layer the strike over locomotion after posing the legs. Full-body kinetic chain: the pelvis
+  // coils first, the chest follows, the arm whips through and the wrist snaps last; the follow-
+  // through overshoots slightly and decelerates. Pelvis turns are leg-compensated (feet stay planted).
   attack(stage: number, t: number) {
+    if (!Number.isFinite(t)) return;
+    t = T.MathUtils.clamp(t, 0, 1);
     const right = this.limbs[0], left = this.limbs[1];
-    const weight = smoothstep(t, 0, 0.26) * (1 - smoothstep(t, 0.7, 1));
-    const swing = smoothstep(t, 0.27, 0.67);
+    const weight = smoothstep(t, 0, 0.22) * (1 - smoothstep(t, 0.72, 1));
+    if (weight <= 0.001) return;
+    const hipTurn = smoothstep(t, 0.14, 0.5);
     const turn = smoothstep(t, 0.21, 0.61);
+    const swing = smoothstep(t, 0.27, 0.67);
+    const settle = Math.sin(Math.PI * smoothstep(t, 0.55, 0.95));
     const direction = stage === 2 ? -1 : 1;
     const overhead = stage === 3;
-    const twist = direction * (turn * 2 - 1) * (overhead ? 0.34 : 0.76);
-    const lean = overhead ? lerp(-0.32, 0.49, turn) : 0.12;
-    this.blend(this.chest, weight, lean, twist, -twist * 0.16);
+    const twist = direction * ((turn * 2 - 1) * (overhead ? 0.34 : 0.76) + settle * 0.1);
+    const hipTwist = direction * ((hipTurn * 2 - 1) * (overhead ? 0.12 : 0.3) + settle * 0.05);
+    const hipPitch = overhead ? lerp(-0.05, 0.14, hipTurn) : 0.04 * hipTurn;
+    const lean = overhead ? lerp(-0.32, 0.49, turn) : lerp(-0.02, 0.18, turn) - 0.06 * settle;
+    this.turnHips(weight, hipPitch, hipTwist, -hipTwist * 0.12);
+    this.blend(this.chest, weight, lean - hipPitch, twist - hipTwist, -twist * 0.16);
     this.blend(this.head, weight, -lean * 0.65, -twist * 0.75, 0);
     const lift = overhead ? lerp(-2.72, -0.64, swing) : -1.27 + direction * (swing - 0.5) * 0.65;
-    const across = overhead ? 0 : direction * (swing * 2 - 1) * 0.84;
+    const across = overhead ? 0 : direction * ((swing * 2 - 1) * 0.84 + settle * 0.12);
     this.blend(right.arm, weight, lift, across, 1.48, 'YXZ');
-    this.blend(right.elbow, weight, 0.7, 0.88 - 0.78 * smoothstep(t, 0.27, 0.51), 0, 'YXZ');
-    this.blend(right.wrist, weight, 1.61 + 0.17 * across, lerp(-0.18, -1.3, smoothstep(t, 0.25, 0.5)), 0, 'YZX');
-    this.blend(left.arm, weight, 0.1 + twist * 0.65, 0, -1.1);
+    this.blend(right.elbow, weight, 0.7, 0.88 - 0.78 * smoothstep(t, 0.27, 0.51) + 0.15 * settle, 0, 'YXZ');
+    this.blend(right.wrist, weight, 1.61 + 0.17 * across, lerp(-0.18, -1.3, smoothstep(t, 0.3, 0.55)), 0, 'YZX');
+    // Off arm counter-swings against the chest for balance.
+    this.blend(left.arm, weight, 0.1 + twist * 0.65, 0, -1.1 + 0.12 * Math.abs(twist));
     this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
   }
 
   /**
-   * Seraphic flight layer over the airborne pose: streamlined trailing legs, chest leaning into speed,
+   * Seraphic flight layer over the airborne pose: graceful arched body (pelvis tips into the
+   * direction of travel, spine arches back, gaze forward), legs trailing with pointed toes,
    * knees tucking on climbs, arms swept back on Aerial Dash. `fwd` 0..1 = cruise fraction.
    */
   fly(weight: number, fwd: number, vy: number, dash: number, dt: number) {
-    if (weight <= 0.001) return;
+    if (!(weight > 0.001)) return;
+    if (!Number.isFinite(vy)) vy = 0;
     const climb = smoothstep(vy, 2, 10), dive = smoothstep(-vy, 3, 12);
     const hover = Math.sin(this.time * 3.2) * (1 - fwd);
-    const lean = 0.12 + fwd * 0.32 + dive * 0.25 - climb * 0.18 + dash * 0.2;
-    this.blend(this.chest, weight, lean, 0, 0);
-    this.blend(this.head, weight, -lean * 0.8, 0, 0);
+    const body = 0.1 + fwd * 0.45 + dive * 0.3 - climb * 0.25 + dash * 0.2;
+    const arch = 0.08 + fwd * 0.14 + dash * 0.06;
+    this.blend(this.hips, weight, body * 0.6, 0, 0);
+    this.blend(this.chest, weight, body * 0.4 - arch, 0, Math.sin(this.time * 1.3) * 0.02 * (1 - dash));
+    this.blend(this.head, weight, -body * 0.85 + arch * 0.5, 0, 0);
     for (const l of this.limbs) {
       const sway = Math.sin(this.time * 2.6 + l.side) * 0.08 * (1 - dash);
-      this.blend(l.thigh, weight, 0.18 + fwd * 0.22 - climb * 0.55 + sway + (l.side > 0 ? -0.08 : 0.06), 0, 0, 'ZXY');
-      this.blend(l.knee, weight, 0.35 + climb * 0.75 + hover * 0.05 - dash * 0.2, 0, 0);
-      this.blend(l.ankle, weight, 0.55 + dash * 0.2, -l.side * 0.32, 0);
-      const back = dash * 0.9 + dive * 0.5 + fwd * 0.25;
-      this.blend(l.arm, weight, 0.1 + back * 0.6, 0, -l.side * (1.05 - fwd * 0.2 + dash * 0.15 - hover * 0.06));
-      this.blend(l.elbow, weight, 0.4, -l.side * (0.35 - dash * 0.2), 0, 'YXZ');
+      this.blend(l.thigh, weight, 0.12 + fwd * 0.16 - climb * 0.5 + sway + (l.side > 0 ? -0.1 : 0.06), 0,
+        l.side * 0.04, 'ZXY');
+      this.blend(l.knee, weight, 0.3 + climb * 0.7 + hover * 0.05 - dash * 0.15 + (l.side > 0 ? 0.12 : 0), 0, 0);
+      this.blend(l.ankle, weight, 0.65 + dash * 0.2, -l.side * 0.32, 0);
+      const back = dash * 0.9 + dive * 0.5 + fwd * 0.3;
+      this.blend(l.arm, weight, 0.12 + back * 0.6 + sway * 0.4, 0,
+        -l.side * (1.0 - fwd * 0.25 + dash * 0.2 - hover * 0.06));
+      this.blend(l.elbow, weight, 0.5, -l.side * (0.4 - dash * 0.22), 0, 'YXZ');
+      this.blend(l.wrist, weight, 0.83, l.side * 0.18, l.side * 0.1, 'YZX');
     }
     void dt;
   }
 
   /**
-   * Reunion embrace (Outro Beat 6): arms come down out of the bind pose, swing forward and wrap
-   * inward at the elbows while the chest leans in and the head tilts against the other person.
+   * Reunion embrace (Outro Beat 6): arms lift out of the rest pose, reach forward and, as the
+   * weight completes, wrap inward at the elbows and wrists around the person in front while the
+   * chest leans in and the head tilts against them. `limbs[0]` (side -1) is the right arm.
    */
   hug(weight: number, tilt = 1) {
-    if (weight <= 0.001) return;
+    if (!(weight > 0.001)) return;
+    const w = Math.min(1, weight);
+    const wrap = smoothstep(w, 0.35, 1);
     const breathe = Math.sin(this.time * 2.1) * 0.03;
-    this.blend(this.chest, weight, 0.16 + breathe, 0, 0);
-    this.blend(this.head, weight, 0.22, 0.12 * tilt, 0.16 * tilt);
+    this.blend(this.chest, w, 0.16 + 0.06 * wrap + breathe, 0.05 * tilt * wrap, 0);
+    this.blend(this.head, w, 0.2, 0.18 * tilt, 0.2 * tilt * wrap);
     for (const l of this.limbs) {
-      this.blend(l.arm, weight, 0, -l.side * (1.22 + breathe), -l.side * (0.28 + (l.side > 0 ? 0.08 : -0.04)));
-      this.blend(l.elbow, weight, 0, -l.side * 1.1, 0, 'YXZ');
-      this.blend(l.wrist, weight, 0, -l.side * 0.25, 0, 'YZX');
+      const s = l.side;
+      // Z roll lifts the arm (rest is -side*1.37), Y swings it forward; elbow/wrist Y curl inward.
+      this.blend(l.arm, w, -0.05, -s * (lerp(0.95, 1.12, wrap) + breathe), -s * lerp(0.55, 0.36 + (s > 0 ? 0.06 : -0.04), wrap));
+      this.blend(l.elbow, w, 0.3, -s * lerp(0.45, 1.4, wrap), 0, 'YXZ');
+      this.blend(l.wrist, w, 0.4, -s * 0.4 * wrap, 0, 'YZX');
+    }
+  }
+
+  /** Final spell (Outro Judgment): chest arched, gaze up, both open hands thrust to the heavens. */
+  skyCast(weight: number, power: number) {
+    if (weight <= 0.001) return;
+    const tremor = Math.sin(this.time * 34) * 0.03 * power;
+    this.blend(this.chest, weight, -0.22 - power * 0.1, 0, tremor);
+    this.blend(this.head, weight, -0.38 - power * 0.08, 0, 0);
+    for (const l of this.limbs) {
+      this.blend(l.arm, weight, -2.55 - power * 0.25, -l.side * 0.2, -l.side * (0.95 - power * 0.15), 'YXZ');
+      this.blend(l.elbow, weight, 0.3, -l.side * (0.35 - power * 0.2), 0, 'YXZ');
+      this.blend(l.wrist, weight, 0.6, 0, -l.side * 0.3, 'YZX');
     }
   }
 
@@ -406,18 +545,33 @@ export class HeroRig {
     }
   }
 
-  /** Elemental Spell Channeling Stance: raised channeling arm, braced torso, subtle power tremor. */
+  /**
+   * Elemental Spell Channeling Stance: wide grounded stance (knees bent, feet apart), spine arched
+   * slightly back, left hand bracing forward toward the conjuration core, right arm rising higher
+   * as `progress` builds, with a subtle power tremor.
+   */
   channel(weight: number, progress: number) {
-    if (weight <= 0.001) return;
+    if (!(weight > 0.001)) return;
+    const p = Number.isFinite(progress) ? T.MathUtils.clamp(progress, 0, 1) : 0;
     const right = this.limbs[0], left = this.limbs[1];
-    const tremor = Math.sin(this.time * 32) * 0.025 * progress;
-    this.blend(this.chest, weight, -0.14 - progress * 0.12, -0.18, tremor);
-    this.blend(this.head, weight, -0.12 - progress * 0.1, 0.14, 0);
-    // Right weapon arm raised high channeling energy; left hand extended toward conjuration core
-    this.blend(right.arm, weight, -2.15 - progress * 0.32, 0.25, 1.12, 'YXZ');
-    this.blend(right.elbow, weight, 0.45, 0.65, 0, 'YXZ');
+    const tremor = Math.sin(this.time * 32) * 0.025 * p;
+    // Stance only while (nearly) standing so walking IK stays in charge.
+    const stance = weight * (1 - smoothstep(this.speed, 0.3, 2.5)) * (1 - this.air);
+    if (stance > 0.001) {
+      this.hips.position.y -= 0.014 * stance;
+      for (const l of this.limbs) {
+        this.blend(l.thigh, stance, -0.2, 0, l.side * 0.13, 'ZXY');
+        this.blend(l.knee, stance, 0.4, 0, 0);
+        this.blend(l.ankle, stance, -0.2, -l.side * 0.32, -l.side * 0.13);
+      }
+    }
+    this.turnHips(weight, -0.04, -0.1, 0);
+    this.blend(this.chest, weight, -0.12 - p * 0.14, -0.1, tremor);
+    this.blend(this.head, weight, -0.1 - p * 0.12, 0.16, 0);
+    this.blend(right.arm, weight, -1.9 - p * 0.75, 0.25, 1.12, 'YXZ');
+    this.blend(right.elbow, weight, 0.45, 0.65 - p * 0.3, 0, 'YXZ');
     this.blend(left.arm, weight, -1.45, -0.45, -0.85, 'YXZ');
-    this.blend(left.elbow, weight, 0.35, -0.55, 0, 'YXZ');
+    this.blend(left.elbow, weight, 0.35, -0.4, 0, 'YXZ');
   }
 
   /**
@@ -493,7 +647,8 @@ export class HeroRig {
 
   /** Procedural cutscene poses (lying on bed, getting up, falling from blast, unconscious). Zero allocations. */
   cutscenePose(pose: HeroCutscenePose, progress: number, dt: number): void {
-    this.time += dt;
+    if (Number.isFinite(dt) && dt > 0) this.time += Math.min(dt, 0.1);
+    this.hipComp = 0;
     const t = T.MathUtils.clamp(progress, 0, 1);
     const breath = Math.sin(this.time * 2.1);
 

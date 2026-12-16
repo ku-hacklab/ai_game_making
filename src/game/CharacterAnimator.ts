@@ -209,10 +209,11 @@ export class CharacterAnimator {
   }
 
   /** Additive story layers over the current pose (reunion hug / spirit shield). Call after update/face. */
-  layer(hug: number, shield = 0, strain = 0) {
+  layer(hug: number, shield = 0, strain = 0, dt = 0) {
     if (!this.rig) return;
     if (shield > 0.001) this.rig.shield(shield, strain);
     if (hug > 0.001) this.rig.hug(hug, this.model === 'npc_mother' ? -1 : 1);
+    if (dt > 0) this.rig.finish(dt); // damped, follow-through blending of the final pose
   }
   restartMotion() { this.elapsed = 0; this.action?.reset(); }
 

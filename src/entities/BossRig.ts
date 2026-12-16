@@ -92,6 +92,18 @@ export class BossRig {
   onDownstroke?: () => void;
 
   /** Returns null when the model has no layout or is already skinned. */
+  private mouthBone = -1;
+  private mouthRel: THREE.Vector3 | null = null;
+  /** World position of the jaw tip (follows the head bone). Returns false if the rig has no head. */
+  mouthWorld(out: THREE.Vector3): boolean {
+    if (!this.mouthRel || this.mouthBone < 0) return false;
+    const bone = this.bones[this.mouthBone];
+    bone.updateWorldMatrix(true, false);
+    out.copy(this.mouthRel);
+    bone.localToWorld(out);
+    return Number.isFinite(out.x + out.y + out.z);
+  }
+
   static attach(key: string, model: THREE.Object3D): BossRig | null {
     const layout = layouts[key];
     let mesh: THREE.Mesh | null = null;
@@ -119,6 +131,22 @@ export class BossRig {
       ids[i * 4 + 1] = joint;
       weights[i * 4] = 1 - w;
       weights[i * 4 + 1] = w;
+    }
+    // Mouth = centroid of the front-most head vertices, kept relative to the head bone
+    const headIdx = layout.joints.findIndex((j) => j.part === 'head');
+    if (headIdx >= 0) {
+      let maxZ = -Infinity;
+      for (let i = 0; i < pos.count; i++) if (pos.getY(i) > layout.joints[headIdx].at[1] - 0.15) maxZ = Math.max(maxZ, pos.getZ(i));
+      const c = new THREE.Vector3();
+      let n = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getZ(i) > maxZ - 0.03 && pos.getY(i) > layout.joints[headIdx].at[1] - 0.15) { c.x += pos.getX(i); c.y += pos.getY(i); c.z += pos.getZ(i); n++; }
+      }
+      if (n > 0) {
+        c.multiplyScalar(1 / n);
+        this.mouthBone = headIdx + 1;
+        this.mouthRel = c.sub(new THREE.Vector3(...layout.joints[headIdx].at));
+      }
     }
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(ids, 4));
     geo.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));

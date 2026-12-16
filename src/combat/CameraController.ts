@@ -113,14 +113,23 @@ export class CameraController {
     this.cutsceneExact = false;
     this.cutsceneRoll = 0;
     this.cutsceneFov = null;
+    if (this.room) {
+      this.distance = 3.4;
+      this.targetDistance = 3.4;
+    }
     if (snapTarget) {
-      this.curLook.set(snapTarget.x, snapTarget.y + 1.5, snapTarget.z);
+      const cosP = Math.cos(this.pitch);
+      const sinP = Math.sin(this.pitch);
+      this.curLook.set(snapTarget.x, snapTarget.y + 1.55, snapTarget.z);
       this.curPos.set(
-        snapTarget.x - Math.sin(this.yaw) * this.distance,
-        snapTarget.y + 2.6,
-        snapTarget.z - Math.cos(this.yaw) * this.distance,
+        snapTarget.x - Math.sin(this.yaw) * cosP * this.distance,
+        snapTarget.y + 1.55 + sinP * this.distance + 0.35,
+        snapTarget.z - Math.cos(this.yaw) * cosP * this.distance,
       );
       if (this.room) this.fitRoom(this.curLook, this.curPos);
+      // Immediately commit camera matrix on frame 0 so there is ZERO 1-frame snap/flash!
+      this.camera.position.copy(this.curPos);
+      this.camera.lookAt(this.curLook);
     }
   }
 

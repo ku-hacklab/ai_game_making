@@ -104,6 +104,7 @@ export interface EventMap {
   'story:holdProgress': { visible: boolean; progress: number; label?: string; key?: string };
   'story:prompt': { visible: boolean; key?: string; text?: string; highlight?: boolean };
   'story:objective': { text: string };
+  'story:act0Marker': { visible: boolean; kind?: 'NPC' | 'WAYPOINT'; worldPos?: THREE.Vector3; label?: string; objective?: string };
   'story:zoneChanged': { zoneId: number; name: string };
   'story:sparringStep': { step: number; text: string };
 

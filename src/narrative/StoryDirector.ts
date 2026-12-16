@@ -15,6 +15,8 @@ import { PARENT_PATHS, buildPrologueTimelines, type PrologueTimelineSet } from '
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 import { ZONES } from '../world/WorldMapConfig';
+import { EndingDressing } from '../world/EndingDressing';
+import { RewindFX } from '../vfx/RewindFX';
 import { PlasmaBeam, BarrierDome, APOCALYPSE_PALETTE, JUDGMENT_PALETTE } from '../vfx/OutroFX';
 
 export type StoryStage =
@@ -115,6 +117,10 @@ export class StoryDirector {
   private doorTransitionDir: 'OUT_TO_YARD' | 'IN_TO_DRAGON' = 'OUT_TO_YARD';
   private doorTransitionTimer = 0;
   private doorTransitionSwapped = false;
+  // Act 0 Frame-Zero Black Curtain & Golden Doorway Beacon Ring (Act 0 ONLY — auto-hidden after!)
+  private wakeCurtainTimer = 0;
+  private doorBeaconRing: THREE.Mesh | null = null;
+  private readonly _markerPos = new THREE.Vector3();
 
   // Interactive Scene 2 Training state
   sparringTarget: CombatTarget | null = null;
@@ -139,6 +145,8 @@ export class StoryDirector {
   private eclipseGroup: THREE.Group | null = null;
   private readonly eclipseRings: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial; spin: number }> = [];
   private vortexDebris: THREE.InstancedMesh | null = null;
+  private rewindFx: RewindFX | null = null;
+  private rewindOrbit = 0;
   private readonly vortexDummy = new THREE.Object3D();
   private readonly endingFeathers: THREE.Mesh[] = [];
   private endingOrbitAngle = 0;
@@ -158,6 +166,7 @@ export class StoryDirector {
   private readonly motherHug = new THREE.Vector3();
   private readonly fatherHug = new THREE.Vector3();
   private butterflies: THREE.Mesh[] = [];
+  private endingDressing: EndingDressing | null = null;
   private creditsShown = false;
   /** Main hides the Ignis Rex boss mesh when it crumbles to ash (Outro Beat 2). */
   onDragonAsh?: () => void;
@@ -250,6 +259,23 @@ export class StoryDirector {
     const fClub = this.assets.instantiate('wpn_0_club');
     this.fatherAnim.attachWeapon(fClub.root);
     this.villageCastGroup.add(this.fatherAnim.root);
+
+    // Subtle glowing golden doorway threshold beacon ring (Act 0 ONLY — hidden once Act 1 starts!)
+    const doorBeaconGeo = new THREE.RingGeometry(0.65, 1.08, 28);
+    doorBeaconGeo.rotateX(-Math.PI / 2);
+    this.doorBeaconRing = new THREE.Mesh(
+      doorBeaconGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd978,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.doorBeaconRing.visible = false;
+    this.scene.add(this.doorBeaconRing);
 
     // Cataclysm Ignis Rex flyover prop (hidden until Scene 3)
     const dInst = this.assets.instantiate('boss_ignis_rex');
@@ -353,9 +379,10 @@ export class StoryDirector {
     bus.emit('audio:music', { state: 'PEACEFUL', track: 'm01' });
   }
 
-  /** Starts (or cleanly restarts) from Scene 1: Morning Wake-Up Cutscene (~8s). */
+  /** Starts (or cleanly restarts) from Scene 1: Morning Wake-Up Cutscene (~8s) with ZERO 1-frame flash! */
   startAct0Morning(): void {
     this.cutscene.stop();
+    this.vfx.clearAll();
     this.resetPrologueProps(false);
     this.stage = 'PROLOGUE_WAKE_CS';
     this.stageTimer = 0;
@@ -363,7 +390,13 @@ export class StoryDirector {
     this.comboProgress = 0;
     this.fatherAttackKind = 'NONE';
     this.fatherTelegraphMesh.visible = false;
+    if (this.doorBeaconRing) this.doorBeaconRing.visible = false;
     if (this.sparringTarget) this.sparringTarget.alive = false;
+
+    // Hold solid black curtain for 250ms while pre-positioning hero & camera BEFORE fading in!
+    this.wakeCurtainTimer = 1.05; // 0.25s solid hold + 0.80s smooth fade-in
+    if (this.screenFadeEl) this.screenFadeEl.style.transition = 'none';
+    this.setScreenFade(1.0, '#050408');
 
     this.villageCastGroup.visible = true;
     this.setWardrobeSlats(false);
@@ -371,8 +404,15 @@ export class StoryDirector {
     WorldMorphUniforms.uRebirthRadius.value = -10.0;
     this.onStoryMorphTarget?.(0.0);
 
+    // Pre-position hero cleanly on frame 0 (unarmed, orientation reset, zero weapon flash)
     this.player.flying = false;
     this.player.controlsLocked = true;
+    this.player.position.copy(this.house.bedStandPos);
+    this.player.velocity.set(0, 0, 0);
+    this.player.yaw = Math.PI * 0.85;
+    this.player.cutscenePose = 'lying';
+    this.player.cutscenePoseProgress = 0;
+    this.player.cutsceneWalkSpeed = 0;
     this.setIndoors(true);
     this.player.setWeaponVisible(false);
     this.player.hp = this.player.maxHp;
@@ -381,7 +421,16 @@ export class StoryDirector {
     this.onHudVisibleChange?.(false);
     this.onShowCredits?.(false);
 
+    // Snap camera directly to Scene 1 keyframe 0 (skip lerp so ZERO 1-frame sweep from Title Orbit!)
+    const k0 = this.timelines.scene1Wake.cameraKeys[0];
+    if (k0) {
+      _csCamPos.set(k0.pos[0], k0.pos[1], k0.pos[2]);
+      _csCamLook.set(k0.lookAt[0], k0.lookAt[1], k0.lookAt[2]);
+      this.camera.setCutscenePose(_csCamPos, _csCamLook, true, k0.fov, k0.roll ?? 0);
+    }
+
     bus.emit('story:objective', { text: '' });
+    bus.emit('story:act0Marker', { visible: false });
     bus.emit('story:sparringStep', { step: 0, text: '' });
     bus.emit('story:prompt', { visible: false });
 
@@ -430,6 +479,19 @@ export class StoryDirector {
     this.camera.pitch = 0.16;
     this.camera.setGameplayMode(this.player.position);
 
+    // Show golden doorway waypoint + floor beacon inside house pointing outside to Father
+    if (this.doorBeaconRing) {
+      this.doorBeaconRing.visible = true;
+      this.doorBeaconRing.position.set(this.house.doorInsidePos.x, this.house.doorInsidePos.y + 0.08, this.house.doorInsidePos.z);
+    }
+    this._markerPos.set(this.house.doorInsidePos.x, this.house.doorInsidePos.y + 1.5, this.house.doorInsidePos.z);
+    bus.emit('story:act0Marker', {
+      visible: true,
+      kind: 'WAYPOINT',
+      worldPos: this._markerPos,
+      label: 'Go Outside',
+      objective: 'Objective: Walk outside to Father',
+    });
     bus.emit('story:objective', { text: 'Go outside to Father' });
     bus.emit('story:prompt', { visible: false });
   }
@@ -857,12 +919,13 @@ export class StoryDirector {
     if (this.apocBeam) return;
     const noise = this.vfx.vfxTex.texNoiseErode;
     this.apocBeam = new PlasmaBeam(this.scene, noise, APOCALYPSE_PALETTE, 1.5);
-    this.judgBeam = new PlasmaBeam(this.scene, noise, JUDGMENT_PALETTE, 2.0);
-    // The sky pillar borrows the lance's light, keeping the scene's light count low and constant
-    this.skyBeam = new PlasmaBeam(this.scene, noise, JUDGMENT_PALETTE, 3.0, false);
+    // Judgment: the hero's skyward spell-stream, then the colossal pillar from the celestial rift
+    this.judgBeam = new PlasmaBeam(this.scene, noise, JUDGMENT_PALETTE, 0.9);
+    // The pillar borrows the stream's light, keeping the scene's light count low and constant
+    this.skyBeam = new PlasmaBeam(this.scene, noise, JUDGMENT_PALETTE, 3.6, false);
     this.dome = new BarrierDome(this.scene, noise);
     const geo = new THREE.PlaneGeometry(1, 1);
-    const specs = [[18, 0xffd56b, 0.5], [30, 0x7ae8ff, -0.32], [45, 0xfff0b8, 0.2]] as const;
+    const specs = [[20, 0xffd56b, 0.5], [36, 0x7ae8ff, -0.32], [55, 0xfff0b8, 0.2]] as const;
     for (let k = 0; k < 2; k++) {
       for (const [size, hex, spin] of specs) {
         const mat = createSacredRuneMaterial(hex, this.vfx.vfxTex.texMagicRuneCircle);
@@ -975,9 +1038,13 @@ export class StoryDirector {
     this.player.cutsceneHug = 0;
     this.player.hideWings = false;
     this.player.cutsceneWingFlare = 0;
+    this.player.peacefulUnarmed = false;
+    this.player.cutsceneSkyCast = 0;
     this.hideOutroFx();
     bus.emit('story:holdProgress', { visible: false, progress: 0 });
     for (const b of this.butterflies) b.visible = false;
+    this.endingDressing?.setVisible(false);
+    if (this.rewindFx) this.rewindFx.group.visible = false;
     if (this.relicGroup) this.relicGroup.visible = false;
     if (this.rebirthBeamMesh) this.rebirthBeamMesh.visible = false;
     if (this.beamCore) this.beamCore.visible = false;
@@ -1088,6 +1155,8 @@ export class StoryDirector {
     this.player.cutscenePose = 'none';
     this.player.flying = false;
     this.player.cutsceneWingFlare = 0;
+    this.player.setPeacefulUnarmed(true); // calm unarmed walk to the relic, no combat inputs
+    this.player.resetOrientation(this.player.yaw);
     this.player.controlsLocked = false;
     this.camera.setGameplayMode(this.player.position);
     this.onHudVisibleChange?.(true);
@@ -1182,6 +1251,7 @@ export class StoryDirector {
     this.creditsShown = false;
     if (this.eclipseGroup) this.eclipseGroup.visible = false;
     if (this.relicGroup) this.relicGroup.visible = false;
+    if (this.rewindFx) this.rewindFx.group.visible = false;
     this.wisps.exitClimaxShield();
     this.wisps.setVisible(false);
     this.house.setRuined(false);
@@ -1217,10 +1287,12 @@ export class StoryDirector {
     this.heroHomeStart.set(0, this.terrain.getTerrainHeight(0, gz), gz);
     this.player.position.copy(this.heroHomeStart);
     this.player.position.y += 4.0;
-    this.player.yaw = 0;
+    this.player.resetOrientation(0);
     this.player.flying = true; // wings spread + beat during the descent
     this.player.cutsceneWalkSpeed = 0;
     this.ensureButterflies();
+    if (!this.endingDressing) this.endingDressing = new EndingDressing(this.scene, (x, z) => this.terrain.getTerrainHeight(x, z), this.hugCenter);
+    this.endingDressing.setVisible(true);
 
     for (const f of this.endingFeathers) this.scene.remove(f);
     this.endingFeathers.length = 0;
@@ -1333,6 +1405,32 @@ export class StoryDirector {
       this.dummy.update(dt);
     }
 
+    // Smooth 250ms black curtain hold -> 0.80s fade-in on Act 0 wake-up (ZERO 1-frame flash!)
+    if (this.wakeCurtainTimer > 0) {
+      this.wakeCurtainTimer = Math.max(0, this.wakeCurtainTimer - unscaledDt);
+      if (this.wakeCurtainTimer > 0.8) {
+        this.setScreenFade(1.0, '#050408');
+      } else {
+        this.setScreenFade(this.wakeCurtainTimer / 0.8, '#050408');
+      }
+    }
+
+    // Pulse golden doorway threshold ring when active during Act 0; auto-hide outside Act 0!
+    const isAct0Interactive =
+      this.stage === 'PROLOGUE_HOUSE_FREE' ||
+      this.stage === 'PROLOGUE_YARD_TALK' ||
+      this.stage === 'PROLOGUE_TRAIN_COMBO' ||
+      this.stage === 'PROLOGUE_TRAIN_DODGE' ||
+      this.stage === 'PROLOGUE_TRAIN_PARRY' ||
+      this.stage === 'PROLOGUE_RETURN_HOME';
+    if (!isAct0Interactive) {
+      if (this.doorBeaconRing?.visible) this.doorBeaconRing.visible = false;
+      bus.emit('story:act0Marker', { visible: false });
+    } else if (this.doorBeaconRing?.visible) {
+      const s = 1.0 + Math.sin(this.elapsed * 4.2) * 0.12;
+      this.doorBeaconRing.scale.setScalar(s);
+    }
+
     // Drive active data-driven cutscene
     if (this.cutscene.active) {
       this.cutscene.update(unscaledDt, spaceHeld);
@@ -1383,10 +1481,19 @@ export class StoryDirector {
       }
 
       case 'PROLOGUE_YARD_TALK': {
+        if (this.doorBeaconRing) this.doorBeaconRing.visible = false;
+        this._markerPos.set(this.fatherYardPos.x, this.fatherYardPos.y + 2.35, this.fatherYardPos.z);
+        bus.emit('story:act0Marker', {
+          visible: true,
+          kind: 'NPC',
+          worldPos: this._markerPos,
+          label: 'Father',
+          objective: 'Objective: Speak with Father [E]',
+        });
         const dFather = this.player.position.distanceTo(this.fatherYardPos);
         const dMother = this.player.position.distanceTo(this.motherYardPos);
-        if (dFather < 4.5) {
-          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Talk to Father' });
+        if (dFather < 6.0) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Talk to Father — Start Training', highlight: true });
         } else if (dMother < 4.2) {
           bus.emit('story:prompt', { visible: true, key: 'E', text: 'Talk to Mother' });
         } else {
@@ -1395,18 +1502,40 @@ export class StoryDirector {
         break;
       }
 
+      case 'PROLOGUE_TRAIN_COMBO':
       case 'PROLOGUE_TRAIN_DODGE':
       case 'PROLOGUE_TRAIN_PARRY': {
-        this.updateFatherTrainingSwing(dt);
+        if (this.doorBeaconRing) this.doorBeaconRing.visible = false;
+        bus.emit('story:act0Marker', {
+          visible: true,
+          objective: 'Training: Practice Combo [Left-Click] / Dodge [Shift] / Parry [Right-Click]',
+        });
+        if (this.stage !== 'PROLOGUE_TRAIN_COMBO') {
+          this.updateFatherTrainingSwing(dt);
+        }
         break;
       }
 
       case 'PROLOGUE_RETURN_HOME': {
+        if (this.doorBeaconRing) {
+          this.doorBeaconRing.visible = true;
+          this.doorBeaconRing.position.set(this.house.doorOutsidePos.x, this.house.doorOutsidePos.y + 0.12, this.house.doorOutsidePos.z);
+        }
+        this._markerPos.set(this.house.doorOutsidePos.x, this.house.doorOutsidePos.y + 1.65, this.house.doorOutsidePos.z);
+        bus.emit('story:act0Marker', {
+          visible: true,
+          kind: 'WAYPOINT',
+          worldPos: this._markerPos,
+          label: 'Enter House',
+          objective: 'Objective: Go back inside the house',
+        });
         const dDoor = this.player.position.distanceTo(this.house.doorOutsidePos);
         if (dDoor < 1.85) {
+          if (this.doorBeaconRing) this.doorBeaconRing.visible = false;
+          bus.emit('story:act0Marker', { visible: false });
           this.startDoorTransition('IN_TO_DRAGON');
-        } else if (dDoor < 3.2) {
-          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Enter House' });
+        } else if (dDoor < 4.2) {
+          bus.emit('story:prompt', { visible: true, key: 'E', text: 'Enter House', highlight: true });
         } else {
           bus.emit('story:prompt', { visible: false });
         }
@@ -1492,12 +1621,7 @@ export class StoryDirector {
         const k = this.rebirthHoldProgress;
         this.animateClockworkSky(unscaledDt, k, holdingTimeReverse);
         this.animateRelic(unscaledDt, k, 1);
-        {
-          const p = this.player.position, r = this.relicPos;
-          _csCamPos.set(p.x + (p.x - r.x) * 1.6 + 4.5, p.y + 4.2 + k * 5, p.z + (p.z - r.z) * 1.6 + 4.5);
-          _csCamLook.set(r.x, r.y + 2.4 + k * 16, r.z);
-          this.camera.setCutscenePose(_csCamPos, _csCamLook);
-        }
+        this.updateRewindSpectacle(unscaledDt, k, holdingTimeReverse, 1);
         if (holdingTimeReverse) {
           this.rebirthHoldProgress = Math.min(1, k + unscaledDt / 3.5);
           this.holdTickTimer -= unscaledDt;
@@ -1524,6 +1648,7 @@ export class StoryDirector {
       case 'CHRONO_REBIRTH': {
         // Blinding white-gold sunrise flash, then Beat 7
         this.animateClockworkSky(unscaledDt, 1, true);
+        this.updateRewindSpectacle(unscaledDt, 1, true, 1 - THREE.MathUtils.smoothstep(this.stageTimer, 0.2, 1.3));
         this.onStoryMorphTarget?.(0);
         if (this.stageTimer > 1.4) this.enterEndingOrbit();
         break;
@@ -1545,6 +1670,8 @@ export class StoryDirector {
     const at = (x: number) => t >= x && t - dt < x;
     const p = this.player;
     const { smoothstep } = THREE.MathUtils;
+    // Dialogue-paced: the shield only bursts after both recorded lines (Mother 5.75s + Father 9.04s from 3.9s) finish
+    const B = 19.0;
 
     // Hero: knocked back, down, struggles up behind the parents
     p.position.copy(this.heroKnockFrom);
@@ -1560,7 +1687,7 @@ export class StoryDirector {
     const d = this.outroDragonRoot;
     const drop = smoothstep(t, 0.6, 0.95);
     const inhale = smoothstep(t, 2.0, 3.3) * (1 - smoothstep(t, 3.45, 3.6));
-    const overload = smoothstep(t, 1.8, 3.4) * (1 - smoothstep(t, 9.5, 10.5));
+    const overload = smoothstep(t, 1.8, 3.4) * (1 - smoothstep(t, B - 0.4, B + 0.6));
     const agony = Math.max(1 - smoothstep(t, 2.2, 3.0), 0.35);
     if (d) {
       const shake = (1 - drop) * 0.22 * Math.sin(t * 23) + agony * 0.05 * Math.sin(t * 37);
@@ -1569,6 +1696,11 @@ export class StoryDirector {
       d.rotation.set(drop * 0.16 - inhale * 0.22, Math.sin(t * 2.3) * 0.06 * agony, shake * 1.2 + drop * 0.08, 'YXZ');
     }
     this.outroDragonRig?.setOutro(agony, inhale, overload, 0);
+    // The torrent pours from the jaws: track the live mouth tip every frame
+    if (d && this.outroDragonRig) {
+      d.updateMatrixWorld(true);
+      if (this.outroDragonRig.mouthWorld(_vfxPos)) this.beamFrom.copy(_vfxPos);
+    }
     if (at(0.95)) {
       _vfxPos.copy(this.dragonBase);
       this.vfx.fx.groundRing(_vfxPos, 'DARK', 11, { count: 90, size: 2.4, life: 1.1 });
@@ -1591,7 +1723,7 @@ export class StoryDirector {
     }
 
     // ---- BEAT 2: Apocalypse Devastation Beam (3.5s–10.3s) ----
-    const beamOn = smoothstep(t, 3.5, 3.62) * (1 - smoothstep(t, 9.6, 10.3));
+    const beamOn = smoothstep(t, 3.5, 3.62) * (1 - smoothstep(t, B - 0.3, B + 0.4));
     const reach = smoothstep(t, 3.5, 3.85);
     if (this.apocBeam) {
       this.apocBeam.setEnds(this.beamFrom, this.impactPt);
@@ -1602,8 +1734,18 @@ export class StoryDirector {
         this.vfx.fx.trail(this.impactPt, 'HOLY', dt, { rate: 200 * beamOn, size: 0.7, life: 0.4, jitter: 2.4, smoke: false });
         this.vfx.fx.trail(this.impactPt, 'ARC', dt, { rate: 120 * beamOn, size: 0.5, life: 0.35, jitter: 2.6, smoke: false });
         if (Math.floor(t * 5) !== Math.floor((t - dt) * 5)) {
+          const gold = Math.floor(t * 5) % 2 === 0;
           bus.emit('camera:trauma', { amount: 0.32 * beamOn });
-          this.vfx.spawnSparks(this.impactPt, Math.random() < 0.5 ? 0xff3a1e : 0xffe28a, 18, 14, 0.9, 0.5, 6);
+          this.vfx.spawnSparks(this.impactPt, 0xff3a1e, 22, 16, 0.9, 0.5, 6);
+          this.vfx.spawnSparks(this.impactPt, 0xffe28a, 22, 16, 0.9, 0.5, 6);
+          // Alternating crimson / gold non-shadow flashes (pooled lights)
+          this.vfx.flashSpellLight(this.impactPt, gold ? 0xffd56b : 0xff2a12, 22, 26, 0.18);
+        }
+        if (Math.floor(t * 1.6) !== Math.floor((t - dt) * 1.6)) {
+          // Expanding scorch wave rolling out along the ground under the clash
+          _csCamPos.set(this.impactPt.x, this.shieldPos.y + 0.2, this.impactPt.z);
+          this.vfx.fx.groundRing(_csCamPos, 'FIRE', 9, { count: 60, size: 1.4, life: 0.8 });
+          this.vfx.spawnRing(_csCamPos, 0xff6a2a, 1.5, 14, 0.7);
         }
       }
       if (beamOn > 0.05) this.vfx.fx.trail(this.beamFrom, 'DARK', dt, { rate: 60, size: 2.8, life: 1.2, jitter: 1.5, smoke: true });
@@ -1624,13 +1766,19 @@ export class StoryDirector {
     }
     if (at(3.8)) bus.emit('audio:sfx', { name: 'beam_clash' });
     const appear = smoothstep(t, 3.6, 4.1);
-    const crack = smoothstep(t, 6.5, 9.6);
-    const dissolve = smoothstep(t, 10.0, 11.6);
-    const domeOn = appear * (1 - smoothstep(t, 9.9, 10.3));
+    const crack = smoothstep(t, 6.5, B - 0.3);
+    const dissolve = smoothstep(t, B + 0.1, B + 1.7);
+    const domeOn = appear * (1 - smoothstep(t, B, B + 0.4));
+    // Final surge of golden-blue wind swirling round the parents before the barrier gives way
+    if (t > B - 2.6 && t < B) {
+      const surge = smoothstep(t, B - 2.6, B);
+      this.vfx.fx.trail(this.shieldPos, 'HOLY', dt, { rate: 140 * surge, size: 0.7, life: 0.9, jitter: 4.5, smoke: false });
+      this.vfx.fx.trail(this.shieldPos, 'ARC', dt, { rate: 90 * surge, size: 0.5, life: 0.8, jitter: 5, smoke: false });
+    }
     this.dome?.update(dt, this.shieldPos, 4.3, domeOn, crack, this.impactPt);
     // Recorded VO (the voice queue shows its own subtitles): Mother, then Father, over the clash
-    if (at(4.1)) bus.emit('audio:voice', { ids: ['vo_mother_shield', 'vo_father_shield'], interrupt: true });
-    if (at(9.9)) {
+    if (at(3.9)) bus.emit('audio:voice', { ids: ['vo_mother_shield', 'vo_father_shield'], interrupt: true });
+    if (at(B)) {
       _vfxPos.set(this.shieldPos.x, this.shieldPos.y + 2, this.shieldPos.z);
       this.vfx.flashSpellLight(_vfxPos, 0xfff0c8, 40, 30, 1.0);
       bus.emit('audio:sfx', { name: 'ice_shatter' });
@@ -1670,7 +1818,7 @@ export class StoryDirector {
       this.skyBeam?.update(0, 0);
       for (const r of this.judgRings) r.mesh.visible = false;
     }
-    if (at(11.6)) {
+    if (at(B + 1.7)) {
       _vfxPos.set(p.position.x, p.position.y + 1.2, p.position.z);
       this.vfx.flashSpellLight(_vfxPos, 0xffe6a0, 30, 18, 0.9);
       this.vfx.fx.burst(_vfxPos, 'HOLY', { count: 60, size: 1, life: 0.8, speed: 6 });
@@ -1680,19 +1828,29 @@ export class StoryDirector {
     // Camera: wide dragon collapse -> side clash shot -> close on the hero receiving the light
     const arena = ZONES[4].arenaCenter!;
     if (t < 3.5) {
-      _csCamPos.set(arena.x + 16, arena.y + 4.5, arena.z + 20);
-      _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 5 - inhale, this.dragonBase.z);
-    } else if (t < 9.8) {
-      _csCamPos.set(arena.x + 13, arena.y + 4.2, arena.z + 23);
-      _csCamLook.set(arena.x, arena.y + 3.6, arena.z + 6);
+      // Low angle past the hero up at the towering dying dragon, creeping in during the inhale
+      const k = smoothstep(t, 1.6, 3.5);
+      _csCamPos.set(p.position.x + 2.2 - k * 0.6, p.position.y + 0.5, p.position.z + 3.6 - k * 1.2);
+      _csCamLook.set(this.beamFrom.x, this.beamFrom.y + 1 - inhale, this.beamFrom.z);
+    } else if (t < 4.6) {
+      // Explosive pull-back as the torrent erupts
+      const k = smoothstep(t, 3.5, 4.6);
+      _csCamPos.set(p.position.x + 2.2 + k * 10, p.position.y + 0.8 + k * 5, p.position.z + 2.4 + k * 12);
+      _csCamLook.set(arena.x, arena.y + 4, arena.z + 4);
+    } else if (t < B - 0.2) {
+      // Side-profile split: the dragon's beam enters from the left, the parents' dome holds on the right;
+      // over the dialogue the camera slowly pushes in on Mother & Father inside the light
+      const k = smoothstep(t, 4.6, B - 0.2);
+      _csCamPos.set(arena.x - 24 + k * 11, arena.y + 4.5 - k * 1.5, arena.z + 4.5 + k * 7.5);
+      _csCamLook.set(arena.x, arena.y + 4 - k * 1.6, arena.z + 4.5 + k * 8.5);
     } else {
-      const k = smoothstep(t, 9.8, 12.0);
-      _csCamPos.set(arena.x + 13 - k * 9.5, arena.y + 4.2 - k * 2.4, arena.z + 23 + k * 1.5);
+      const k = smoothstep(t, B - 0.2, B + 2.0);
+      _csCamPos.set(arena.x - 13 + k * 9.5, arena.y + 3 - k * 1.2, arena.z + 12 + k * 12.5);
       _csCamLook.set(p.position.x, p.position.y + 1.3, p.position.z - 2 * k);
     }
     this.camera.setCutscenePose(_csCamPos, _csCamLook);
 
-    if (t > 12.2) {
+    if (t > B + 2.3) {
       this.stage = 'OUTRO_JUDGMENT_READY';
       this.stageTimer = 0;
       this.judgmentPressed = false;
@@ -1727,7 +1885,11 @@ export class StoryDirector {
     }
   }
 
-  /** Beat 4b: ascension + celestial array, impact frame, twin-source Judgment beam (~5s), annihilation. */
+  /**
+   * Beat 4b — the final spell. The hero rises, wings wide, and casts both hands to the heavens; the
+   * spell-stream tears a celestial rift open above Ignis Rex (3 counter-rotating rune arrays), then a
+   * 60ms blackout + 85ms invert impact frame and the colossal Judgment pillar slams straight down.
+   */
   private updateJudgment(dt: number): void {
     const t = this.stageTimer;
     const at = (x: number) => t >= x && t - dt < x;
@@ -1735,118 +1897,149 @@ export class StoryDirector {
     const p = this.player;
     const { smoothstep } = THREE.MathUtils;
     const ground = this.terrain.getTerrainHeight(p.position.x, p.position.z, p.position.y + 3);
-    const rise = smoothstep(t, 0, 0.8) * (1 - smoothstep(t, 6.6, 7.6));
+    const rise = smoothstep(t, 0, 0.9) * (1 - smoothstep(t, 7.0, 8.0));
     p.position.y = ground + rise * 2.5;
     p.flying = rise > 0.05;
     p.cutsceneWingFlare = rise;
     p.cutscenePose = 'none';
+    // Face the dragon, then both hands thrust to the sky
+    p.yaw = Math.atan2(this.dragonBase.x - p.position.x, this.dragonBase.z - p.position.z);
+    const cast = smoothstep(t, 0.15, 0.75) * (1 - smoothstep(t, 6.6, 7.4));
+    p.cutsceneSkyCast = cast;
 
-    // Celestial Judgment rings: 3 around the hero, 3 in the heavens above Ignis Rex
-    const ringIn = smoothstep(t, 0.05, 0.7) * (1 - smoothstep(t, 6.0, 6.9));
+    // Celestial rift: 3 colossal arrays in the heavens above Ignis Rex + 3 smaller at the hero's feet
+    const riftY = this.dragonBase.y + 42;
+    const ringIn = smoothstep(t, 0.1, 1.3) * (1 - smoothstep(t, 6.6, 7.4));
     for (let i = 0; i < this.judgRings.length; i++) {
       const r = this.judgRings[i];
       r.mesh.visible = ringIn > 0.01;
       if (!r.mesh.visible) continue;
-      if (i >= 3) r.mesh.position.set(this.dragonBase.x, this.dragonBase.y + 38 + (i - 3) * 3, this.dragonBase.z);
-      else r.mesh.position.set(p.position.x, ground + 0.25 + i * 0.6, p.position.z);
-      r.mesh.scale.setScalar(r.size * (0.3 + 0.7 * ringIn) * (1 + 0.04 * Math.sin(this.elapsed * 3 + i)));
-      r.mesh.rotation.z += r.spin * dt * (1 + rise * 3);
+      const sky = i >= 3;
+      if (sky) r.mesh.position.set(this.dragonBase.x, riftY + (i - 3) * 2.5, this.dragonBase.z);
+      else r.mesh.position.set(p.position.x, ground + 0.25 + i * 0.5, p.position.z);
+      r.mesh.scale.setScalar(r.size * (sky ? 1 : 0.32) * (0.25 + 0.75 * ringIn) * (1 + 0.04 * Math.sin(this.elapsed * 3 + i)));
+      r.mesh.rotation.z += r.spin * dt * (1 + cast * 3);
       r.mat.uniforms.uTime.value = this.elapsed;
-      r.mat.uniforms.uOpacity.value = ringIn * 0.9;
+      r.mat.uniforms.uOpacity.value = ringIn * (sky ? 0.32 : 0.22);
     }
-    _vfxPos.set(p.position.x, p.position.y + 1.8, p.position.z);
-    if (t < 0.8) this.vfx.fx.converge(_vfxPos, 'HOLY', dt, 6, 0.6);
+    _vfxPos.set(p.position.x, p.position.y + 2.3, p.position.z);
+    if (t < 1.6) this.vfx.fx.converge(_vfxPos, 'HOLY', dt, 5, 0.6);
 
-    // Impact frame: 45ms blackout + 75ms invert, bloom 2.2, radial shockwave, 30Hz drop + choir
-    if (at(0.8)) {
-      bus.emit('vfx:impactFrame', { blackoutMs: 45, invertMs: 75, bloomBoost: 2.2 });
-      bus.emit('vfx:radialShock', { position: _vfxPos.clone(), strength: 1.0, duration: 0.6 });
+    // Spell-stream: from the raised hands up into the rift (0.5s–6.4s)
+    const stream = smoothstep(t, 0.5, 0.7) * (1 - smoothstep(t, 5.9, 6.4));
+    _csCamPos.set(this.dragonBase.x, riftY, this.dragonBase.z);
+    if (this.judgBeam) {
+      this.judgBeam.setEnds(_vfxPos, _csCamPos);
+      this.judgBeam.update(dt, stream * 0.55, smoothstep(t, 0.5, 1.2));
+    }
+    // Golden lightning crackling down from the opening rift before the strike
+    if (t > 0.9 && t < 1.6 && every(10)) {
+      _csCamLook.set(this.dragonBase.x + (Math.random() - 0.5) * 30, riftY - 4, this.dragonBase.z + (Math.random() - 0.5) * 30);
+      this.vfx.spawnSparks(_csCamLook, 0xffe28a, 14, 18, 0.6, 0.6, -18);
+      this.vfx.flashSpellLight(_csCamLook, 0xffe6a0, 14, 40, 0.12);
+    }
+    if (at(0.9)) {
+      bus.emit('audio:sfx', { name: 'apocalypse_charge', pitch: 1.4 });
+      bus.emit('camera:trauma', { amount: 0.4 });
+    }
+
+    // 60ms dead-silence blackout -> 85ms invert impact frame, bloom 2.4, radial shockwave
+    if (at(1.6)) {
+      bus.emit('vfx:impactFrame', { blackoutMs: 60, invertMs: 85, bloomBoost: 2.4 });
+      bus.emit('vfx:radialShock', { position: this.dragonBase.clone(), strength: 1.0, duration: 0.7 });
       bus.emit('audio:muffle', { active: false });
       bus.emit('audio:sfx', { name: 'judgment_drop' });
       bus.emit('camera:trauma', { amount: 1.0 });
     }
 
-    // Twin-source JUDGMENT beam 0.92s–6.2s: hero's lance + heavenly pillar, swelling in waves
-    const beam = smoothstep(t, 0.92, 1.05) * (1 - smoothstep(t, 5.6, 6.2));
-    const swell = 0.88 + 0.12 * Math.sin(t * 9);
-    _vfxPos.set(p.position.x, p.position.y + 1.55, p.position.z - 0.6);
-    _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 5, this.dragonBase.z + 2);
-    if (this.judgBeam && this.skyBeam) {
-      this.judgBeam.setEnds(_vfxPos, _csCamLook);
-      this.judgBeam.update(dt, beam * 0.72 * swell, smoothstep(t, 0.92, 1.1));
-      _csCamPos.set(this.dragonBase.x, this.dragonBase.y + 40, this.dragonBase.z);
+    // The colossal JUDGMENT pillar slams down from the rift onto Ignis Rex (1.7s–6.6s)
+    const pillar = smoothstep(t, 1.7, 1.82) * (1 - smoothstep(t, 6.0, 6.6));
+    const swell = 0.85 + 0.15 * Math.sin(t * 9);
+    _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 1, this.dragonBase.z);
+    if (this.skyBeam) {
       this.skyBeam.setEnds(_csCamPos, _csCamLook);
-      this.skyBeam.update(dt, beam * 0.55 * swell, smoothstep(t, 0.92, 1.15));
+      this.skyBeam.update(dt, pillar * 0.5 * swell, smoothstep(t, 1.7, 1.86));
     }
-    if (beam > 0.05 && this.judgBeam) {
-      if (every(2)) {
-        for (let k = 1; k <= 3; k++) {
-          this.judgBeam.pointAt(k / 4, _csCamPos);
-          this.vfx.spawnRing(_csCamPos, k % 2 ? 0xffe28a : 0x7ae8ff, 1.8, 9, 0.5);
+    if (pillar > 0.05 && this.skyBeam) {
+      // 4 sonic shockwave rings travelling down the pillar
+      if (every(2.5)) {
+        for (let k = 1; k <= 4; k++) {
+          this.skyBeam.pointAt(k / 5, _vfxPos);
+          this.vfx.spawnRing(_vfxPos, k % 2 ? 0xffe28a : 0x7ae8ff, 3, 16, 0.55);
         }
-        bus.emit('camera:trauma', { amount: 0.35 });
+        bus.emit('camera:trauma', { amount: 0.4 });
       }
-      this.judgBeam.pointAt(Math.random(), _csCamPos);
-      this.vfx.fx.trail(_csCamPos, 'HOLY', dt, { rate: 70, size: 0.6, life: 0.7, jitter: 2, smoke: false });
-      // Supernova where lance and pillar meet
-      this.vfx.fx.core(_csCamLook, 'SOLAR', dt, 7);
-      this.vfx.fx.trail(_csCamLook, 'SOLAR', dt, { rate: 60, size: 1.6, life: 0.6, jitter: 4, smoke: false });
+      this.skyBeam.pointAt(Math.random(), _vfxPos);
+      this.vfx.fx.trail(_vfxPos, 'HOLY', dt, { rate: 60, size: 0.8, life: 0.7, jitter: 3, smoke: false });
+      // Ground-zero supernova under the pillar
+      this.vfx.fx.core(_csCamLook, 'SOLAR', dt, 4);
+      this.vfx.fx.trail(_csCamLook, 'SOLAR', dt, { rate: 70, size: 1.8, life: 0.7, jitter: 6, smoke: false });
+      if (every(1.25)) {
+        this.vfx.fx.groundRing(this.dragonBase, 'SOLAR', 16, { count: 60, size: 1.8, life: 1.0 });
+        this.vfx.spawnRing(_csCamLook, 0xfff0b8, 2, 26, 0.8);
+      }
     }
-    // Rolling shock pulses while the beam holds
-    if (at(2.6) || at(4.2)) {
-      bus.emit('vfx:radialShock', { position: _csCamLook.clone(), strength: 0.55, duration: 0.5 });
-      this.vfx.flashSpellLight(_csCamLook, 0xffe6a0, 30, 50, 0.6);
-      this.vfx.fx.groundRing(this.dragonBase, 'SOLAR', 14, { count: 50, size: 1.6, life: 0.9 });
+    if (at(1.7)) {
+      this.vfx.flashSpellLight(_csCamLook, 0xfff0c8, 60, 90, 1.0);
+      this.vfx.fx.groundRing(this.dragonBase, 'HOLY', 24, { count: 90, size: 2.4, life: 1.2 });
+    }
+    if (at(3.4) || at(5.0)) {
+      bus.emit('vfx:radialShock', { position: this.dragonBase.clone(), strength: 0.55, duration: 0.5 });
+      this.vfx.flashSpellLight(_csCamLook, 0xffe6a0, 22, 50, 0.5);
       bus.emit('audio:sfx', { name: 'beam_clash', pitch: 1.2 });
       bus.emit('camera:trauma', { amount: 0.6 });
     }
 
-    // Dragon thrashes, cracks with gold light and disintegrates into upward embers
-    const dis = smoothstep(t, 1.4, 5.6);
-    this.outroDragonRig?.setOutro(1, 0.4 * (1 - dis), 1 - dis * 0.5, dis);
+    // Ignis Rex thrashes as golden fracture seams split its whole body, then disintegrates
+    const dis = smoothstep(t, 2.0, 6.0);
+    this.outroDragonRig?.setOutro(1, 0.5 * (1 - dis), 1 - dis * 0.5, dis);
     const d = this.outroDragonRoot;
     if (d && !this.dragonAshed) {
-      d.rotation.set(0.16 + Math.sin(t * 17) * 0.08, Math.sin(t * 11) * 0.12, Math.sin(t * 14) * 0.1, 'YXZ');
+      d.rotation.set(0.16 + Math.sin(t * 17) * 0.1, Math.sin(t * 11) * 0.14, Math.sin(t * 14) * 0.12, 'YXZ');
       if (dis > 0.05) {
-        _csCamPos.set(this.dragonBase.x + (Math.random() - 0.5) * 9, this.dragonBase.y + Math.random() * 10, this.dragonBase.z + (Math.random() - 0.5) * 9);
-        this.vfx.fx.trail(_csCamPos, 'SOLAR', dt, { rate: 150 * dis, size: 0.8, life: 1.8, jitter: 2.5, smoke: false });
-        this.vfx.fx.trail(_csCamPos, 'DARK', dt, { rate: 40 * dis, size: 1.8, life: 2.0, jitter: 2, smoke: true });
+        _vfxPos.set(this.dragonBase.x + (Math.random() - 0.5) * 9, this.dragonBase.y + Math.random() * 10, this.dragonBase.z + (Math.random() - 0.5) * 9);
+        this.vfx.fx.trail(_vfxPos, 'SOLAR', dt, { rate: 150 * dis, size: 0.8, life: 2.0, jitter: 2.5, smoke: false });
+        this.vfx.fx.trail(_vfxPos, 'DARK', dt, { rate: 40 * dis, size: 1.8, life: 2.0, jitter: 2, smoke: true });
       }
     }
-    if (t > 5.7 && !this.dragonAshed) {
-      // Final supernova: the dragon bursts into gold embers
+    if (t > 6.15 && !this.dragonAshed) {
+      // Delayed supernova ring: the dragon bursts into thousands of ascending gold embers
       this.dragonAshed = true;
       this.onDragonAsh?.();
       _vfxPos.set(this.dragonBase.x, this.dragonBase.y + 5, this.dragonBase.z);
-      this.vfx.spawnSparks(_vfxPos, 0xffe28a, 200, 11, 2.4, 3.4, -2.5);
+      this.vfx.spawnSparks(_vfxPos, 0xffe28a, 220, 12, 2.4, 3.6, -2.5);
       this.vfx.flashSpellLight(_vfxPos, 0xffe6a0, 55, 90, 1.8);
-      this.vfx.fx.groundRing(this.dragonBase, 'HOLY', 22, { count: 80, size: 2.2, life: 1.4 });
-      this.vfx.spawnRing(_vfxPos, 0xfff0b8, 3, 30, 1.2);
+      this.vfx.fx.groundRing(this.dragonBase, 'HOLY', 26, { count: 90, size: 2.2, life: 1.5 });
+      this.vfx.spawnRing(_vfxPos, 0xfff0b8, 3, 38, 1.3);
       bus.emit('vfx:impactFrame', { blackoutMs: 0, invertMs: 40, bloomBoost: 1.8 });
       bus.emit('vfx:radialShock', { position: _vfxPos.clone(), strength: 1.0, duration: 0.9 });
       bus.emit('audio:sfx', { name: 'rebirth_wave' });
       bus.emit('camera:trauma', { amount: 0.9 });
     }
 
-    // Camera: worm's-eye ascension -> wide side shot -> slow push behind the hero's lance -> settle
-    const arena = ZONES[4].arenaCenter!;
-    if (t < 0.85) {
-      _csCamPos.set(p.position.x + 3.2, ground + 0.6, p.position.z + 3.8);
-      _csCamLook.set(p.position.x, p.position.y + 4 + t * 10, p.position.z - 4);
-    } else if (t < 3.4) {
-      const k = smoothstep(t, 0.85, 3.4);
-      _csCamPos.set(arena.x + 30 - k * 4, arena.y + 9 + k * 3, arena.z + 6 + k * 3);
-      _csCamLook.set(arena.x, arena.y + 9, arena.z - 2);
-    } else if (t < 6.6) {
-      const k = smoothstep(t, 3.4, 6.6);
-      _csCamPos.set(p.position.x + 5 - k * 2, p.position.y + 2.5 + k * 1.5, p.position.z + 9 - k * 2);
-      _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 6, this.dragonBase.z);
+    // Camera: worm's-eye under the casting hero -> wide pillar strike -> slow orbit on the annihilation -> hero
+    if (t < 1.6) {
+      const k = smoothstep(t, 0, 1.6);
+      // Low behind-the-shoulder: hero's raised hands in frame, the stream climbing away toward the rift
+      _csCamPos.set(p.position.x - 4.2, ground + 0.6, p.position.z + 5.6 - k * 0.8);
+      _csCamLook.set(p.position.x + 0.4, p.position.y + 2.4 + k * 4, p.position.z - 3 - k * 3);
+    } else if (t < 4.0) {
+      const k = smoothstep(t, 1.6, 4.0);
+      _csCamPos.set(this.dragonBase.x - 46 + k * 4, this.dragonBase.y + 5 + k * 3, this.dragonBase.z + 12);
+      _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 13 - k * 3, this.dragonBase.z + 8);
+    } else if (t < 7.0) {
+      const a = -0.6 + smoothstep(t, 4.0, 7.0) * 1.1;
+      _csCamPos.set(this.dragonBase.x + Math.sin(a) * 34, this.dragonBase.y + 6, this.dragonBase.z + Math.cos(a) * 34);
+      _csCamLook.set(this.dragonBase.x, this.dragonBase.y + 8, this.dragonBase.z);
     } else {
       _csCamPos.set(p.position.x + 3, p.position.y + 2.4, p.position.z + 6);
       _csCamLook.set(p.position.x, p.position.y + 1.2, p.position.z - 6);
     }
     this.camera.setCutscenePose(_csCamPos, _csCamLook);
-    if (t > 8.2) this.enterOutroRelic();
+    if (t > 8.8) {
+      p.cutsceneSkyCast = 0;
+      this.enterOutroRelic();
+    }
   }
 
   private ensureClockHands(): void {
@@ -1870,6 +2063,38 @@ export class StoryDirector {
       this.eclipseGroup.add(pivot);
       this.clockHands.push(pivot);
     }
+  }
+
+  /**
+   * Beat 6 Temporal Reversal: 80m astrolabe dial + counter-clockwise hands in the sky, reverse-gravity
+   * shards with golden-cyan light ribbons, accelerating camera orbit that pulls wide over the valley.
+   */
+  private updateRewindSpectacle(dt: number, k: number, holding: boolean, fade: number): void {
+    if (!this.rewindFx) this.rewindFx = new RewindFX(this.scene);
+    // The old plain spinning rune circles + flat clock hands are retired
+    for (const r of this.eclipseRings) r.mesh.visible = false;
+    for (const h of this.clockHands) h.visible = false;
+    // Retire the old solid cylinder light cone too (keeps the reassembling pillar debris)
+    if (this.eclipseGroup) for (const c of this.eclipseGroup.children) if (c instanceof THREE.Mesh && c.geometry instanceof THREE.CylinderGeometry) c.visible = false;
+    const r = this.relicPos;
+    const gy = this.terrain.getTerrainHeight(r.x, r.z, r.y + 2);
+    this.rewindFx.update(dt, this.elapsed, r, gy, k, holding, fade);
+    if (holding && fade > 0.5) {
+      for (let i = 0; i < 4; i++) {
+        this.rewindFx.rockWorld((Math.floor(this.elapsed * 7) * 13 + i * 37) % 140, _vfxPos);
+        this.vfx.fx.trail(_vfxPos, i % 2 ? 'ARC' : 'HOLY', dt, { rate: 40 + k * 60, size: 0.45, life: 0.7, jitter: 0.4, smoke: false });
+      }
+    }
+    if (this.stage !== 'CLIMAX_TWIST') return;
+    // Accelerating orbit, pulling wider and higher to reveal the whole valley transforming
+    this.rewindOrbit += dt * (holding ? 0.12 + k * 0.55 : 0.04);
+    const p = this.player.position;
+    // Low and wide, looking up past the hero & Signet into the astrolabe overhead; pulls out as time unwinds
+    const rad = 34 + k * k * 22;
+    const a = this.rewindOrbit + Math.atan2(p.x - r.x, p.z - r.z);
+    _csCamPos.set(r.x + Math.sin(a) * rad, gy + 2.2 + k * 8, r.z + Math.cos(a) * rad);
+    _csCamLook.set(r.x, gy + 17 + k * 6, r.z);
+    this.camera.setCutscenePose(_csCamPos, _csCamLook);
   }
 
   /** Beat 6 sky: astrolabe rings + clock hands spin COUNTER-CLOCKWISE (seen from the ground); debris
@@ -1946,21 +2171,27 @@ export class StoryDirector {
       npc.update(dt, p.position);
     }
 
-    // Camera: wide gate shot -> tracking -> slow golden backlit 360° orbit
-    if (t < 6.5) {
-      const k = smoothstep(t, 0, 6.5);
-      _csCamPos.set(3.2 - k * 1.2, p.position.y + 2.0 + (1 - land) * 1.5, p.position.z - 5.5 + k * 1.0);
-      _csCamLook.set(0, p.position.y + 1.4, p.position.z + 4);
+    this.endingDressing?.update(this.elapsed, 1);
+    // Camera (portrait lens 62° -> 44°): winged descent through the petals -> low follow down the
+    // flower-lined lane -> slow golden backlit rising 360° orbit around the family embrace
+    const fov = THREE.MathUtils.lerp(62, 44, smoothstep(t, 0, 2.8));
+    if (t < 2.4) {
+      _csCamPos.set(2.4, p.position.y + 0.3 - (1 - land) * 0.6, p.position.z + 6.5);
+      _csCamLook.set(0, p.position.y + 1.5, p.position.z);
+    } else if (t < 6.5) {
+      const k = smoothstep(t, 2.4, 6.5);
+      _csCamPos.set(2.2 - k * 0.6, p.position.y + 0.85, p.position.z - 4.2 + k * 0.6);
+      _csCamLook.set(0, p.position.y + 1.45, p.position.z + 5);
     } else {
       this.endingOrbitAngle += dt * 0.34;
       const a = this.endingOrbitAngle + Math.PI * 0.85;
       // Slow 360° golden-hour orbit, rising gently over the family and the village
       const rise = Math.min(this.endingOrbitAngle / (Math.PI * 2), 1);
-      const rad = 5.4 + rise * 4;
+      const rad = 7.5 + rise * 5;
       _csCamPos.set(c.x + Math.sin(a) * rad, c.y + 2.1 + rise * 6, c.z + 0.2 + Math.cos(a) * rad);
       _csCamLook.set(c.x, c.y + 1.35 + rise * 1.5, c.z + 0.2);
     }
-    this.camera.setCutscenePose(_csCamPos, _csCamLook);
+    this.camera.setCutscenePose(_csCamPos, _csCamLook, false, 0, fov);
 
     if (t > 8.2 && this.endingFeathers.length === 0) this.spawnEndingFeathers();
     for (let i = 0; i < this.endingFeathers.length; i++) {

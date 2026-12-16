@@ -24,6 +24,9 @@ import type { ParticleFX, FxPalette } from '../vfx/ParticleFX';
 import { FeatherWings } from '../vfx/FeatherWings';
 
 const _slashP = new THREE.Vector3();
+
+const PEACEFUL_WALK_SPEED = 2.6;
+const PEACEFUL_BLOCKED = ['attack', 'dodge', 'parry', 'jump', 'spell1', 'spell2', 'spell3', 'flight', 'lockOn', 'flask'] as const;
 import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
 
 const _fwd = new THREE.Vector3();
@@ -288,6 +291,34 @@ export class PlayerController implements StoryPlayer {
 
   setWeaponVisible(visible: boolean): void {
     if (this.weaponMesh) this.weaponMesh.visible = visible;
+  }
+
+  /** Epilogue mode: weapon sheathed, combat/jump/dodge/sprint/spell inputs ignored, calm 2.6 m/s walk. */
+  peacefulUnarmed = false;
+  private readonly lastSyncPos = new THREE.Vector3();
+  private hasSyncPos = false;
+
+  /** Stand perfectly plumb: zero flight pitch/bank, flat yaw-only root, and re-plant the skeleton at the current spot. */
+  resetOrientation(yaw = this.yaw): void {
+    this.yaw = Number.isFinite(yaw) ? yaw : Math.PI;
+    this.flightBank = this.flightNose = 0;
+    this.animator.root.position.copy(this.position);
+    this.animator.root.rotation.set(0, this.yaw, 0, 'YXZ');
+    this.animator.root.updateMatrixWorld(true);
+    this.heroRig?.reset();
+    this.lastSyncPos.copy(this.position);
+  }
+  /** 0..1 Outro Judgment: both hands raised to the sky casting the final spell. */
+  cutsceneSkyCast = 0;
+  setPeacefulUnarmed(on: boolean): void {
+    this.peacefulUnarmed = on;
+    this.setWeaponVisible(!on);
+    if (on) {
+      this.blocking = false;
+      this.attackPhase = 'NONE';
+      this.dodgeTimer = 0;
+      this.channelingSpell = 0;
+    }
   }
 
   /** Sculpted multi-tier feathered wings (alpha-cutout feather cards, 1 draw call) on the hero's back. */
@@ -580,6 +611,11 @@ export class PlayerController implements StoryPlayer {
       this.stamina = Math.min(this.maxStamina, this.stamina + cfg.staminaRegen * dt);
     }
 
+    // Any warp/teleport (story setup, F5–F9, respawn) re-plants the rig so IK feet can't drag the body sideways
+    if (this.hasSyncPos && this.position.distanceToSquared(this.lastSyncPos) > 16) this.resetOrientation(this.yaw);
+    this.lastSyncPos.copy(this.position);
+    this.hasSyncPos = true;
+
     // Timers
     if (this.iFrameTimer > 0) this.iFrameTimer = Math.max(0, this.iFrameTimer - dt);
     if (this.hurtGraceTimer > 0) this.hurtGraceTimer = Math.max(0, this.hurtGraceTimer - dt);
@@ -632,13 +668,16 @@ export class PlayerController implements StoryPlayer {
         this.lerpYaw(Math.atan2(_moveDir.x, _moveDir.z), dt * 12);
       }
 
+      this.flightBank = this.flightNose = 0;
       this.animator.root.position.copy(this.position);
-      this.animator.root.rotation.y = this.yaw;
+      this.animator.root.rotation.set(0, this.yaw, 0, 'YXZ');
       WorldMorphUniforms.uPlayerPos.value.copy(this.position);
       WorldMorphUniforms.uPlayerVel.value.copy(this.velocity);
       const flyHoriz = Math.hypot(this.velocity.x, this.velocity.z);
       if (this.heroRig) {
         this.heroRig.update(flyHoriz, this.velocity.y, this.position.y <= groundY + 0.15, dt);
+        this.heroRig.skyCast(this.cutsceneSkyCast, this.cutsceneSkyCast);
+        this.heroRig.finish(dt);
       } else {
         this.animator.setPose(this.position.y > groundY + 0.5 ? 'fly' : 'idle', 0.4);
         this.animator.update(dt, flyHoriz, 0);
@@ -655,9 +694,15 @@ export class PlayerController implements StoryPlayer {
         if (this.cutscenePose !== 'none' && this.cutscenePose !== 'standing') {
           this.heroRig.cutscenePose(this.cutscenePose, this.cutscenePoseProgress, dt);
         } else {
-          this.heroRig.update(this.cutsceneWalkSpeed, 0, true, dt);
+          // Cutscene flight (Judgment rise, ending descent) must not be IK-pinned to the ground far below
+          const airborne = this.flying;
+          this.heroRig.update(this.cutsceneWalkSpeed, 0, !airborne, dt);
+          this.flyBlend += ((airborne ? 1 : 0) - this.flyBlend) * Math.min(1, dt * 7);
+          if (this.flyBlend > 0.01) this.heroRig.fly(this.flyBlend, 0, 0, 0, dt);
           if (this.cutsceneHug > 0.001) this.heroRig.hug(this.cutsceneHug, 1);
+          this.heroRig.skyCast(this.cutsceneSkyCast, this.cutsceneSkyCast);
         }
+        this.heroRig.finish(dt);
       } else {
         this.animator.update(dt, this.cutsceneWalkSpeed, 0);
       }
@@ -685,6 +730,12 @@ export class PlayerController implements StoryPlayer {
       }
     }
 
+    // Peaceful epilogue: no weapon, no combat — swallow every combat/traversal input
+    if (this.peacefulUnarmed) {
+      for (const a of PEACEFUL_BLOCKED) input.consumeBuffer(a);
+      this.flying = false;
+    }
+
     // Handle Spells [1][2][3]
     if (input.consumeBuffer('spell1') && this.unlockedIce) this.onCastSpell?.(1);
     if (input.consumeBuffer('spell2') && this.unlockedCleave) this.onCastSpell?.(2);
@@ -707,7 +758,7 @@ export class PlayerController implements StoryPlayer {
     }
 
     // Handle Sekiro Weapon Guard & Active Deflect (Right-Click)
-    this.blocking = input.rightMouseDown && this.attackPhase === 'NONE' && this.dodgeTimer <= 0;
+    this.blocking = !this.peacefulUnarmed && input.rightMouseDown && this.attackPhase === 'NONE' && this.dodgeTimer <= 0;
     if (input.consumeBuffer('parry') && this.dodgeTimer <= 0) {
       // Allow deflect cancel from recovery!
       if (this.attackPhase === 'RECOVERY') this.attackPhase = 'NONE';
@@ -834,6 +885,7 @@ export class PlayerController implements StoryPlayer {
         const recoil = this.blockRecoilTimer > 0 ? Math.sin((this.blockRecoilTimer / 0.18) * Math.PI) : 0;
         this.heroRig.guard(this.guardBlend, flick, deflect, recoil);
       }
+      this.heroRig.finish(dt);
     } else {
       if (this.attackPhase === 'NONE' && this.dodgeTimer <= 0) {
         if (this.flying) this.animator.setPose('fly', 0.4);
@@ -938,7 +990,7 @@ export class PlayerController implements StoryPlayer {
     speedBonus: number,
     terrain: TerrainSystem,
   ): void {
-    const sprinting = hasMove && input.isSprinting() && this.stamina > 1 && this.attackPhase === 'NONE';
+    const sprinting = !this.peacefulUnarmed && hasMove && input.isSprinting() && this.stamina > 1 && this.attackPhase === 'NONE';
     if (sprinting) {
       this.stamina = Math.max(0, this.stamina - PLAYER_PHYSICS.sprintStaminaPerSec * dt);
       this.staminaRegenDelay = DIFFICULTY_TABLE[this.difficulty].staminaDelay;
@@ -956,7 +1008,8 @@ export class PlayerController implements StoryPlayer {
       this.velocity.z = this.dodgeDir.z * spd;
     } else if (this.attackPhase === 'NONE') {
       const channelSlow = this.channelingSpell !== 0 ? 0.35 : 1.0;
-      const targetSpd = (sprinting && this.channelingSpell === 0 ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus) * channelSlow;
+      const targetSpd = this.peacefulUnarmed ? PEACEFUL_WALK_SPEED
+        : (sprinting && this.channelingSpell === 0 ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus) * channelSlow;
       const tx = hasMove ? moveDir.x * targetSpd : 0;
       const tz = hasMove ? moveDir.z * targetSpd : 0;
       const lerp = Math.min(1, dt * PLAYER_PHYSICS.accelLerp);

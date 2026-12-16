@@ -857,6 +857,8 @@ async function bootstrap(): Promise<void> {
       slicer.update(dt, elapsed);
     }
 
+    atmosphere.goldenHour = story.stage === 'ENDING_ORBIT' ? 1 : 0;
+    atmosphere.rewindScrub = story.stage === 'CLIMAX_TWIST' ? story.getRebirthHoldProgress() : story.stage === 'CHRONO_REBIRTH' ? 1 : -1;
     atmosphere.update(unscaledDt, elapsed, engine, player.position, WorldMorphUniforms.uRebirthMorph.value);
     atmosphere.getSunDirection(_sunDir);
     clutter.update(elapsed);
@@ -907,7 +909,7 @@ async function bootstrap(): Promise<void> {
     audio.setZone(atmosphere.currentZoneId);
     hudBridge.setZone(ZONES[atmosphere.currentZoneId].name);
     hudBridge.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
-    overlay.update(unscaledDt);
+    overlay.update(unscaledDt, engine.camera, player.position);
   });
 
   engine.start();

@@ -135,11 +135,20 @@ export class Menus {
 
     opts.append(diffGroup, qualGroup);
 
-    // Quick Play: jump straight to any boss or the finale (full loadout for that point of the story).
+    titleBox.append(btnCol, opts);
+    this.titleEl.appendChild(titleBox);
+
+    // Subtle hidden corner drawer for Judge / Quick Play boss warps (bottom-right, collapsed by default)
+    const warpWrap = document.createElement('div');
+    warpWrap.style.cssText =
+      'position:fixed;bottom:14px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:55;';
+
     const quick = document.createElement('div');
     quick.className = 'eb-panel';
-    quick.style.cssText = 'margin-top:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;max-width:640px;';
-    quick.innerHTML = '<span style="font-size:11px;letter-spacing:0.14em;color:#cbbba0;margin-right:4px;width:100%;text-align:center;">QUICK PLAY · SKIP STRAIGHT TO A FIGHT</span>';
+    quick.style.cssText =
+      'padding:8px 10px;display:none;flex-direction:column;gap:5px;min-width:178px;background:rgba(10,8,14,0.92);';
+    quick.innerHTML =
+      '<span style="font-size:10px;letter-spacing:0.14em;color:#cbbba0;text-align:center;margin-bottom:2px;">QUICK JUMP</span>';
     const jumps: Array<[string, () => void]> = [
       ['Boss 1 · Frostfang', () => bus.emit('system:warp', { zoneId: 1 })],
       ['Boss 2 · Mantis', () => bus.emit('system:warp', { zoneId: 2 })],
@@ -150,13 +159,34 @@ export class Menus {
     for (const [label, go] of jumps) {
       const b = document.createElement('button');
       b.className = 'eb-btn secondary';
-      b.style.padding = '6px 10px';
+      b.style.cssText = 'padding:5px 10px;font-size:11px;width:100%;';
       b.textContent = label;
-      b.onclick = go;
+      b.onclick = () => {
+        quick.style.display = 'none';
+        go();
+      };
       quick.appendChild(b);
     }
-    titleBox.append(btnCol, opts, quick);
-    this.titleEl.appendChild(titleBox);
+
+    const warpToggle = document.createElement('button');
+    warpToggle.type = 'button';
+    warpToggle.className = 'eb-btn secondary';
+    warpToggle.style.cssText =
+      'padding:4px 9px;font-size:10px;letter-spacing:0.14em;opacity:0.32;transition:opacity 0.2s;';
+    warpToggle.textContent = '✦';
+    warpToggle.title = 'Quick Jump';
+    warpToggle.onmouseenter = () => { warpToggle.style.opacity = '0.92'; };
+    warpToggle.onmouseleave = () => {
+      if (quick.style.display === 'none') warpToggle.style.opacity = '0.32';
+    };
+    warpToggle.onclick = () => {
+      const open = quick.style.display !== 'flex';
+      quick.style.display = open ? 'flex' : 'none';
+      warpToggle.style.opacity = open ? '0.95' : '0.32';
+    };
+
+    warpWrap.append(quick, warpToggle);
+    this.titleEl.appendChild(warpWrap);
     root.appendChild(this.titleEl);
 
     // 3. PAUSE MENU (Esc)

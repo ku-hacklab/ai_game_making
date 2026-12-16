@@ -207,7 +207,15 @@ export const UberPostShader = {
       if (uTimeReverse > 0.001) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         vec3 chronoTint = mix(vec3(0.18, 0.78, 0.95), vec3(1.0, 0.82, 0.38), smoothstep(0.35, 0.85, lum));
-        col = mix(col, col * 0.42 + chronoTint * (0.28 + lum * 0.68), uTimeReverse * 0.72);
+        // Tint eases off near 100% so the golden sunrise reads through
+        col = mix(col, col * 0.42 + chronoTint * (0.28 + lum * 0.68), uTimeReverse * 0.72 * (1.0 - 0.6 * smoothstep(0.75, 1.0, uTimeReverse)));
+        // Radial inward time-streaks
+        vec2 tc = (vUv - 0.5) * aspect;
+        float tr = max(length(tc), 0.0001);
+        float tang = atan(tc.y, tc.x);
+        float rays = pow(max(sin(tang * 46.0) * 0.5 + 0.5, 0.0001), 18.0);
+        float flow = pow(max(fract(tr * 3.0 + uTime * 1.8), 0.0001), 6.0);
+        col += vec3(1.0, 0.86, 0.55) * rays * flow * smoothstep(0.12, 0.6, tr) * 0.14 * uTimeReverse;
       }
 
       // 8. Radial shockwave bright luminous edge rim

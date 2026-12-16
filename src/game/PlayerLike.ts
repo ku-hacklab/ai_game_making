@@ -60,6 +60,10 @@ export interface StoryPlayer extends PlayerLike {
   unlockedTimeReverse: boolean;
   equipWeapon(tier: 0 | 1 | 2 | 3): void;
   setWeaponVisible(visible: boolean): void;
+  peacefulUnarmed: boolean;
+  cutsceneSkyCast: number;
+  setPeacefulUnarmed(on: boolean): void;
+  resetOrientation(yaw?: number): void;
   restAtShrine(): void;
   iFrameTimer: number;
   /** Prologue cutscene body pose driven by CutsceneDirector. */

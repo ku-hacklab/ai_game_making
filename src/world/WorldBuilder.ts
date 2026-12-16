@@ -7,7 +7,6 @@ import type { BakedTextures } from '../shaders/TextureBaker';
 import {
   FLOATING_ROCK_STEPPING_STONES,
   GOTHIC_BRIDGE_POS,
-  WIND_GEYSERS,
   ZONES,
 } from './WorldMapConfig';
 import { bus } from '../core/EventBus';
@@ -34,7 +33,6 @@ export class WorldBuilder {
   /** Shrine of the First Dawn / Winged Cliff Pedestal overlooking Zone 3's Shattered Chasm (post-Boss 2 Wing Awakening). */
   readonly wingPedestalPos = new THREE.Vector3();
   private wingBeaconMesh: THREE.Mesh | null = null;
-  private readonly geyserRings: THREE.Mesh[] = [];
   private readonly zoneStaticGroups: THREE.Group[] = [];
   private readonly citadelFloorPieces: THREE.Mesh[] = [];
   private citadelShattered = false;
@@ -416,28 +414,6 @@ export class WorldBuilder {
     wingLight.position.set(wpX, wpY + 3.0, wpZ);
     this.zoneStaticGroups[2].add(wingLight);
 
-    // =========================================================================
-    // 4 WIND GEYSERS
-    // =========================================================================
-    const geyserGeo = new THREE.TorusGeometry(2.1, 0.14, 8, 24);
-    geyserGeo.rotateX(Math.PI / 2);
-    const geyserMat = new THREE.MeshBasicMaterial({
-      color: 0x62f2ff,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    for (const g of WIND_GEYSERS) {
-      const gy = yAt(g.pos.x, g.pos.z) + 0.5;
-      g.pos.y = gy;
-      const ring = new THREE.Mesh(geyserGeo, geyserMat);
-      ring.position.set(g.pos.x, gy, g.pos.z);
-      this.zoneStaticGroups[g.zoneId].add(ring);
-      this.geyserRings.push(ring);
-    }
-
-    // Finalize ALL contact shadows across all 5 zones into 1 single draw call!
     // Open-world wilds: rock fields, ruin POIs, landmark silhouettes and biome forests between the zones
     new OpenWorldDressing(scene, assets, terrain, clutter, textures);
 
@@ -479,16 +455,7 @@ export class WorldBuilder {
       }
     }
 
-    for (let i = 0; i < WIND_GEYSERS.length; i++) {
-      const g = WIND_GEYSERS[i];
-      const ring = this.geyserRings[i];
-      ring.rotation.z += dt * 3.0;
-      ring.position.y = g.pos.y + Math.sin(elapsed * 4 + i) * 0.25;
-      if (heroPos.distanceTo(g.pos) < 2.6 && heroVel.y < 6) {
-        heroVel.copy(g.launchVel);
-        bus.emit('audio:sfx', { name: 'aerial_dash', intensity: 0.7 });
-      }
-    }
+    void heroVel;
 
     if (this.citadelShattered) {
       for (const m of this.citadelFloorPieces) {

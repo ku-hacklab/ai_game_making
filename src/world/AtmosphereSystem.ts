@@ -9,6 +9,13 @@ const PARTICLE_COUNT = 220;
 
 const _targetSunCol = new THREE.Color();
 const _targetFogCol = new THREE.Color();
+// [sun, skyTop, skyHorizon, fog] keyframes for the Beat 6 rewind time-lapse (index 0 unused: zone palette)
+const REWIND_KEYS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 0, 0, 0],
+  [0x9a6bff, 0x24163f, 0x7a4a9a, 0x4a3466], // twilight purple
+  [0xffa08c, 0x4f5c9c, 0xffa0a2, 0xc8949a], // rose dawn
+  [0xffd890, 0x6aa8e8, 0xffd8a0, 0xe8d0aa], // golden morning
+];
 const _targetSkyTop = new THREE.Color();
 const _targetSkyHor = new THREE.Color();
 const _targetGrade = new THREE.Color();
@@ -163,6 +170,10 @@ export class AtmosphereSystem {
   private lastBakedZone = -1;
   private lastBakedMorphBucket = -1;
   storyMorphOverride: number | null = null;
+  /** 0..1 finale golden hour: 16° sun elevation, warm backlight (set by main during the ending). */
+  goldenHour = 0;
+  /** Beat 6 time-lapse scrub: -1 off, else 0..1 storm red -> twilight purple -> rose dawn -> golden morning. */
+  rewindScrub = -1;
 
   constructor(scene: THREE.Scene, textures: BakedTextures) {
     // 1. Physical Rayleigh + Mie Scattering Sky Dome with Drifting Layered Clouds (NaN-proof, zero runtime FBM!)
@@ -394,6 +405,34 @@ export class AtmosphereSystem {
       targetFogDens = THREE.MathUtils.lerp(targetFogDens, n.fogDensity, w);
       targetMistH = THREE.MathUtils.lerp(targetMistH, n.mistHeight, w);
       targetMistD = THREE.MathUtils.lerp(targetMistD, n.mistDensity, w);
+    }
+
+    if (this.rewindScrub >= 0) {
+      const k = Math.min(1, this.rewindScrub);
+      // Sun scrubs BACKWARD across the sky toward a low sunrise
+      const az = 0.6 - k * 2.4, el = THREE.MathUtils.lerp(0.95, 0.2, k);
+      _targetSunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
+      const seg = Math.min(2, Math.floor(k * 3)), f = k * 3 - seg;
+      const a = REWIND_KEYS[seg], b = REWIND_KEYS[seg + 1];
+      const w = seg === 0 ? f : 1; // stop 0 = the zone's own storm palette
+      if (seg === 0) {
+        _targetSunCol.lerp(_cTemp.setHex(b[0]), w); _targetSkyTop.lerp(_cTemp.setHex(b[1]), w);
+        _targetSkyHor.lerp(_cTemp.setHex(b[2]), w); _targetFogCol.lerp(_cTemp.setHex(b[3]), w);
+      } else {
+        _targetSunCol.setHex(a[0]).lerp(_cTemp.setHex(b[0]), f); _targetSkyTop.setHex(a[1]).lerp(_cTemp.setHex(b[1]), f);
+        _targetSkyHor.setHex(a[2]).lerp(_cTemp.setHex(b[2]), f); _targetFogCol.setHex(a[3]).lerp(_cTemp.setHex(b[3]), f);
+      }
+      targetSunInt = THREE.MathUtils.lerp(targetSunInt, 3.6, k);
+    }
+
+    if (this.goldenHour > 0.001) {
+      const g = this.goldenHour;
+      // 16° elevation, low behind the parents so the family is warmly backlit
+      _targetSunDir.lerp(_vTemp.set(0.33 * 0.961, 0.276, 0.944 * 0.961).normalize(), g).normalize();
+      _targetSunCol.lerp(_cTemp.setHex(0xffad5c), g);
+      _targetSkyHor.lerp(_cTemp.setHex(0xffb878), g);
+      _targetGrade.lerp(_cTemp.setHex(0xffe2b8), g * 0.6);
+      targetSunInt = THREE.MathUtils.lerp(targetSunInt, 3.9, g);
     }
 
     if (isVillage && effectiveMorph > 0.001) {
