@@ -283,6 +283,7 @@ async function bootstrap(): Promise<void> {
   inventory.onChange(syncInventoryToPlayer);
   syncInventoryToPlayer();
   cameraCtrl = new CameraController(engine.camera, terrain);
+  if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
   wisps = new DualWispGuide(engine.scene, textures);
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
 
