@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
-import { cottageTextures, ShapeBatch } from './CottageKit';
+import { cottageTextures, Paint, ShapeBatch, type Surface } from './CottageKit';
 
 const RUIN_ASH_COUNT = 64;
 const SMOKE_COUNT = 12;
 const MOTE_COUNT = 46;
 const WALL_H = 3.2;
+const _flameM = new THREE.Matrix4();
+const _flameQ = new THREE.Quaternion();
+const _flameP = new THREE.Vector3();
+const _flameS = new THREE.Vector3();
+const _flameE = new THREE.Euler();
 
 export interface RoomBounds {
   minX: number;
@@ -56,6 +61,9 @@ export class PrologueHouse {
   private readonly terrain: TerrainSystem;
   private readonly lantern = new THREE.Group();
   private readonly flames: THREE.Mesh[] = [];
+  /** Hearth and candle flames: one instanced draw. [x, y, z, scale, yaw] per flame. */
+  private readonly flameSpecs: Array<[number, number, number, number, number]> = [];
+  private flameInst: THREE.InstancedMesh | null = null;
   private readonly doorGlowMesh: THREE.Mesh;
   private readonly ashPoints: THREE.Points;
   private readonly ashPositions: Float32Array;
@@ -128,22 +136,26 @@ export class PrologueHouse {
     const linen = std(0xf6ecd8, 0x6a605a, tex.cloth, 0.95);
     const curtain = std(0xb04a32, 0x3a2420, tex.cloth, 0.95, { side: THREE.DoubleSide });
     const quilt = std(0xffffff, 0x4a3c38, tex.quilt, 0.95);
-    const clay = std(0xb86f45, 0x3c2c26, null, 0.78);
-    const glaze = std(0x4d7f86, 0x2c3234, null, 0.35);
-    const iron = std(0x2d2b2c, 0x1c1a1a, null, 0.5, { metalness: 0.7 });
-    const bread = std(0xc98a42, 0x2c2019, null, 0.85);
-    const green = std(0x64803c, 0x2a2a20, null, 0.95);
-    const petal = std(0xe8b23c, 0x3a3026, null, 0.9);
-    const soot = new THREE.MeshStandardMaterial({ color: 0x17110e, roughness: 1 });
+    // Untextured props share one vertex-colour material (one draw call for all of them)
+    const painted = std(0xffffff, 0x5e534e, null, 0.8);
+    painted.vertexColors = true;
+    const clay = new Paint(0xb86f45);
+    const glaze = new Paint(0x4d7f86);
+    const iron = new Paint(0x2d2b2c);
+    const bread = new Paint(0xc98a42);
+    const green = new Paint(0x64803c);
+    const petal = new Paint(0xe8b23c);
+    const soot = new Paint(0x17110e);
+    const wainscot = std(0x8c9f7c, 0x3c3a32, tex.boards, 0.82);
     const wax = new THREE.MeshStandardMaterial({ color: 0xf3e2bd, roughness: 0.6, emissive: 0xffa040, emissiveIntensity: 0.35 });
     const ember = new THREE.MeshStandardMaterial({ color: 0x2a1008, emissive: 0xff4d12, emissiveIntensity: 2.2 });
     const charred = new THREE.MeshStandardMaterial({ color: 0x3a302c, map: tex.grain, roughness: 0.95, envMapIntensity: 0.5 });
     const charredStone = new THREE.MeshStandardMaterial({ color: 0x6c625b, map: tex.stone, roughness: 0.95, envMapIntensity: 0.5 });
 
-    this.buildExterior(assets, yard, { stone, clay, green, petal, charred, charredStone });
+    this.buildExterior(assets, yard, painted, { stone, clay, green, petal, charred, charredStone });
 
     // ----------------------------------------------------------------- SHELL
-    const shell = new ShapeBatch();
+    const shell = new ShapeBatch(painted);
     const F = 0; // square edges for anything that has to meet flush
     shell.box(stone, [8.7, 1.2, 7.5], [0, -0.74, 0], [0, 0, 0], F);
     shell.box(floor, [8, 0.14, 6.8], [0, -0.07, 0], [0, 0, 0], F, 0.4);
@@ -169,11 +181,19 @@ export class PrologueHouse {
     B([0.15, 0.17, 6.6], [-3.85, 2.1, 0]);
     B([0.15, 0.13, 1.9], [-3.86, 2.62, 1.35], [0.55, 0, 0]);
     B([1.75, 0.13, 0.1], [2.6, 2.62, 3.27], [0, 0, 0.5]);
-    // Wainscot boards and skirting
-    shell.box(boards, [7.7, 0.95, 0.06], [0, 0.48, 3.28], [0, 0, 0], F, -0.45);
-    shell.box(boards, [0.06, 0.95, 6.6], [-3.86, 0.48, 0], [0, 0, 0], F, -0.45);
+    // Painted wainscot boards, chair rail, skirting and crown moulding
+    shell.box(wainscot, [7.7, 0.95, 0.06], [0, 0.48, 3.28], [0, 0, 0], F, -0.45);
+    shell.box(wainscot, [0.06, 0.95, 6.6], [-3.86, 0.48, 0], [0, 0, 0], F, -0.45);
+    shell.box(wainscot, [1.0, 0.95, 0.06], [-3.3, 0.48, -3.26], [0, 0, 0], F, -0.45);
+    shell.box(wainscot, [0.85, 0.95, 0.06], [0.08, 0.48, -3.26], [0, 0, 0], F, -0.45);
+    shell.box(wainscot, [1.35, 0.95, 0.06], [3.15, 0.48, -3.26], [0, 0, 0], F, -0.45);
     B([7.8, 0.08, 0.14], [0, 0.98, 3.26]);
     B([0.14, 0.08, 6.6], [-3.84, 0.98, 0]);
+    for (const [x, w] of [[-3.3, 1.05], [0.08, 0.9], [3.15, 1.4]] as const) B([w, 0.08, 0.12], [x, 0.98, -3.22]);
+    B([7.8, 0.1, 0.1], [0, 0.06, 3.24]);
+    B([0.1, 0.1, 6.6], [-3.82, 0.06, 0]);
+    B([7.8, 0.12, 0.1], [0, WALL_H - 0.07, 3.24], [0.6, 0, 0]);
+    B([0.1, 0.12, 6.6], [-3.82, WALL_H - 0.07, 0], [0, 0, -0.6]);
     // Window frame, sill and slim glazing bars
     B([2.66, 0.14, 0.42], [-1.6, 1.07, -3.34]);
     B([2.66, 0.16, 0.34], [-1.6, 2.66, -3.38]);
@@ -189,7 +209,7 @@ export class PrologueHouse {
     shell.build(this.interiorGroup, true);
 
     // ------------------------------------------------------------- FURNITURE
-    const f = new ShapeBatch();
+    const f = new ShapeBatch(painted);
     // Bed
     for (const [x, z, h] of [[-3.08, 2.66, 1.35], [-1.62, 2.66, 1.35], [-3.08, 0.46, 0.78], [-1.62, 0.46, 0.78]]) {
       f.box(beamWood, [0.12, h, 0.12], [x, h / 2, z], [0, 0, 0], 0.03);
@@ -259,7 +279,7 @@ export class PrologueHouse {
     f.box(wood, [1.9, 0.05, 0.28], [0.1, 1.72, 3.14], [0, 0, 0], 0.012);
     f.box(wood, [1.9, 0.05, 0.28], [0.1, 1.28, 3.14], [0, 0, 0], 0.012);
     for (const x of [-0.8, 1.0]) f.box(beamWood, [0.06, 0.62, 0.22], [x, 1.46, 3.16], [0, 0, 0], 0.012);
-    const books = [clay, green, curtain, glaze, bread, green, clay];
+    const books: Surface[] = [clay, green, curtain, glaze, bread, green, clay];
     books.forEach((m, i) => f.box(m, [0.055, 0.24 + (i % 3) * 0.035, 0.18], [-0.66 + i * 0.066, 1.44 + (i % 3) * 0.017, 3.14], [0, 0, i === 6 ? -0.22 : 0], 0.008));
     for (const x of [0.1, 0.36, 0.62]) f.lathe(x > 0.5 ? glaze : clay, bowl, [x, 1.305, 3.12]);
     for (const x of [-0.62, -0.32, -0.02, 0.28]) f.cyl(linen, 0.13, 0.13, 0.016, [x, 1.88, 3.2], [1.42, 0, 0], 20);
@@ -294,6 +314,25 @@ export class PrologueHouse {
     f.cyl(iron, 0.018, 0.018, 3.0, [-1.6, 2.78, -3.12], [0, 0, Math.PI / 2], 8);
     f.curtain(curtain, 0.62, 1.85, [-2.78, 1.86, -3.1], 0.5);
     f.curtain(curtain, 0.62, 1.85, [-0.42, 1.86, -3.1], -0.5);
+    // Lived-in clutter: firewood by the hearth, herbs drying from the beam, apples, boots, cloak
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(i / 4), k = i % 4;
+      f.cyl(i % 2 ? beamWood : wood, 0.07, 0.075, 0.62, [3.3 + (k - 1.5) * 0.15 + row * 0.07, 0.08 + row * 0.13, 1.25], [Math.PI / 2, 0, 0], 7);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = -0.1 + i * 0.36;
+      f.cyl(iron, 0.004, 0.004, 0.3, [x, WALL_H - 0.36, -0.8], [0, 0, 0], 4);
+      f.cyl(i % 2 ? green : petal, 0.035, 0.012, 0.2, [x, WALL_H - 0.58, -0.8], [0, i, 0], 6);
+    }
+    f.cyl(wood, 0.2, 0.17, 0.2, [-3.45, 0.1, -2.8], [0, 0, 0], 12);
+    for (let i = 0; i < 6; i++) f.ball(i % 3 ? clay : petal, 0.055, [-3.45 + Math.cos(i * 1.1) * 0.09, 0.22 + (i % 2) * 0.04, -2.8 + Math.sin(i * 1.1) * 0.09]);
+    for (const dz of [0, 0.16]) {
+      f.box(soot, [0.11, 0.2, 0.1], [-1.4, 0.1, 0.25 + dz], [0, 0.15, 0], 0.03);
+      f.box(soot, [0.11, 0.05, 0.24], [-1.4, 0.025, 0.18 + dz], [0, 0.15, 0], 0.02);
+    }
+    f.cyl(iron, 0.015, 0.015, 0.14, [0.1, 1.85, -3.22], [Math.PI / 2, 0, 0], 6);
+    f.curtain(curtain, 0.42, 1.05, [0.1, 1.33, -3.18], 0.2);
+    f.box(clay, [0.5, 0.012, 0.36], [-3.2, 0.012, 0.7], [0, 0.3, 0], 0.004, -1.4);
     // Door leaf, swung open against the wall
     f.box(wood, [0.07, 2.42, 1.2], [2.5, 1.23, -2.62], [0, 0.22, 0], 0.015, 0.5);
     for (const y of [0.5, 1.95]) f.box(iron, [0.085, 0.06, 1.02], [2.5, y, -2.62], [0, 0.22, 0], 0.01);
@@ -305,7 +344,7 @@ export class PrologueHouse {
     this.interiorGroup.add(wardrobe);
 
     // ---------------------------------------------- INTACT: right wall, ceiling
-    const up = new ShapeBatch();
+    const up = new ShapeBatch(painted);
     up.box(wall, [0.24, WALL_H, 7], [4.0, WALL_H / 2, 0], [0, 0, 0], F, -0.36);
     for (const z of [-3.2, 1.5, 3.2]) up.box(beamWood, [0.16, WALL_H, 0.2], [3.84, WALL_H / 2, z], [0, 0, 0], 0.025, 0.4);
     up.box(boards, [8.3, 0.12, 7.1], [0, WALL_H + 0.06, 0], [0, 0, 0], F, 0.4);
@@ -319,7 +358,7 @@ export class PrologueHouse {
     up.build(this.intactGroup, true);
 
     // Hanging lantern over the table (swings when the ground shakes)
-    const lamp = new ShapeBatch();
+    const lamp = new ShapeBatch(painted);
     lamp.cyl(iron, 0.008, 0.008, 0.62, [0, -0.31, 0], [0, 0, 0], 6);
     lamp.cyl(iron, 0.03, 0.13, 0.1, [0, -0.66, 0], [0, 0, 0], 8);
     lamp.cyl(iron, 0.12, 0.12, 0.03, [0, -0.97, 0], [0, 0, 0], 8);
@@ -335,6 +374,10 @@ export class PrologueHouse {
     });
     const flameGeo = new THREE.PlaneGeometry(1, 1.5).translate(0, 0.68, 0);
     const addFlame = (parent: THREE.Object3D, x: number, y: number, z: number, s: number, yaw: number) => {
+      if (parent === this.intactGroup) {
+        this.flameSpecs.push([x, y, z, s, yaw]);
+        return;
+      }
       const m = new THREE.Mesh(flameGeo, flameMat);
       m.position.set(x, y, z);
       m.rotation.y = yaw;
@@ -346,7 +389,7 @@ export class PrologueHouse {
     addFlame(this.intactGroup, 3.32, 0.17, -0.25, 0.62, Math.PI / 2);
     addFlame(this.intactGroup, 3.42, 0.17, -0.42, 0.46, Math.PI / 2 + 0.7);
     addFlame(this.intactGroup, 3.42, 0.17, -0.06, 0.42, Math.PI / 2 - 0.7);
-    const candles = new ShapeBatch();
+    const candles = new ShapeBatch(painted);
     for (const [x, y, z, yaw] of [[-3.5, 0.65, 2.9, 2.4], [3.2, 1.66, 0.25, Math.PI / 2], [3.2, 1.66, 0.4, Math.PI / 2], [0.16, 0.845, 0.62, 2.4]]) {
       const h = 0.13 + (x > 3 ? (z - 0.2) * 0.3 : 0.02);
       candles.cyl(wax, 0.022, 0.026, h, [x, y + h / 2, z], [0, 0, 0], 9);
@@ -355,6 +398,10 @@ export class PrologueHouse {
     }
     candles.build(this.intactGroup, false);
     addFlame(this.lantern, 0, -0.83, 0, 0.07, 2.4);
+    this.flameInst = new THREE.InstancedMesh(flameGeo, flameMat, this.flameSpecs.length);
+    this.flameInst.frustumCulled = false;
+    this.intactGroup.add(this.flameInst);
+    this.updateFlames(0);
 
     // Soft halos around the hearth and the lantern
     const halo = (parent: THREE.Object3D, x: number, y: number, z: number, s: number, o: number) => {
@@ -387,12 +434,11 @@ export class PrologueHouse {
       map: tex.beam, color: 0xffe096, transparent: true, opacity: 0.18,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
     });
+    const shafts = new ShapeBatch();
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4).translate(0, -2.2, 0), this.beamMat);
-      m.position.set(-1.6, 2.55 - i * 0.45, -3.25);
-      m.rotation.set(-0.98, 0, 0.1);
-      this.beams.add(m);
+      shafts.add(this.beamMat, new THREE.PlaneGeometry(2.2, 4.4).translate(0, -2.2, 0), [-1.6, 2.55 - i * 0.45, -3.25], [-0.98, 0, 0.1]);
     }
+    shafts.build(this.beams, false).forEach((m) => { m.receiveShadow = false; });
     this.interiorGroup.add(this.beams);
     for (let i = 0; i < MOTE_COUNT; i++) {
       this.motePositions[i * 3] = -2.9 + ((i * 0.618) % 1) * 3.6;
@@ -465,7 +511,8 @@ export class PrologueHouse {
   private buildExterior(
     assets: AssetManager,
     yard: number,
-    m: Record<'stone' | 'clay' | 'green' | 'petal' | 'charred' | 'charredStone', THREE.Material>,
+    painted: THREE.Material,
+    m: Record<'stone' | 'clay' | 'green' | 'petal' | 'charred' | 'charredStone', Surface>,
   ): void {
     this.exteriorGroup.position.y = yard;
     this.exteriorModel = assets.instantiate('env_village_house').root;
@@ -473,7 +520,7 @@ export class PrologueHouse {
     this.exteriorModel.rotation.y = Math.PI;
     this.exteriorGroup.add(this.exteriorModel);
 
-    const garden = new ShapeBatch();
+    const garden = new ShapeBatch(painted);
     // Stepping stones from the door to the yard
     for (let i = 0; i < 5; i++) {
       garden.cyl(m.stone, 0.36 - (i % 2) * 0.05, 0.4, 0.14, [(i % 2 ? 0.16 : -0.12), -0.14, -3.75 - i * 0.78], [0, i, 0], 9);
@@ -557,6 +604,23 @@ export class PrologueHouse {
     }
   }
 
+  private updateFlames(elapsed: number): void {
+    const inst = this.flameInst;
+    if (!inst) return;
+    for (let i = 0; i < this.flameSpecs.length; i++) {
+      const [x, y, z, sc, yaw] = this.flameSpecs[i];
+      _flameP.set(x, y, z);
+      _flameQ.setFromEuler(_flameE.set(0, yaw, 0));
+      _flameS.set(
+        sc * (1 + 0.08 * Math.sin(elapsed * 9 + i * 2.1)),
+        sc * (1 + 0.16 * Math.sin(elapsed * 13 + i * 1.7) + 0.07 * Math.sin(elapsed * 23 + i)),
+        sc,
+      );
+      inst.setMatrixAt(i, _flameM.compose(_flameP, _flameQ, _flameS));
+    }
+    inst.instanceMatrix.needsUpdate = true;
+  }
+
   getInteriorBounds(): RoomBounds {
     return this.bounds;
   }
@@ -568,6 +632,7 @@ export class PrologueHouse {
     if (!this.ruined && this.interiorGroup.visible) {
       const flick = Math.sin(elapsed * 11) * 0.5 + Math.sin(elapsed * 17.3 + 1) * 0.3 + Math.sin(elapsed * 29) * 0.2;
       this.hearthLight.intensity = 7.5 + flick * 1.1;
+      this.updateFlames(elapsed);
       for (let i = 0; i < this.flames.length; i++) {
         const fl = this.flames[i];
         const s = fl.userData.s as number;

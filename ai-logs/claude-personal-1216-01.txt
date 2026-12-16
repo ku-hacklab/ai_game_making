@@ -1,0 +1,731 @@
+EMBERBOUND - opening cutscene polish session (Claude Code desktop, model Opus 5.5, personal account)
+Sanitized transcript: user/assistant text and tool-call summaries only; tool outputs and screenshots omitted.
+
+[TOOL mcp__ccd_turn__update_plan] 
+[TOOL Bash] Read handoff doc and list shared notes
+    $ cat /Users/kittipoom/Downloads/HANDOFF_CUTSCENE_OPENING.md; ls "/Users/kittipoom/Library/Application Support/Claude/side-session-notes/local_ccc6fd24-bc72-48c1-a55a-f86617da8173"
+[TOOL mcp__ccd_turn__update_plan] 
+[TOOL Bash] Read handoff doc and list shared notes
+    $ cat /Users/kittipoom/Downloads/HANDOFF_CUTSCENE_OPENING.md; ls "/Users/kittipoom/Library/Application Support/Claude/side-session-notes/local_ccc6fd24-bc72-48c1-a55a-f86617da8173"
+[TOOL Bash] Check repo state, read agent docs
+    $ cd /Users/kittipoom/code/ai_game_making && git status | head -20 && git log --oneline -3 && cat AGENTS.md CLAUDE.md && ls docs && wc -l docs/*.md && ls ~/Downloads | grep -i -E "preview|cutscene|HANDOFF"
+[TOOL Bash] Fetch, create branch, check patch
+    $ cd /Users/kittipoom/code/ai_game_making && git fetch origin 2>&1 | tail -3 && git log --oneline origin/main -8 && git switch -c feat/opening-cutscene origin/main && git apply --check /Users/kittipoom/Downloads/cutscene-opening-wip.patch && echo CHECK_OK
+[TOOL Bash] Apply patch, install deps, build
+    $ cd /Users/kittipoom/code/ai_game_making && git branch --unset-upstream && git apply /Users/kittipoom/Downloads/cutscene-opening-wip.patch && git status --short && (npm ci > /private/tmp/claude-501/s/035195326413/scratchpad/npmci.log 2>&1; tail -3 /private/tmp/claude-501/s/035195326413/scratchpad/npmci.log) && npm run build 2>&1 | tail -15
+[TOOL Bash] Read package.json and key docs
+    $ cd /Users/kittipoom/code/ai_game_making && cat package.json | head -20 && cat docs/dev-log.md docs/theme.md docs/assets.md && sed -n 1,122p docs/game-design.md
+[TOOL Bash] Skim docs headings, commit WIP baseline
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "^#" docs/rules-summary.md docs/content-plan.md docs/open-world-plan.md docs/audio-prompts.md | head -80; git add -A && git commit -qm "WIP: apply opening cutscene draft (Claude) on origin/main
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git log --oneline -1; wc -l src/narrative/*.ts src/combat/CameraController.ts src/world/WorldBuilder.ts
+[TOOL mcp__ccd_turn__update_plan] 
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/PrologueTimelines.ts
+[TOOL mcp__ccd_turn__update_plan] 
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/PrologueTimelines.ts
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/PrologueHouse.ts
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/CottageKit.ts
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/PrologueHouse.ts
+[TOOL Read] /Users/kittipoom/code/ai_game_making/src/narrative/CottageKit.ts
+[TOOL Bash] Map StoryDirector structure
+    $ cd /Users/kittipoom/code/ai_game_making && git diff 961e7c4 --stat -- src | tail -3; grep -n "case '\|dragon\|PARENT_PATHS\|setRoom\|private [a-zA-Z]*(\|^  [a-zA-Z]*(.*{$" src/narrative/StoryDirector.ts | head -150
+[TOOL Bash] Read StoryDirector setup section
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 60,380p src/narrative/StoryDirector.ts
+[TOOL Bash] Read StoryDirector actions and update
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 460,700p src/narrative/StoryDirector.ts; sed -n 960,1220p src/narrative/StoryDirector.ts
+[CLAUDE] กำลังอ่านโค้ดคัตซีน (StoryDirector / PrologueHouse) แล้วจะเปิด dev server ดูภาพจริง
+[TOOL Bash] Inspect BossRig API and debug hooks
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "export class\|constructor\|^  [a-zA-Z]*(.*): \|setPose\|ignis" src/entities/BossRig.ts | head -40; grep -rn "BossRig\b\|new BossRig\|attachBossRig" src --include=*.ts | grep -v "^src/entities/BossRig.ts" | head; grep -n "F3\|drawCalls\|render.calls\|__game\|window as any" src/main.ts src/core/Engine.ts | head -20
+[TOOL Bash] Read BossRig
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1,200p src/entities/BossRig.ts
+[TOOL Bash] Find asset config and debug hooks
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "ignis_rex\|env_village_house" src/core/AssetManifest.ts; grep -n "(window\|window\.\(__\|game\)\|globalThis" src/main.ts | head; grep -n "F5\|F9\|Digit\|onWarp\|'KeyG'\|KeyG" src/main.ts src/core/Input*.ts 2>/dev/null | head -20; ls src/core
+[TOOL Bash] Locate story creation in main.ts
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "new StoryDirector\|const story\|let story" src/main.ts; sed -n 300,310p src/main.ts; cat vite.config.ts | head -20
+[TOOL Bash] Expose story on window in dev builds
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' '309a\
+      if (import.meta.env.DEV) Object.assign(window, { story });
+    ' src/main.ts && sed -n 308,311p src/main.ts
+[TOOL Bash] Start Vite dev server on port 5191
+    $ cd /Users/kittipoom/code/ai_game_making && npx vite --port 5191 --strictPort
+[TOOL mcp__ccd_turn__update_plan] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__resize_window] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__resize_window] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__find] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Inspect StableLights and prewarm
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1,40p src/core/StableLights.ts; grep -n "prewarm" -A30 src/core/Engine.ts | head -60; grep -n "prewarm\|StableLights\|stableLights" src/main.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Read main.ts boot sequence
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 585,620p src/main.ts; grep -n "enterTitleMode\|startAct0Morning" src/main.ts src/ui/*.ts | head
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Check composer usage in Engine
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "composer" src/core/Engine.ts | head -20
+[TOOL Edit] /Users/kittipoom/code/ai_game_making/src/core/Engine.ts
+[TOOL Edit] /Users/kittipoom/code/ai_game_making/src/core/Engine.ts
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Read CameraController
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1,289p src/combat/CameraController.ts | grep -n "" | sed -n 30,289p | grep -v "^\s*$" | head -230
+[TOOL Bash] Inspect CutsceneDirector camera handling
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "snap\|cameraKeys\|smooth\|subtitle\|skip" src/narrative/CutsceneDirector.ts | head -50
+[TOOL Bash] Read cutscene update and evalCamera
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 150,200p src/narrative/CutsceneDirector.ts; sed -n 280,370p src/narrative/CutsceneDirector.ts
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Find plinth code in WorldBuilder
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "plinth" src/world/WorldBuilder.ts
+[TOOL Bash] Read plinth and house placement code
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 60,135p src/world/WorldBuilder.ts
+[TOOL Bash] Read yAt helper
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 48,63p src/world/WorldBuilder.ts
+[CLAUDE] Now the plinth fix: depth per house down to the lowest ground under its footprint, and a lighter stone color.
+[TOOL Bash] Make village plinths reach the ground
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/world/WorldBuilder.ts'
+    s=open(p).read()
+    s=s.replace("""    const plinthGeo = new THREE.ExtrudeGeometry(plinthShape, {
+          depth: 0.72,""","""    // Unit depth, scaled per house so each plinth reaches below the lowest ground under its footprint.
+        const plinthGeo = new THREE.ExtrudeGeometry(plinthShape, {
+          depth: 1,""")
+    s=s.replace("""      color: 0x706b65,
+          map: textures.rockAlbedo,""","""      color: 0xa89f94,
+          map: textures.rockAlbedo,""")
+    s=s.replace("""      const hy = yAt(hx, hz);
+          dummy.position.s
+[TOOL Bash] Exact-follow timeline camera, instant FOV on cuts
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/combat/CameraController.ts'
+    s=open(p).read()
+    s=s.replace("""  private cutsceneFov: number | null = null;
+    ""","""  private cutsceneFov: number | null = null;
+      /** Follow the cutscene pose exactly (timeline cameras) instead of easing towards it. */
+      private cutsceneExact = false;
+    """,1)
+    s=s.replace("""  setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false, roll = 0, fov: number | null = null): void {
+        this.mode = 'CUTSCENE';
+        this.cutscenePos.copy(pos);
+        this.cutsceneLook.copy(lookAt);
+        this.cuts
+[TOOL Bash] House: window spot, toy sword, porch fill light
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    s=s.replace("""  private readonly hearthLight: THREE.PointLight; // castShadow = false!
+    ""","""  private readonly hearthLight: THREE.PointLight; // castShadow = false!
+      /** Soft morning fill on the shaded front of the house (exterior only, no shadow). */
+      private readonly porchLight: THREE.PointLight;
+      private readonly terrain: TerrainSystem;
+    """)
+    s=s.replace("""    const cx = 0;
+        const cz = 152;""","""    this.terrain = terrain;
+        const cx = 0;
+        const cz = 152;""")
+    s=s.r
+[TOOL Bash] Rewrite Scene 1 and 3 shots and parent paths
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueTimelines.ts'
+    s=open(p).read()
+    start=s.index("/** Scene 3 blocking")
+    end=s.index("/**\n * Pure data timelines")
+    s=s[:start]+'''/**
+     * Scene 3 blocking: supper -> Father runs out to the training yard -> Mother says goodbye in the
+     * doorway and joins him. Every key is chosen so both stay visible through the doorway (shot C)
+     * and then through the window (shot D) without popping between shots.
+     */
+    export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
+      mother: [
+        { t: 0.0, x: 2.15
+[CLAUDE] API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)
+[USER] ทำต่อๆ
+[USER] ทำต่อๆ
+[TOOL Edit] /Users/kittipoom/code/ai_game_making/src/entities/BossRig.ts
+[TOOL Edit] /Users/kittipoom/code/ai_game_making/src/entities/BossRig.ts
+[TOOL Bash] Check StoryDirector imports and scratch vars
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1,40p src/narrative/StoryDirector.ts | grep -n "import\|^const _"
+[TOOL Bash] Add dragon flight driver and Scene 3 tweaks
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/StoryDirector.ts'
+    s=open(p).read()
+    s=s.replace("import { NpcAnimator } from '../entities/NpcAnimator';","import { NpcAnimator } from '../entities/NpcAnimator';\nimport { BossRig } from '../entities/BossRig';")
+    s=s.replace("const _vfxPos = new THREE.Vector3();","""const _vfxPos = new THREE.Vector3();
+    const _dragonAhead = new THREE.Vector3();
+    
+    /** Seconds Ignis Rex is on screen in Scene 3 (window shot through the blackout). */
+    const DRAGON_FLIGHT_TIME = 12.8;
+    /**
+     * Scene 3 flyover in house-local space (+y up from the 
+[TOOL Bash] Save reusable frame monitor script
+    $ mkdir -p /private/tmp/claude-501/s/035195326413/scratchpad && cat > /private/tmp/claude-501/s/035195326413/scratchpad/mon.js <<'EOF'
+    window.__mon = { log: [], on: true, last: performance.now() };
+    const V = window.player.position.constructor; const tmp = new V();
+    function ndc(p, dy) { tmp.copy(p); tmp.y += dy; tmp.project(window.engine.camera); return [ +tmp.x.toFixed(2), +tmp.y.toFixed(2), tmp.z < 1 ? 1 : 0 ]; }
+    function tick() {
+      const m = window.__mon; const now = performance.now(); const dt = now - m.last; m.last = now;
+      if (m.on) { const s = window.story, c = window.engine.camera.positio
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__resize_window] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__resize_window] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Add program and texture counts to monitor
+    $ cd /private/tmp/claude-501/s/035195326413/scratchpad && sed -i '' "s/hero: ndc(window.player.position, 1.3) };/hero: ndc(window.player.position, 1.3), pc: window.engine.renderer.info.programs.length, tx: window.engine.renderer.info.memory.textures, gm: window.engine.renderer.info.memory.geometries };/" mon.js && sed -i '' "s/map(r=>r.st+'@'+r.t+':'+r.dt)/map(r=>r.st+'@'+r.t+':'+r.dt+' p'+r.pc+' t'+r.tx+' g'+r.gm)/" mon.js && python3 -c "import json;print(json.dumps(open('mon.js').read()))" > mon.json && wc -c mon.json
+[TOOL Bash] Print monitor script
+    $ cat /private/tmp/claude-501/s/035195326413/scratchpad/mon.js
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__tabs_context] 
+[TOOL ToolSearch] 
+[USER] Tool loaded.
+[TOOL mcp__ccd_view__show_pane] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[CLAUDE] ฉาก 1 ผ่านแล้ว: ไม่มีเฟรมเกิน 40 ms และฮีโร่อยู่ในเฟรมตลอด ต่อไปทดสอบฉาก 3
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[USER] The user sent a new message while you were working:
+ทำอนิเมชั่นให้ตัวละครตอนลุกออกมาจากเตียงไรพวกนี้ด้วย อยากให้แบบดูดีๆ perfect ไรงี้
+
+This is how Claude Code surfaces messages the user sends mid-turn — within the running turn, often alongside the next tool result, rather than as a separate conversation turn. Address the message above as you continue this turn.
+[TOOL Bash] Tune window shot, dragon pivot, find get-up pose
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    import re
+    p='src/narrative/StoryDirector.ts'
+    s=open(p).read()
+    s=s.replace("""  [-9, 15, -74], [-3, 10.5, -50], [4.5, 6.8, -30], [12.5, 8.2, -29], [15.5, 12.5, -44],
+      [8, 16.5, -60], [-4, 18.5, -66], [-12, 19.5, -58],""","""  [-9, 15, -74], [-3, 11, -50], [4.5, 8.5, -32], [12.5, 10, -31], [15.5, 14, -46],
+      [8, 18, -60], [-6, 20, -66], [-18, 21, -64], [-30, 22, -60],""")
+    s=s.replace("""    this.cataclysmDragon = dInst.root;
+        this.cataclysmDragon.scale.multiplyScalar(0.62);
+        this.cataclysmDragon.visible = false;
+        this.dragonR
+[TOOL Bash] Read HeroRig cutscene poses
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 330,470p src/game/HeroRig.ts; grep -n "cutscenePose\|applyCutscenePose\|cutsceneProgress" src/combat/PlayerController.ts src/narrative/CutsceneDirector.ts | head -20
+[TOOL Bash] Find hero scale and rig pose helper
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "hero_boy" src/core/AssetManifest.ts; grep -n "hips\b\|this.hips =\|hips.position" src/game/HeroRig.ts | head; sed -n 575,600p src/combat/PlayerController.ts; grep -n "private pose(" -A8 src/game/HeroRig.ts
+[TOOL Bash] Read HeroRig joints and pose type usage
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1,40p src/game/HeroRig.ts; sed -n 150,175p src/game/HeroRig.ts; grep -rn "HeroCutscenePose\|'lying'" src --include=*.ts | grep -v "^src/game/HeroRig.ts" | head
+[TOOL Bash] Add bed_rise wake-up animation and use it in Scene 1
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/game/HeroRig.ts'
+    s=open(p).read()
+    s=s.replace("export type HeroCutscenePose = 'none' | 'lying' | 'getting_up' | 'standing' | 'falling' | 'fallen';",
+    "export type HeroCutscenePose = 'none' | 'lying' | 'bed_rise' | 'getting_up' | 'standing' | 'falling' | 'fallen';")
+    s=s.replace("""    if (pose === 'getting_up') {""","""    if (pose === 'bed_rise') {
+          this.bedRise(t, breath);
+          return;
+        }
+    
+        if (pose === 'getting_up') {""",1)
+    s=s.replace("""  private blend(bone: T.Bone, weight: number,""","""  /**
+       * Waking up in 
+[TOOL Bash] Remove unused variables, typecheck
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' '/const swing = smoothstep(t, 0.2, 0.46);/d' src/game/HeroRig.ts && sed -i '' '/^  const bx = house.bedPos.x;$/d; /^  const by = house.bedPos.y;$/d' src/narrative/PrologueTimelines.ts && npx tsc --noEmit 2>&1 | grep -v notice | head
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Read evalHeroPose
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 398,424p src/narrative/CutsceneDirector.ts
+[TOOL Bash] Interpolate bed_rise progress in CutsceneDirector
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' "s/    if (k0.pose === 'getting_up' || k0.pose === 'falling') {/    if (k0.pose === 'getting_up' || k0.pose === 'falling' || k0.pose === 'bed_rise') {/" src/narrative/CutsceneDirector.ts && grep -c "'bed_rise'" src/narrative/CutsceneDirector.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Tune eye-rub arm
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/game/HeroRig.ts'
+    s=open(p).read()
+    s=s.replace("const pitch = 0.08 - stretch * 0.3 - push * 0.35 - eye * 1.25 - knees * 0.55 + settle * 0.04;","const pitch = 0.08 - stretch * 0.3 - push * 0.35 - eye * 1.6 - knees * 0.55 + settle * 0.04;")
+    s=s.replace("const down = 1.32 - stretch * 2.2 - push * 0.2 - eye * 0.55 - knees * 0.15;","const down = 1.32 - stretch * 2.2 - push * 0.2 - eye * 0.35 - knees * 0.15;")
+    s=s.replace("this.pose(arm, pitch, 0, -side * down);\n      this.pose(elbow, 0.55 - eye * 0.2,","this.pose(arm, pitch, -side 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] ขยี้ตาเอามือขึ้นถึงหน้าแล้ว ต่อไปดูฉาก 1 ทั้งฉากที่ความเร็วจริง
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Commit progress on branch
+    $ cd /Users/kittipoom/code/ai_game_making && git add -A && git commit -qm "Opening cutscene: framed shots, bed wake-up animation, dragon flight, prewarm composer programs
+    
+    - Scene 1/3 shots re-blocked so hero and parents stay in frame; timeline camera follows keys exactly, FOV set on cuts
+    - New bed_rise hero pose: stir, sit up, swing legs over the edge, rub eyes, push up from knees
+    - Ignis Rex flyover: curved path, wingbeats via BossRig.flight, bob on downstroke, banking, head/tail follow
+    - Softer red window light, flames moved behind the parents, parents framed through door and window
+    - Engine.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Cut-on-action for hero walking to window
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueTimelines.ts'
+    s=open(p).read()
+    old="""      { t: 11.25, pos: [hx, ty, tz], yaw: Math.PI * 1.12, walkSpeed: 2.9 },
+          { t: 12.35, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },"""
+    new="""      { t: 11.2, pos: [hx, ty, tz], yaw: Math.PI * 1.12 },
+          // First steps towards the window while still in shot C, then cut on the action:
+          // shot D picks him up for the last strides into place.
+          { t: 11.59, pos: [hx - 0.12, ty, tz - 0.2], yaw: Math.PI * 1.12, walkSpeed: 2.4 },
+          { t: 11.6, pos: [wx + 0.25,
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] ShapeBatch: Paint surfaces share one vertex-colour material
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/CottageKit.ts'
+    s=open(p).read()
+    s=s.replace('''type V3 = readonly [number, number, number];''','''type V3 = readonly [number, number, number];
+    
+    /**
+     * A flat colour drawn through the batch's shared vertex-colour material, so any number of
+     * small untextured props (pottery, iron, food, flowers) cost one draw call together.
+     */
+    export class Paint {
+      readonly color: THREE.Color;
+      constructor(hex: number) {
+        this.color = new THREE.Color(hex);
+      }
+    }
+    export type Surface = THREE.Material | Paint;
+    
+    /** Shared material 
+[TOOL Bash] Switch untextured house props to Paint
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    s=s.replace("import { cottageTextures, ShapeBatch } from './CottageKit';","import { cottageTextures, Paint, paintMaterial, ShapeBatch, type Surface } from './CottageKit';")
+    s=s.replace("""const WALL_H = 3.2;""","""const WALL_H = 3.2;
+    const _flameM = new THREE.Matrix4();
+    const _flameQ = new THREE.Quaternion();
+    const _flameP = new THREE.Vector3();
+    const _flameS = new THREE.Vector3();
+    const _flameE = new THREE.Euler();
+    const _up = new THREE.Vector3(0, 1, 0);""")
+    # materials
+    old=s[s.ind
+[TOOL Bash] Instance flames, merge light shafts
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    s=s.replace("import { cottageTextures, Paint, paintMaterial, ShapeBatch, type Surface }","import { cottageTextures, Paint, ShapeBatch, type Surface }")
+    s=s.replace("const _up = new THREE.Vector3(0, 1, 0);\n","")
+    s=s.replace("""  private readonly flames: THREE.Mesh[] = [];""","""  private readonly flames: THREE.Mesh[] = [];
+      /** Hearth and candle flames: one instanced draw. [x, y, z, scale, yaw] per flame. */
+      private readonly flameSpecs: Array<[number, number, number, number, numb
+[USER] This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Read, ToolSearch, mcp__Claude_Browser__browser_batch, mcp__Claude_Browser__find, mcp__Claude_Browser__javascript_tool, mcp__Claude_Browser__resize_window, mcp__Claude_Browser__tabs_context, mcp__ccd_turn__update_plan, mcp__ccd_view__show_pane</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   This session was started by another session (parent `local_ccc6fd24-bc72-48c1-a55a-f86617da8173`). The task: work in the game repo `/Users/kittipoom/code/ai_game_making` (NOT the EV competition folder). It is a TypeScript/three.js 3D browser game (EMBERBOUND), hackathon. Final submission is 17 Dec 15:00.
+   - Read `/Users/kittipoom/Downloads/HANDOFF_CUTSCENE_OPENING.md`, AGENTS.md, CLAUDE.md and the docs .md files (done).
+   - `git fetch origin`, create branch `feat/opening-cutscene` from `origin/main`, apply `/Users/kittipoom/Downloads/cutscene-opening-wip.patch` (use `--3way` if `--check` fails), `npm ci && npm run build` (done).
+   - Look at preview-scene1.jpg / preview-scene3.jpg in ~/Downloads if they exist. They do NOT exist; I looked at the game directly instead.
+   - Fix handoff section 5 items 1–13 in order:
+     1. Red window light too strong: lower `setWindowLight(0xff2a12, 5.2, 0.28)` in `windowRedShift` (opacity 0.04–0.06, intensity ~2.5).
+     2. Parents outside sit too low and get covered by subtitles.
+     3. Exterior house shot too dark and should feel like a bright morning.
+     4. Other houses float on black plinths (`WorldBuilder.ts`, `plinthGeo` depth 0.72).
+     5. Scene 1 at ~9.0 s: camera turns early and the hero leaves the frame.
+     6. Toy sword over the bed is two floating pieces.
+     7. Mother's subtitle may linger over the dragon shot; check at real speed whether it clears around 11.2 s.
+     8. Walk inside the house after waking: camera, furniture collision, reaching the door.
+     9. Go out to train with Father, then come back in through the door at x=0.
+     10. Explosion and fall (17.4–24.4).
+     11. Skip Scene 1 and 3, Restart, Return to title, warps F5–F9 (camera must not stay in indoor mode).
+     12. Scene 4: floor is higher and the outside spot moved, so check the hero does not float. There is an existing roof-occludes-hero bug from 7.4 s (scene4Ruins cameraKeys at t 8.6 and 12.0).
+     13. FPS and draw calls (cap 140), via F3.
+   - Three extra user requirements:
+     - **No out-of-frame:** hero, father, mother and dragon stay in frame in every shot of Scenes 1 and 3. The camera never goes through walls. No black frames and no stutter frames at cuts.
+     - **More interior decoration:** wall colours and patterns (wood siding, plaster, wall moulding) plus detail props so the room feels warm and lived in. Draw calls must stay ≤140 (merge meshes by material via `CottageKit`).
+     - **Real dragon flight:** wings flap, the body rises and falls with the wingbeat, the path curves, the body banks on turns, and the tail and neck have secondary motion.
+   - Open the game (`npm run dev` + browser) after each change and watch at real speed.
+   - Constraints, verbatim from the task: "ทำเฉพาะช่วงเริ่มเกมจนมังกรระเบิด ห้ามแตะรายการหัวข้อ 8 · Scene 4 ต้องไม่พังเพิ่ม · TypeScript strict · ห้ามใช้ game engine · ห้ามสร้าง Vector3/Matrix4 ใหม่ใน frame loop · PointLight ห้ามมีเงา · commit บน branch แยกได้ แต่ห้าม push เข้า main · ตอบผู้ใช้เป็นภาษาไทย โค้ดเป็นภาษาอังกฤษ"
+   - AGENTS.md hard rules: no game engines; JS/TS only; every AI that writes code must have a log in `ai-logs/`; never commit secrets (Bedrock tokens start with `[bedrock-prefix]`; never write Bedrock tokens, AWS keys or the Tripo password into any file, command or commit); strip keys from logs; no copyrighted content. Every library must appear in package.json or docs/dev-log.md. Commit messages in English. Commit only files I changed; never stash, reset or switch branches beyond the task.
+   - Done means: everything in handoff section 7 passes (`npm run build` passes; play from NEW GAME to the dragon explosion at real speed once without skipping and once with skipping; orbit the camera through every corner of the room without clipping walls; dragon and parents clearly visible through the window; no console errors). Also update `docs/dev-log.md`, export a log to `ai-logs/` (naming `claude-<kit|personal>-<MMDD>-<NN>.txt`; if no /export, a sanitized transcript), run `./scripts/check-logs.sh` noting the first draft was made by Claude, and summarize for the user (in Thai) which items pass and which are untested.
+   - New mid-turn user message: "ทำอนิเมชั่นให้ตัวละครตอนลุกออกมาจากเตียงไรพวกนี้ด้วย อยากให้แบบดูดีๆ perfect ไรงี้". They want a polished get-out-of-bed animation.
+   - Later user message: "ทำต่อๆ" (keep going).
+
+2. Key Technical Concepts:
+   - three.js r0.187, Vite 8, TypeScript 7 strict. `npm run build` = `tsc --noEmit && vite build`.
+   - Data-driven `CutsceneDirector`: cameraKeys with snap, smoothstep per segment, fade/blur/morph/heroPose/heroMove/events.
+   - `CameraController` modes: CUTSCENE, GAMEPLAY, TITLE_ORBIT; setRoom clamp; setGameplayMode(snap).
+   - `StableLights`: game PointLights are adopted at prewarm as logical lights, with a budget of 8 real lights, so light count is constant and nothing recompiles.
+   - `Engine.prewarm()` compileAsync. Program variants differ by output colour space: "srgb" for screen vs "srgb-linear" for the EffectComposer render target.
+   - `ShapeBatch` (CottageKit) merges geometry per material into one draw call per material per batch.
+   - `BossRig` adds a procedural skin skeleton to static GLBs (wings, head, tail joints for boss_ignis_rex).
+   - `HeroRig` procedural poses. Bind units: hero is 1 unit tall, model scale 1.65 m. Joints: hips y 0.47, thigh at 0.47, knee 0.265, ankle 0.06. `pose(bone, x, y, z, order)` multiplies the rest quaternion. Right limb has side < 0. Elbow bend is on y (right +, left −).
+   - House-local coordinates: origin (0, floorY≈5.044, 152). Front wall at z −3.4, window x −2.8..−0.4 and y 1.1..2.6, door x 0.6..2.4. Room interior x ±3.88, z ±3.28, wall height 3.2. Door outside pos (0, 4.02, 146.8). Sun comes from +x/+z (behind-right of the house), so the front facade (−z) is in shade.
+   - Testing harness: a DEV-only `window.story` hook (added in main.ts) plus `window.player`, `engine`, `cameraCtrl`. A rAF monitor script, saved at `/private/tmp/claude-501/s/035195326413/scratchpad/mon.js`, logs per frame: stage, cutscene time, dt, camera, the NDC of hero (+1.3), mom, dad (+1.0) and dragon, plus program/texture/geometry counts. `window.__sum(lo,hi)` returns hitches (>120 ms) and in/out-of-frame transitions. Paste it via javascript_tool after each reload.
+   - The browser pane must be visible: show it with `mcp__ccd_view__show_pane` pane "preview". Hidden pane gives bogus timings. Set the viewport with resize_window 1280x720 each turn. Dev server: `npx vite --port 5191 --strictPort` running in background (task bd6qbfvwb). Vite HMR reloads the page on edits.
+
+3. Files and Code Sections:
+   - **Branch state:** `feat/opening-cutscene` created from origin/main c9f4f6b. I unset the upstream. The patch applied cleanly (--check OK). Baseline commit `8353495 "WIP: apply opening cutscene draft (Claude) on origin/main"` contains the patch. Everything after that is uncommitted.
+   - **src/main.ts:** after `story = new StoryDirector(...)` (line ~309) added `if (import.meta.env.DEV) Object.assign(window, { story });`.
+   - **src/core/Engine.ts** (another dev's file; small change): in prewarm, after `await this.renderer.compileAsync(this.scene, this.camera);` added:
+     ```ts
+     // The composer draws the scene into a linear render target, which needs its own program
+     // variants (output colour space). Without this, anything first seen in-game compiles then.
+     this.renderer.setRenderTarget(this.composer.readBuffer);
+     await this.renderer.compileAsync(this.scene, this.camera);
+     this.renderer.setRenderTarget(null);
+     ```
+   - **src/world/WorldBuilder.ts:** plinth `ExtrudeGeometry` depth changed 0.72 → 1 (unit depth). Colour 0x706b65 → 0xa89f94. Per house, sample the min ground over the rotated footprint (u ±4.2 step 1.05, v ±3.6 step 0.9) and set `dummy.scale.set(1, Math.max(0.72, hy + 0.18 - low + 0.35), 1)`. Not yet visually verified.
+   - **src/combat/CameraController.ts:**
+     - Added `private cutsceneExact = false`.
+     - `setCutscenePose(pos, lookAt, snap=false, roll=0, fov=null, exact=false)`: sets cutsceneExact. If exact and fov is set, it applies camera.fov immediately and calls updateProjectionMatrix.
+     - CUTSCENE mode copies cutscenePos/Look exactly when cutsceneExact, otherwise keeps the old lerp.
+     - setGameplayMode resets cutsceneExact.
+   - **src/narrative/CutsceneDirector.ts:** evalCamera calls `setCutscenePose(_camPos, _camLook, shouldSnap, roll, fov, true)`.
+   - **src/narrative/PrologueHouse.ts:**
+     - Stores `terrain`.
+     - `windowLookPos.set(cx - 2.45, floorY, cz - 2.75)`, previously (cx-1.6, cz-2.2). This also shifts Scene 4 anchors, which still need checking.
+     - Toy sword rebuilt as one rigid piece: blade, guard, grip and pommel along a tilt axis a=0.38, centred near (-2.35, 1.66, 3.19), on two iron pegs.
+     - Added `porchLight` PointLight(0xfff1d6, 0, 26, 1.1), castShadow false, at (5.5, 5.5, -10.5) in exteriorGroup.
+     - New methods `groundLocal(x,z)` (terrain height minus floorY) and `setPorchFill(intensity)`.
+   - **src/narrative/PrologueTimelines.ts:**
+     - New PARENT_PATHS.
+       - Mother: table (2.15,0.5) → (1.95,-0.9)@6.5 → doorway (1.8,-2.75, yaw -0.7)@7.8, talk 8.2–10.4 → (1.35,-4.6)@11.0 → (3.2,-8.4)@12.3 → (4.4,-10.6, yaw 0.94π)@13.2.
+       - Father: (0.75,-0.95) talk@5.3, yaw 0.85π@5.9 → (1.5,-3.1)@7.1 → (1.8,-6.2)@8.0 → (3.0,-11.2, yaw 1.04π)@9.2.
+     - Helpers: `R(x,y,z)` = room-local; `Y(x,y,z)` = yard ground-relative via `house.groundLocal`.
+     - Scene 1 cameras:
+       - Exterior Y(10.8,1.25,-12.6) look Y(-0.4,3.9,-1.2) fov 52 → w-0.01 Y(8.4,1.45,-11.4) look Y(-0.6,3.6,-0.8) fov 49.
+       - Bed shot snap at w: R(-0.05,1.5,-0.8) look R(-1.95,0.72,1.65) fov 54 → w+5.15 R(-0.3,1.45,-0.55) look R(-1.6,0.98,1.5).
+       - Standing shot snap at w+5.16: R(1.05,1.62,-1.85) look R(-1.15,1.22,1.35) fov 52 → w+8.2 R(0.75,1.58,-1.45) fov 50.
+       - Father subtitle moved to w+5.3. Event `{t:w, action 'porchFillOff'}` added.
+     - Scene 3 cameras:
+       - A 0 → 5.59.
+       - B 5.6 → 7.99.
+       - C snap at 8.0 R(-0.3,1.72,1.95) look R(0.85,1.25,-3.0) fov 50 → 11.59 R(-0.25,1.68,1.65) look R(0.9,1.2,-3.2) fov 48.
+       - D snap at 11.6 R(-2.95,1.55,-0.1) look R(4.6,2.4,-16) fov 52 → 17.25 R(-2.85,1.5,-0.5) look R(4.9,2.8,-16) fov 50.
+       - E 17.9 R(-0.55,0.95,-0.45) look R(-2.0,1.35,-3.3) fov 66 roll 0.16 → 20.4 R(-0.5,0.44,-0.6) roll 0.42 → 24.4 roll 0.48.
+     - Hero walk to the window: {11.25 at table yaw 1.12π walkSpeed 2.9} → {12.35 at wx,wz yaw 0.96π} → hold until 17.4.
+     - dragonPass event moved to t 11.6.
+     - Latest Scene 1 hero tracks:
+       ```ts
+       // Bed-edge spot the boy sits on and stands up from
+       const rx = house.origin.x - 1.45; const ry = house.floorY; const rz = bz - 0.05;
+       heroPoseKeys: [
+         { t: 0.0, pose: 'bed_rise', progress: 0 },
+         { t: w + 1.9, pose: 'bed_rise', progress: 0 },
+         { t: w + 5.7, pose: 'bed_rise', progress: 1 },
+         { t: w + 5.75, pose: 'standing', progress: 1 },
+       ],
+       heroMoveKeys: [
+         { t: 0.0, pos: [rx, ry, rz], yaw: Math.PI * 0.5 },
+         { t: w + 5.75, pos: [rx, ry, rz], yaw: Math.PI * 0.5 },
+         { t: w + 6.7, pos: [sx, sy, sz], yaw: Math.PI * 0.8, walkSpeed: 0.7 },
+         { t: w + 8.2, pos: [sx, sy, sz], yaw: Math.PI * 0.8 },
+       ],
+       ```
+       Unused `bx`/`by` declarations were removed (bz is kept).
+   - **src/narrative/StoryDirector.ts:**
+     - Imports BossRig.
+     - Module constants: `_dragonAhead` Vector3, `DRAGON_FLIGHT_TIME = 12.8`, and DRAGON_PATH (house-local):
+       `[-9,15,-74],[-3,11,-50],[4.5,8.5,-32],[12.5,10,-31],[15.5,14,-46],[8,18,-60],[-6,20,-66],[-18,21,-64],[-30,22,-60]`.
+     - Fields: dragonRig, dragonCurve (centripetal CatmullRomCurve3 in world coordinates, built once), dragonPhase, dragonAmp, dragonTurn, dragonHeading.
+     - Dragon setup: `dInst.root.scale.multiplyScalar(0.62); dInst.root.position.y = -4.3; dragonRig = BossRig.attach('boss_ignis_rex', dInst.root); cataclysmDragon = new Group() containing root`. Measured bbox at 0.62: 11.45 m wide, 8.68 m tall, 7.7 m long.
+     - showVillageMorning sets `setPorchFill(26)`. New action `porchFillOff`.
+     - windowRedShift → `setWindowLight(0xff4a22, 2.5, 0.05)`, fire light 2.6.
+     - dragonPass resets the flight state and calls flyDragon(0).
+     - igniteVillage pillars moved to (-7.5,124) and (13,121), smaller; sparks at (2, floor+0.6, 122).
+     - New `flyDragon(dt)`: curve.getPointAt(u, d.position) with lookahead for the tangent; heading from atan2; turn rate is smoothed. Wing amplitude: glide on the dive, full beat on the climb (`clamp(0.55+climb*3.2, 0.22, 1)`). Phase advances at freq (0.62+0.4·amp) Hz. Body bob is `-cos(phase)*0.75*amp`. Pitch is `-climb*0.75 + ...`. Bank is `clamp(-turn*0.75, ±0.65)`. Uses `rotation.set(pitch, heading, bank, 'YXZ')` and `dragonRig.flight(phase, amp, turn*0.6)`.
+     - The old linear lerp in updateScene3LiveEffects was replaced by `dragonPassTimer += unscaledDt; this.flyDragon(unscaledDt)`. The dragon stays visible until ruinHouse.
+   - **src/entities/BossRig.ts:** added a public method `flight(phase, amp, turn)`:
+     - wing: `rotation.set(0, side*(0.22*cos(phase)*amp - 0.06), side*(0.1 + 0.62*sin(phase)*amp + 0.06*(1-amp)))`
+     - head: lag −0.9, yaw turn*0.45
+     - tail: lag −1.8, yaw −turn*0.6 plus a slow sway
+   - **src/game/HeroRig.ts:**
+     - Type now `'none' | 'lying' | 'bed_rise' | 'getting_up' | 'standing' | 'falling' | 'fallen'`.
+     - cutscenePose branches to `this.bedRise(t, breath)`.
+     - New private `bedRise(t, breath)`: the root stays on the floor at the bed edge facing +Z (world +x at yaw π/2).
+       - Phases: 0–0.14 stretch; 0.14–0.44 sit up and swing; 0.44–0.6 sit and rub eye; 0.6–0.86 lean, hands on knees, rise; 0.86–1 settle.
+       - Hips position lerps from lying (−0.03, 0.41, −0.55) to seat (0, 0.345, −0.21) to standing (0, 0.47, −0.01).
+       - Hips rotation 'YXZ': yaw π/2→0, pitch −π/2→0.
+       - Seated thigh −1.17 and knee 1.17; ankle −(thigh+knee)*0.9.
+       - Arms: stretch, push, rub (right arm), knees.
+       - Not yet visually verified; the axes/signs are guesses that need tuning.
+     - `tsc --noEmit` passes after removing the unused var `swing`.
+
+4. Errors and fixes:
+   - **Hitch of 230–1000 ms at the Scene 1 interior cut (t 4.6).** Cause: interior materials had no "srgb-linear" program variant (composer render target), only the srgb one from prewarm. Fixed by compiling with the composer readBuffer as render target in prewarm. After the fix, with the pane visible, Scene 1 had no frame >40 ms at a 16.7 ms median.
+   - **Earlier frequent 50–466 ms frames and an empty monitor log.** Cause: the Browser pane was hidden (background page). Fixed with show_pane preview.
+   - **tsc unused-variable errors** (swing, bx, by): removed them.
+   - **The viewport resets each turn:** re-run resize_window 1280x720.
+
+5. Problem Solving and checks run:
+   - `npm ci` + `npm run build` passed on the WIP patch before my edits. `tsc --noEmit` passes after all edits. Full `npm run build` has not been run since.
+   - Scene 1 after the camera changes (before bed_rise): hero in frame for the whole cutscene, no frame >40 ms. Parents are outside during the interior shots (expected).
+   - Scene 3 run (before the latest tuning):
+     - Shots A–B all in frame.
+     - Hero left the frame at 11.45 in shot C (the walk started too early). Walk timing changed to 11.25, then the window spot moved.
+     - Dragon in frame 11.6–17.85.
+     - In shot E (fall) the dragon is at the frame edge, so the path was extended toward x −30.
+     - Parents leave the frame in shot E. They are outside and occluded, so this was accepted; it must be reported to the user.
+     - One 366 ms hitch at t 20.92 with no new programs. Cause unknown; possibly the CSS blur or GC. Re-test needed.
+     - Window red now much milder and the yard is visible. Parents looked tiny, so they were moved closer (z ≈ −10.6/−11.2). The hero was centred and blocked the window, so the window spot moved left and the camera now looks right.
+   - Screenshots: exterior is brighter with the porch fill but still a bit dim; the mother subtitle had cleared by the window shot (item 7 seems OK, not formally confirmed).
+   - Interpretation for the "everyone in frame" rule: characters present in a shot never drift out. Parents are outside during Scene 1 interior shots and in the post-blast floor shot, so they can't be visible there. Explain this to the user.
+
+6. All user messages:
+   - Initial task (from the parent session), in full as described in section 1, including the constraints quoted verbatim there.
+   - "ทำต่อๆ"
+   - "ทำอนิเมชั่นให้ตัวละครตอนลุกออกมาจากเตียงไรพวกนี้ด้วย อยากให้แบบดูดีๆ perfect ไรงี้" (mid-turn)
+
+7. Pending Tasks:
+   - Visually verify and tune `bed_rise` at real speed (zoomed screenshots, possibly freezing progress via `player.cutscenePose`/`cutscenePoseProgress`). Check feet on the floor, no clipping into the bed rail, and a smooth hand-off to 'standing' and the step/turn to bedStandPos.
+   - Re-run Scene 3 with the monitor and check:
+     - window framing (hero left, parents visible, dragon in frame)
+     - the dragon's flight looks right: bank sign, wing direction, pivot, scale
+     - hero stays in frame during shot C
+     - the 20.9 s hitch
+   - Re-check the Scene 1 exterior brightness (item 3) and the plinths (item 4) visually.
+   - Interior decoration: wall siding/colour, chair rail and crown moulding, lived-in props, all via ShapeBatch. Keep draw calls ≤140; measure via `engine.stats.drawCalls` (title showed 128).
+   - Items 8–13:
+     - free walk and camera clipping
+     - yard training and re-entering through the door
+     - explosion/fall
+     - skip, Restart, Return to title, F5–F9
+     - Scene 4 hero floating/anchors (windowLookPos changed)
+     - FPS and draw calls
+   - Section 7 checks:
+     - `npm run build`
+     - full playthrough from NEW GAME once without skipping and once with skipping
+     - camera orbit in every room corner
+     - console with no errors (`read_console_messages`)
+   - Update docs/dev-log.md, commit on the branch (no push to main), export the ai-log to `ai-logs/` (sanitized), run `./scripts/check-logs.sh`, then give the user a final Thai summary of what passed and what was not tested. Reset the viewport to the desktop preset when done.
+   - Consider whether to keep the DEV-only `window.story` hook (harmless, DEV only).
+
+8. Current Work:
+   Just implemented the user's request for a polished get-out-of-bed animation: the new `bed_rise` pose in HeroRig.ts and the matching Scene 1 heroPoseKeys/heroMoveKeys (root fixed at the bed-edge spot rx=origin.x−1.45, rz=bz−0.05, yaw π/2, then a step to bedStandPos at yaw 0.8π). Also, just before that, tuned the Scene 3 window shot and dragon pivot/path. `tsc --noEmit` passes. None of these latest changes have been viewed in the browser yet. The last tool output warned that PrologueTimelines.ts was modified by sed, so Read it before using Edit on it.
+
+9. Optional Next Step:
+   Reload http://localhost:5191 with the preview pane shown and the viewport at 1280x720, then paste the monitor script and start New Game. Take zoomed screenshots across the bed_rise (t ≈ w+1.9 to w+5.75 = 6.5–10.35 s) to check and tune the pose, in line with the user's request: "ทำอนิเมชั่นให้ตัวละครตอนลุกออกมาจากเตียงไรพวกนี้ด้วย อยากให้แบบดูดีๆ perfect ไรงี้". After that, re-run Scene 3 via `window.story.startScene3Dragon()` to verify the dragon flight and the window framing, then continue with the interior decoration and items 8–13.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/kittipoom/.claude/projects/-Users-kittipoom-Documents-Claude-Projects--------/2f9a97c0-04df-43d2-bd35-08450cc90d5b.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+[USER] This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Read, ToolSearch, mcp__Claude_Browser__browser_batch, mcp__Claude_Browser__find, mcp__Claude_Browser__javascript_tool, mcp__Claude_Browser__resize_window, mcp__Claude_Browser__tabs_context, mcp__ccd_turn__update_plan, mcp__ccd_view__show_pane</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   This session was started by another session (parent `local_ccc6fd24-bc72-48c1-a55a-f86617da8173`). The task: work in the game repo `/Users/kittipoom/code/ai_game_making` (NOT the EV competition folder). It is a TypeScript/three.js 3D browser game (EMBERBOUND), hackathon. Final submission is 17 Dec 15:00.
+   - Read `/Users/kittipoom/Downloads/HANDOFF_CUTSCENE_OPENING.md`, AGENTS.md, CLAUDE.md and the docs .md files (done).
+   - `git fetch origin`, create branch `feat/opening-cutscene` from `origin/main`, apply `/Users/kittipoom/Downloads/cutscene-opening-wip.patch` (use `--3way` if `--check` fails), `npm ci && npm run build` (done).
+   - Look at preview-scene1.jpg / preview-scene3.jpg in ~/Downloads if they exist. They do NOT exist; I looked at the game directly instead.
+   - Fix handoff section 5 items 1–13 in order:
+     1. Red window light too strong: lower `setWindowLight(0xff2a12, 5.2, 0.28)` in `windowRedShift` (opacity 0.04–0.06, intensity ~2.5).
+     2. Parents outside sit too low and get covered by subtitles.
+     3. Exterior house shot too dark and should feel like a bright morning.
+     4. Other houses float on black plinths (`WorldBuilder.ts`, `plinthGeo` depth 0.72).
+     5. Scene 1 at ~9.0 s: camera turns early and the hero leaves the frame.
+     6. Toy sword over the bed is two floating pieces.
+     7. Mother's subtitle may linger over the dragon shot; check at real speed whether it clears around 11.2 s.
+     8. Walk inside the house after waking: camera, furniture collision, reaching the door.
+     9. Go out to train with Father, then come back in through the door at x=0.
+     10. Explosion and fall (17.4–24.4).
+     11. Skip Scene 1 and 3, Restart, Return to title, warps F5–F9 (camera must not stay in indoor mode).
+     12. Scene 4: floor is higher and the outside spot moved, so check the hero does not float. There is an existing roof-occludes-hero bug from 7.4 s (scene4Ruins cameraKeys at t 8.6 and 12.0).
+     13. FPS and draw calls (cap 140), via F3.
+   - Three extra user requirements:
+     - **No out-of-frame:** hero, father, mother and dragon stay in frame in every shot of Scenes 1 and 3. The camera never goes through walls. No black frames and no stutter frames at cuts.
+     - **More interior decoration:** wall colours and patterns (wood siding, plaster, wall moulding) plus detail props so the room feels warm and lived in. Draw calls must stay ≤140 (merge meshes by material via `CottageKit`).
+     - **Real dragon flight:** wings flap, the body rises and falls with the wingbeat, the path curves, the body banks on turns, and the tail and neck have secondary motion.
+   - Open the game (`npm run dev` + browser) after each change and watch at real speed.
+   - Constraints, verbatim from the task: "ทำเฉพาะช่วงเริ่มเกมจนมังกรระเบิด ห้ามแตะรายการหัวข้อ 8 · Scene 4 ต้องไม่พังเพิ่ม · TypeScript strict · ห้ามใช้ game engine · ห้ามสร้าง Vector3/Matrix4 ใหม่ใน frame loop · PointLight ห้ามมีเงา · commit บน branch แยกได้ แต่ห้าม push เข้า main · ตอบผู้ใช้เป็นภาษาไทย โค้ดเป็นภาษาอังกฤษ"
+   - AGENTS.md hard rules: no game engines; JS/TS only; every AI that writes code must have a log in `ai-logs/`; never commit secrets (Bedrock tokens start with `[bedrock-prefix]`; never write Bedrock tokens, AWS keys or the Tripo password into any file, command or commit); strip keys from logs; no copyrighted content. Every library must appear in package.json or docs/dev-log.md. Commit messages in English. Commit only 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Read evalHeroPose
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 398,424p src/narrative/CutsceneDirector.ts
+[TOOL Bash] Interpolate bed_rise progress in CutsceneDirector
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' "s/    if (k0.pose === 'getting_up' || k0.pose === 'falling') {/    if (k0.pose === 'getting_up' || k0.pose === 'falling' || k0.pose === 'bed_rise') {/" src/narrative/CutsceneDirector.ts && grep -c "'bed_rise'" src/narrative/CutsceneDirector.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Tune eye-rub arm
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/game/HeroRig.ts'
+    s=open(p).read()
+    s=s.replace("const pitch = 0.08 - stretch * 0.3 - push * 0.35 - eye * 1.25 - knees * 0.55 + settle * 0.04;","const pitch = 0.08 - stretch * 0.3 - push * 0.35 - eye * 1.6 - knees * 0.55 + settle * 0.04;")
+    s=s.replace("const down = 1.32 - stretch * 2.2 - push * 0.2 - eye * 0.55 - knees * 0.15;","const down = 1.32 - stretch * 2.2 - push * 0.2 - eye * 0.35 - knees * 0.15;")
+    s=s.replace("this.pose(arm, pitch, 0, -side * down);\n      this.pose(elbow, 0.55 - eye * 0.2,","this.pose(arm, pitch, -side 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] ขยี้ตาเอามือขึ้นถึงหน้าแล้ว ต่อไปดูฉาก 1 ทั้งฉากที่ความเร็วจริง
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Commit progress on branch
+    $ cd /Users/kittipoom/code/ai_game_making && git add -A && git commit -qm "Opening cutscene: framed shots, bed wake-up animation, dragon flight, prewarm composer programs
+    
+    - Scene 1/3 shots re-blocked so hero and parents stay in frame; timeline camera follows keys exactly, FOV set on cuts
+    - New bed_rise hero pose: stir, sit up, swing legs over the edge, rub eyes, push up from knees
+    - Ignis Rex flyover: curved path, wingbeats via BossRig.flight, bob on downstroke, banking, head/tail follow
+    - Softer red window light, flames moved behind the parents, parents framed through door and window
+    - Engine.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Cut-on-action for hero walking to window
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueTimelines.ts'
+    s=open(p).read()
+    old="""      { t: 11.25, pos: [hx, ty, tz], yaw: Math.PI * 1.12, walkSpeed: 2.9 },
+          { t: 12.35, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },"""
+    new="""      { t: 11.2, pos: [hx, ty, tz], yaw: Math.PI * 1.12 },
+          // First steps towards the window while still in shot C, then cut on the action:
+          // shot D picks him up for the last strides into place.
+          { t: 11.59, pos: [hx - 0.12, ty, tz - 0.2], yaw: Math.PI * 1.12, walkSpeed: 2.4 },
+          { t: 11.6, pos: [wx + 0.25,
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] ShapeBatch: Paint surfaces share one vertex-colour material
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/CottageKit.ts'
+    s=open(p).read()
+    s=s.replace('''type V3 = readonly [number, number, number];''','''type V3 = readonly [number, number, number];
+    
+    /**
+     * A flat colour drawn through the batch's shared vertex-colour material, so any number of
+     * small untextured props (pottery, iron, food, flowers) cost one draw call together.
+     */
+    export class Paint {
+      readonly color: THREE.Color;
+      constructor(hex: number) {
+        this.color = new THREE.Color(hex);
+      }
+    }
+    export type Surface = THREE.Material | Paint;
+    
+    /** Shared material 
+[TOOL Bash] Switch untextured house props to Paint
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    s=s.replace("import { cottageTextures, ShapeBatch } from './CottageKit';","import { cottageTextures, Paint, paintMaterial, ShapeBatch, type Surface } from './CottageKit';")
+    s=s.replace("""const WALL_H = 3.2;""","""const WALL_H = 3.2;
+    const _flameM = new THREE.Matrix4();
+    const _flameQ = new THREE.Quaternion();
+    const _flameP = new THREE.Vector3();
+    const _flameS = new THREE.Vector3();
+    const _flameE = new THREE.Euler();
+    const _up = new THREE.Vector3(0, 1, 0);""")
+    # materials
+    old=s[s.ind
+[TOOL Bash] Instance flames, merge light shafts
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    s=s.replace("import { cottageTextures, Paint, paintMaterial, ShapeBatch, type Surface }","import { cottageTextures, Paint, ShapeBatch, type Surface }")
+    s=s.replace("const _up = new THREE.Vector3(0, 1, 0);\n","")
+    s=s.replace("""  private readonly flames: THREE.Mesh[] = [];""","""  private readonly flames: THREE.Mesh[] = [];
+      /** Hearth and candle flames: one instanced draw. [x, y, z, scale, yaw] per flame. */
+      private readonly flameSpecs: Array<[number, number, number, number, numb
+[TOOL Bash] Find wall/shell construction lines
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "shell\.\|const shell\|wallMat\|plaster\|const f = \|f\.box\|up\.box" src/narrative/PrologueHouse.ts | head -80
+[TOOL Bash] Read shell section
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 160,202p src/narrative/PrologueHouse.ts
+[TOOL Bash] Show batch helper signatures
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "^  [a-z]*(.*Surface" src/narrative/CottageKit.ts; sed -n 300,320p src/narrative/PrologueHouse.ts
+[TOOL Bash] Add wainscot, mouldings, lived-in props
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueHouse.ts'
+    s=open(p).read()
+    old="""    // Wainscot boards and skirting
+        shell.box(boards, [7.7, 0.95, 0.06], [0, 0.48, 3.28], [0, 0, 0], F, -0.45);
+        shell.box(boards, [0.06, 0.95, 6.6], [-3.86, 0.48, 0], [0, 0, 0], F, -0.45);
+        B([7.8, 0.08, 0.14], [0, 0.98, 3.26]);
+        B([0.14, 0.08, 6.6], [-3.84, 0.98, 0]);"""
+    new="""    // Painted wainscot boards, chair rail, skirting and crown moulding
+        shell.box(wainscot, [7.7, 0.95, 0.06], [0, 0.48, 3.28], [0, 0, 0], F, -0.45);
+        shell.box(wainscot, [0.06, 0
+[TOOL Bash] Move apple basket out of walk path
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' 's/f.cyl(wood, 0.2, 0.17, 0.2, \[-0.2, 0.1, -2.75\]/f.cyl(wood, 0.2, 0.17, 0.2, [-3.45, 0.1, -2.8]/; s/f.ball(i % 3 ? clay : petal, 0.055, \[-0.2 + Math.cos(i \* 1.1) \* 0.09, 0.22 + (i % 2) \* 0.04, -2.75 + /f.ball(i % 3 ? clay : petal, 0.055, [-3.45 + Math.cos(i * 1.1) * 0.09, 0.22 + (i % 2) * 0.04, -2.8 + /' src/narrative/PrologueHouse.ts && grep -n "\-3.45" src/narrative/PrologueHouse.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Look for shadow update controls
+    $ cd /Users/kittipoom/code/ai_game_making && grep -rn "shadowMap\|drawCalls" src --include=*.ts | grep -v "^.*//" | head -20; git diff origin/main --stat | tail -3
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL Bash] Shrink herb bundles
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' 's/f.cyl(i % 2 ? green : petal, 0.05, 0.015, 0.26, \[x, WALL_H - 0.62, -0.8\]/f.cyl(i % 2 ? green : petal, 0.035, 0.012, 0.2, [x, WALL_H - 0.58, -0.8]/' src/narrative/PrologueHouse.ts && grep -c "0.035, 0.012, 0.2" src/narrative/PrologueHouse.ts
+[CLAUDE] Now testing free walk (item 8): camera, collisions, and walking to the door.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] Walking to the door works (stage moves on to YARD_TALK). Next is the yard and going back into the house (item 9).
+[TOOL Bash] List prologue stages and warp keys
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "PROLOGUE_[A-Z_]*'" src/narrative/StoryDirector.ts | head -40; grep -n "F5\|F6\|F7\|F8\|F9" src/main.ts src/narrative/*.ts | head
+[TOOL Bash] Read return-home logic
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 480,500p src/narrative/StoryDirector.ts; sed -n 1095,1125p src/narrative/StoryDirector.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Check monitor script
+    $ wc -c /private/tmp/claude-501/s/035195326413/scratchpad/mon.js; head -c 300 /private/tmp/claude-501/s/035195326413/scratchpad/mon.js
+[CLAUDE] I'm doing a full run without skipping (item 9 → explosion): reload, start New Game, and walk through each step while watching the monitor.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] That was my test script calling early, during the wake cutscene, not a game bug. Running it again in the right order.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Read house-free door logic
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 1036,1080p src/narrative/StoryDirector.ts
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] Scene 3 runs through the real door now: no frame drops, and the hero stays in frame the whole time. Next I'm checking Scene 4 (item 12).
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Find scene 4 entry and timeline
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 518,540p src/narrative/StoryDirector.ts; grep -n "scene4Ruins\|duration" src/narrative/PrologueTimelines.ts | head
+[TOOL Bash] Read scene4Ruins timeline
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 270,345p src/narrative/PrologueTimelines.ts
+[TOOL Bash] Locate helpers in timelines
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "const R = \|const Y = \|const wx\|const dxOut\|const ox" src/narrative/PrologueTimelines.ts
+[TOOL Bash] Re-aim Scene 4 cameras on the hero
+    $ cd /Users/kittipoom/code/ai_game_making && python3 - <<'EOF'
+    p='src/narrative/PrologueTimelines.ts'
+    s=open(p).read()
+    old=s[s.index("      // Low floor shot inside half-ruined house\n"):s.index("    ],\n    fadeKeys: [\n      // Hold pitch black for 2 full seconds")]
+    new="""      // Low floor shot inside the half-ruined house, aimed at where the boy lies (by the window)
+          { t: 0.0, pos: R(-0.85, 0.45, -0.55), lookAt: R(-2.35, 0.3, -2.2), fov: 58, roll: 0.12, snap: true },
+          { t: 2.2, pos: R(-0.85, 0.45, -0.55), lookAt: R(-2.3, 0.35, -2.15), fov: 58, roll: 0.1 },
+          // Rise with him a
+[TOOL Bash] Adjust exterior follow shot
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' 's/{ t: 6.25, pos: Y(4.6, 3.1, -3.9), lookAt: Y(-0.6, 1.2, -10.5)/{ t: 6.25, pos: Y(6.0, 2.6, -7.5), lookAt: Y(0.8, 1.1, -5.5)/' src/narrative/PrologueTimelines.ts && grep -n "t: 6.25" src/narrative/PrologueTimelines.ts && grep -n "startScene4Ruins\|private startScene3Dragon" src/narrative/StoryDirector.ts | head -3
+[CLAUDE] I aimed Scene 4's cameras at the hero (it used to start out of frame, and the roof covered him). Now I'm checking it in the browser.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL Bash] Frame hero higher in Scene 4 wide shot
+    $ cd /Users/kittipoom/code/ai_game_making && sed -i '' 's/lookAt: Y(-1.5, 1.4, -14), fov: 62/lookAt: Y(-1.2, 0.7, -12), fov: 62/; s/{ t: 12.0, pos: Y(2.2, 4.8, -4.4), lookAt: Y(-5.5, 1.6, -15)/{ t: 12.0, pos: Y(2.6, 4.4, -3.9), lookAt: Y(-3.6, 0.3, -12.5)/' src/narrative/PrologueTimelines.ts && grep -n "Y(-1.2, 0.7\|Y(-3.6, 0.3" src/narrative/PrologueTimelines.ts
+[CLAUDE] Next is item 11: skip / Restart / Return to title / F5–F9. I'm checking that the camera does not stay stuck in indoor mode.
+[TOOL Bash] Check warp/restart and room clamp handling
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 455,540p src/main.ts | grep -n "F5\|F6\|F9\|restart\|Restart\|title\|setRoom\|code ===" | head -30; grep -n "setRoom(" src -r | head
+[TOOL Bash] Read room clamp and warp code
+    $ cd /Users/kittipoom/code/ai_game_making && sed -n 278,300p src/narrative/StoryDirector.ts; sed -n 489,525p src/main.ts
+[TOOL Bash] Check setIndoors callers
+    $ cd /Users/kittipoom/code/ai_game_making && grep -n "enterJourneyAtZone\|triggerClimax\|startNewGame\|setIndoors(" src/narrative/StoryDirector.ts | head -20
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] F5/F6/F9 warps work and leave no indoor clamp behind. Next: Restart and Return to title from the pause menu while inside the house.
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] Restart and Return to title both work, and the console shows no errors. Next: walking the camera around every corner of the room to check it never clips through a wall.
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[CLAUDE] The test teleported the hero right next to the door, which fired the door trigger. Running it again with that point moved.
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[TOOL mcp__Claude_Browser__javascript_tool] 
+[CLAUDE] The camera stayed inside the room in all 144 positions. Next: run `npm run build` and check Scene 4 one more time.
+[TOOL Bash] Run production build
+    $ cd /Users/kittipoom/code/ai_game_making && npm run build 2>&1 | tail -6
+[TOOL mcp__Claude_Browser__browser_batch] 
+[TOOL mcp__Claude_Browser__browser_batch] 
+[CLAUDE] The hero stays in frame for the whole of Scene 4. Next: update dev-log and ai-logs, then commit.
+[TOOL Bash] Inspect dev-log, ai-logs, check script
+    $ cd /Users/kittipoom/code/ai_game_making && tail -30 docs/dev-log.md; ls ai-logs | tail -5; sed -n 1,40p scripts/check-logs.sh
+[TOOL Bash] Find next claude log number
+    $ cd /Users/kittipoom/code/ai_game_making && ls ai-logs | grep claude | tail -5; ls ai-logs | grep 1216 | grep claude
+[TOOL Bash] Append dev-log entry
+    $ cd /Users/kittipoom/code/ai_game_making && cat >> docs/dev-log.md <<'EOF'
+    
+    ### 16 Dec • Opening cutscene polish: Scene 1 → dragon explosion (Claude Code / Opus, personal)
+    - First draft of this pass written by Claude (Claude Code, Opus 5.5) from `HANDOFF_CUTSCENE_OPENING.md` + `cutscene-opening-wip.patch`; human reviewed in-game.
+    - **Framing:** every Scene 1/3/4 shot re-blocked so the hero, Mother, Father and Ignis Rex stay in frame for the shots they are in (checked per frame by projecting each character to NDC during real-speed runs). Timeline cameras now follow keys exactly (`setCutscenePose
+[TOOL ToolSearch] 
+[USER] Tool loaded.

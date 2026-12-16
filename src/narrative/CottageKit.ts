@@ -257,6 +257,23 @@ export function cottageTextures() {
 }
 
 type V3 = readonly [number, number, number];
+
+/**
+ * A flat colour drawn through the batch's shared vertex-colour material, so any number of
+ * small untextured props (pottery, iron, food, flowers) cost one draw call together.
+ */
+export class Paint {
+  readonly color: THREE.Color;
+  constructor(hex: number) {
+    this.color = new THREE.Color(hex);
+  }
+}
+export type Surface = THREE.Material | Paint;
+
+/** Shared material for every Paint, tinted as a whole for the ruined house. */
+export function paintMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.42 });
+}
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -267,10 +284,28 @@ const _s = new THREE.Vector3(1, 1, 1);
 export class ShapeBatch {
   private readonly parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
 
-  add(mat: THREE.Material, geo: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0], scale?: V3): this {
+  /** `painted` is required only if Paint surfaces are used. */
+  constructor(private readonly painted: THREE.Material | null = null) {}
+
+  add(surface: Surface, geo: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0], scale?: V3): this {
     const g = geo.index ? geo.toNonIndexed() : geo;
     for (const name of Object.keys(g.attributes)) {
       if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+    }
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    let mat: THREE.Material;
+    if (surface instanceof Paint) {
+      if (!this.painted) throw new Error('ShapeBatch: Paint needs a painted material');
+      mat = this.painted;
+      const n = g.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        c[i * 3] = surface.color.r;
+        c[i * 3 + 1] = surface.color.g;
+        c[i * 3 + 2] = surface.color.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    } else {
+      mat = surface;
     }
     g.clearGroups();
     if (scale) _s.set(scale[0], scale[1], scale[2]);
@@ -283,7 +318,7 @@ export class ShapeBatch {
   }
 
   /** Box with softened edges and metre-scale UVs; wood grain follows the longest side. */
-  box(mat: THREE.Material, size: V3, pos: V3, rot: V3 = [0, 0, 0], round = 0.02, uv = 0.5): this {
+  box(mat: Surface, size: V3, pos: V3, rot: V3 = [0, 0, 0], round = 0.02, uv = 0.5): this {
     const r = Math.min(round, Math.min(...size) * 0.45);
     const geo = r > 0.001 ? new RoundedBoxGeometry(size[0], size[1], size[2], 2, r) : new THREE.BoxGeometry(...size).toNonIndexed();
     const p = geo.attributes.position, n = geo.attributes.normal;
@@ -308,21 +343,21 @@ export class ShapeBatch {
     return this.add(mat, geo, pos, rot);
   }
 
-  cyl(mat: THREE.Material, top: number, bottom: number, h: number, pos: V3, rot: V3 = [0, 0, 0], seg = 14): this {
+  cyl(mat: Surface, top: number, bottom: number, h: number, pos: V3, rot: V3 = [0, 0, 0], seg = 14): this {
     return this.add(mat, new THREE.CylinderGeometry(top, bottom, h, seg), pos, rot);
   }
 
-  ball(mat: THREE.Material, r: number, pos: V3, scale: V3 = [1, 1, 1], rot: V3 = [0, 0, 0]): this {
+  ball(mat: Surface, r: number, pos: V3, scale: V3 = [1, 1, 1], rot: V3 = [0, 0, 0]): this {
     return this.add(mat, new THREE.SphereGeometry(r, 14, 10), pos, rot, scale);
   }
 
   /** Turned pottery from a radius/height profile. */
-  lathe(mat: THREE.Material, profile: Array<[number, number]>, pos: V3): this {
+  lathe(mat: Surface, profile: Array<[number, number]>, pos: V3): this {
     return this.add(mat, new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 18), pos);
   }
 
   /** Hanging cloth with soft folds. */
-  curtain(mat: THREE.Material, w: number, h: number, pos: V3, pinch: number): this {
+  curtain(mat: Surface, w: number, h: number, pos: V3, pinch: number): this {
     const geo = new THREE.PlaneGeometry(w, h, 22, 10);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {

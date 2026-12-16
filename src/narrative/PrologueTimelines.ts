@@ -213,8 +213,12 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: 0.0, pos: [hx, ty, tz], yaw: Math.PI * 0.5 },
       { t: 5.2, pos: [hx, ty, tz], yaw: Math.PI * 0.5 },
       { t: 5.9, pos: [hx, ty, tz], yaw: Math.PI * 0.78 },
-      { t: 11.25, pos: [hx, ty, tz], yaw: Math.PI * 1.12, walkSpeed: 2.9 },
-      { t: 12.35, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },
+      { t: 11.2, pos: [hx, ty, tz], yaw: Math.PI * 1.12 },
+      // First steps towards the window while still in shot C, then cut on the action:
+      // shot D picks him up for the last strides into place.
+      { t: 11.59, pos: [hx - 0.12, ty, tz - 0.2], yaw: Math.PI * 1.12, walkSpeed: 2.4 },
+      { t: 11.6, pos: [wx + 0.25, wy, wz + 0.95], yaw: Math.PI * 1.05, walkSpeed: 2.4 },
+      { t: 12.25, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },
       { t: 17.4, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },
       { t: 20.0, pos: [wx + 0.15, wy, wz + 0.7], yaw: Math.PI * 0.82 },
     ],
@@ -276,17 +280,19 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
     id: 'scene4_ruins',
     duration: 12.0,
     cameraKeys: [
-      // Low floor shot inside half-ruined house
-      { t: 0.0, pos: [wx + 1.4, oy + 0.55, wz + 1.8], lookAt: [ox + 0.8, oy + 1.4, oz - 2.6], fov: 58, roll: 0.12, snap: true },
-      { t: 2.2, pos: [wx + 1.4, oy + 0.55, wz + 1.8], lookAt: [ox + 0.8, oy + 1.4, oz - 2.6], fov: 58, roll: 0.1 },
-      // Rise up as boy stands inside ruined house
-      { t: 4.8, pos: [ox + 0.2, oy + 1.8, oz + 0.9], lookAt: [ox + 1.5, oy + 1.4, oz - 3.6], fov: 60, roll: 0 },
-      // Follow boy walking out through broken doorway
-      { t: 6.4, pos: [dxOut + 1.6, dyOut + 2.4, dzOut + 2.2], lookAt: [dxOut, dyOut + 1.3, dzOut - 4.0], fov: 62, roll: 0 },
-      // Pull back wide to show ruined village from the SAME wide vista angle as morning!
-      { t: 8.6, pos: [0, dyOut + 9.2, dzOut + 16.5], lookAt: [0, dyOut + 1.8, 128], fov: 64, roll: 0 },
-      // Gently arc slightly as wisps rise, orbit boy, and lead toward Zone 1 (West)
-      { t: 12.0, pos: [4.5, dyOut + 7.2, dzOut + 12.5], lookAt: [-8, dyOut + 1.8, 128], fov: 62, roll: 0 },
+      // Low floor shot inside the half-ruined house, aimed at where the boy lies (by the window)
+      { t: 0.0, pos: R(-0.85, 0.45, -0.55), lookAt: R(-2.35, 0.3, -2.2), fov: 58, roll: 0.12, snap: true },
+      { t: 2.2, pos: R(-0.85, 0.45, -0.55), lookAt: R(-2.3, 0.35, -2.15), fov: 58, roll: 0.1 },
+      // Rise with him as he gets up
+      { t: 4.8, pos: R(-0.35, 1.65, -0.15), lookAt: R(-2.0, 1.2, -2.3), fov: 60, roll: 0 },
+      // Turn to follow him across the room to the broken doorway
+      { t: 6.2, pos: R(-0.9, 1.75, 0.6), lookAt: R(1.4, 1.2, -3.0), fov: 60, roll: 0 },
+      // Out in front of the house: he steps into the ruined yard, the village beyond
+      // (stays in front of the facade so the roof never comes between camera and boy)
+      { t: 6.25, pos: Y(6.0, 2.6, -7.5), lookAt: Y(0.8, 1.1, -5.5), fov: 60, roll: 0, snap: true },
+      { t: 8.6, pos: Y(5.2, 4.4, -4.2), lookAt: Y(-1.2, 0.7, -12), fov: 62, roll: 0 },
+      // Gently arc as the wisps rise and lead toward Zone 1 (West)
+      { t: 12.0, pos: Y(2.6, 4.4, -3.9), lookAt: Y(-3.6, 0.3, -12.5), fov: 62, roll: 0 },
     ],
     fadeKeys: [
       // Hold pitch black for 2 full seconds
