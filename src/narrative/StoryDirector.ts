@@ -1171,6 +1171,8 @@ export class StoryDirector {
     _vfxPos.copy(this.relicPos);
     this.vfx.spawnFlamePillar(_vfxPos, 0x8fe8ff, 2.2, 40, 1.6);
     bus.emit('audio:sfx', { name: 'telegraph_cyan', pitch: 0.7 });
+    // Grieving walk to the relic: the sorrowful "Ashes of Home" theme (loops until the rewind/ending music).
+    bus.emit('audio:music', { state: 'ASCENSION_REBIRTH', track: 'm03' });
   }
 
   private ensureEclipseSpectacle(arena: THREE.Vector3): void {

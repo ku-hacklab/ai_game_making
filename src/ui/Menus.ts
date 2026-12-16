@@ -35,6 +35,12 @@ export class Menus {
   private readonly pauseEl: HTMLDivElement;
   private readonly infoEl: HTMLDivElement;
   private readonly creditsEl: HTMLDivElement;
+  private readonly creditsRoll: HTMLDivElement;
+  private readonly creditsViewport: HTMLDivElement;
+  private readonly creditsShade: HTMLDivElement;
+  private readonly creditsSkip: HTMLButtonElement;
+  private readonly creditsFinal: HTMLDivElement;
+  private creditsAnim: Animation | null = null;
 
   private infoOpen = false;
   private pauseOpen = false;
@@ -286,19 +292,46 @@ export class Menus {
     this.infoEl.appendChild(iCard);
     root.appendChild(this.infoEl);
 
-    // 5. ENDING CREDITS OVERLAY
+    // 5. ENDING CREDITS — film-style roll inside the letterbox, then the final card + buttons
     this.creditsEl = document.createElement('div');
-    this.creditsEl.style.cssText =
-      'position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:7vh;' +
-      'background:linear-gradient(180deg, rgba(10,8,14,0) 45%, rgba(10,8,14,0.82) 100%);z-index:65;pointer-events:auto;';
-    const credBox = document.createElement('div');
-    credBox.style.cssText = 'text-align:center;';
-    credBox.innerHTML = `
-      <div style="font-family:var(--font-serif);font-size:36px;letter-spacing:0.26em;color:#ffe2a4;text-shadow:0 4px 28px #000;">THE WORLD IS REBORN</div>
-      <div style="font-family:var(--font-serif);font-size:14px;letter-spacing:0.22em;color:#d6c5ab;margin:8px 0 22px;">EMBERBOUND: REWIND THE WORLD · KU HACKLAB TEAM 03</div>
+    this.creditsEl.style.cssText = 'position:fixed;inset:0;display:none;z-index:65;pointer-events:none;';
+
+    const shade = document.createElement('div');
+    shade.style.cssText =
+      'position:absolute;top:10vh;bottom:10vh;right:0;width:46vw;' +
+      'background:linear-gradient(90deg, rgba(6,5,9,0) 0%, rgba(6,5,9,0.55) 38%, rgba(6,5,9,0.72) 100%);';
+    this.creditsShade = shade;
+
+    const viewport = document.createElement('div');
+    viewport.style.cssText =
+      'position:absolute;top:10vh;bottom:10vh;right:4vw;width:min(520px,38vw);overflow:hidden;' +
+      '-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);' +
+      'mask-image:linear-gradient(180deg,transparent 0%,#000 14%,#000 86%,transparent 100%);';
+    this.creditsRoll = document.createElement('div');
+    this.creditsRoll.style.cssText = 'position:absolute;left:0;right:0;top:0;text-align:center;will-change:transform;';
+    this.creditsRoll.innerHTML = buildCreditsHtml();
+    viewport.appendChild(this.creditsRoll);
+    this.creditsViewport = viewport;
+
+    this.creditsSkip = document.createElement('button');
+    this.creditsSkip.className = 'eb-btn secondary';
+    this.creditsSkip.textContent = 'Skip Credits ▸';
+    this.creditsSkip.style.cssText =
+      'position:absolute;left:3vw;bottom:calc(10vh + 14px);pointer-events:auto;padding:6px 14px;font-size:12px;opacity:0.7;';
+    this.creditsSkip.onclick = () => this.creditsAnim?.finish();
+
+    this.creditsFinal = document.createElement('div');
+    this.creditsFinal.style.cssText =
+      'position:absolute;top:10vh;bottom:10vh;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+      'text-align:center;opacity:0;transition:opacity 1.6s ease;pointer-events:none;' +
+      'background:radial-gradient(ellipse at 50% 55%, rgba(6,5,9,0.62) 0%, rgba(6,5,9,0.25) 55%, rgba(6,5,9,0) 80%);';
+    this.creditsFinal.innerHTML = `
+      <div style="font-family:var(--font-serif);font-size:clamp(26px,3.4vw,44px);letter-spacing:0.26em;color:#ffe2a4;text-shadow:0 4px 28px #000;">THE WORLD IS REBORN</div>
+      <div style="font-family:var(--font-serif);font-size:13px;letter-spacing:0.22em;color:#d6c5ab;margin:10px 0 6px;">EMBERBOUND: REWIND THE WORLD · KU HACKLAB TEAM 03</div>
+      <div style="font-family:var(--font-serif);font-style:italic;font-size:14px;color:#bfae93;margin:0 0 26px;">Thank you for playing.</div>
     `;
     const cBtns = document.createElement('div');
-    cBtns.style.cssText = 'display:flex;gap:14px;justify-content:center;';
+    cBtns.style.cssText = 'display:flex;gap:14px;justify-content:center;flex-wrap:wrap;';
     const roamBtn = document.createElement('button');
     roamBtn.className = 'eb-btn';
     roamBtn.textContent = 'Continue Free Roam (All Powers)';
@@ -308,8 +341,9 @@ export class Menus {
     backBtn.textContent = 'Return to Title';
     backBtn.onclick = () => cb.onReturnTitle();
     cBtns.append(roamBtn, backBtn);
-    credBox.appendChild(cBtns);
-    this.creditsEl.appendChild(credBox);
+    this.creditsFinal.appendChild(cBtns);
+
+    this.creditsEl.append(shade, viewport, this.creditsSkip, this.creditsFinal);
     root.appendChild(this.creditsEl);
   }
 
@@ -346,6 +380,99 @@ export class Menus {
   }
 
   showCredits(show: boolean): void {
-    this.creditsEl.style.display = show ? 'flex' : 'none';
+    this.creditsAnim?.cancel();
+    this.creditsAnim = null;
+    this.creditsFinal.style.opacity = '0';
+    this.creditsFinal.style.pointerEvents = 'none';
+    this.creditsEl.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    this.creditsShade.style.opacity = '1';
+    this.creditsViewport.style.visibility = 'visible';
+    this.creditsSkip.style.display = 'block';
+    const vh = this.creditsViewport.clientHeight;
+    const h = this.creditsRoll.scrollHeight;
+    const pxPerSec = 46;
+    this.creditsAnim = this.creditsRoll.animate(
+      [{ transform: `translateY(${vh}px)` }, { transform: `translateY(${-h}px)` }],
+      { duration: ((vh + h) / pxPerSec) * 1000, easing: 'linear', fill: 'forwards' },
+    );
+    this.creditsAnim.onfinish = () => {
+      this.creditsViewport.style.visibility = 'hidden';
+      this.creditsShade.style.transition = 'opacity 1.2s ease';
+      this.creditsShade.style.opacity = '0';
+      this.creditsSkip.style.display = 'none';
+      this.creditsFinal.style.opacity = '1';
+      this.creditsFinal.style.pointerEvents = 'auto';
+    };
   }
+}
+
+/** Team credits (roles summarised from the git history). Edit names/roles here. */
+const CREDITS: { section: string; entries: { name: string; roles: string[] }[] }[] = [
+  {
+    section: 'Team 03 · KU HACKLAB',
+    entries: [
+      {
+        name: 'MyNameIsBBB',
+        roles: ['Technical Lead', 'Hero Rig & Character Animation', 'Combat Prototype & Training Duel', 'Inventory, Equipment & HUD', 'Field Mobs & Frostfang Encounter', 'Performance & Asset Optimisation'],
+      },
+      {
+        name: 'Theerawit Waithayawan',
+        roles: ['World & Rendering Lead', 'Open World, Terrain & Shaders', 'Boss Fights & Spell VFX', 'Seraphic Flight & Wings', 'Finale, Rewind & Ending Cinematics', 'Audio Integration & Polish'],
+      },
+      {
+        name: 'Tanawat599',
+        roles: ['Gameplay Systems', 'Progression, Loot & Chests', 'Roaming Enemies & Respawn', 'Projectile VFX', 'World Builds v1 – v8'],
+      },
+      {
+        name: 'zawedut',
+        roles: ['Cinematics & Audio', 'Opening Cutscene Direction', 'Music, SFX & Voice Assets', 'Open World & Content Planning'],
+      },
+    ],
+  },
+  {
+    section: 'AI Collaborators',
+    entries: [
+      { name: 'Claude Code', roles: ['Anthropic'] },
+      { name: 'Codex', roles: ['OpenAI'] },
+      { name: 'Antigravity · Gemini', roles: ['Google'] },
+    ],
+  },
+  {
+    section: 'Art & Sound',
+    entries: [
+      { name: '3D Models', roles: ['Generated with Tripo', 'Rigged & animated procedurally in code'] },
+      { name: 'Original Score', roles: ['Composed from team prompts with Gemini'] },
+    ],
+  },
+  {
+    section: 'Built With',
+    entries: [{ name: 'three.js · TypeScript · Vite', roles: ['Web Audio API · no game engine'] }],
+  },
+  {
+    section: 'Special Thanks',
+    entries: [{ name: 'KU HACKLAB', roles: ['Bangkok Bank × MIT Media Lab', 'AI Game Making Hackathon organizers & mentors'] }],
+  },
+];
+
+function buildCreditsHtml(): string {
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let html = `
+    <div style="font-family:var(--font-serif);font-size:30px;letter-spacing:0.22em;color:#ffe2a4;text-shadow:0 3px 20px #000;">EMBERBOUND</div>
+    <div style="font-family:var(--font-serif);font-size:13px;letter-spacing:0.4em;color:#d6c5ab;margin:6px 0 4px;">REWIND THE WORLD</div>
+    <div style="width:120px;height:1px;margin:22px auto 54px;background:linear-gradient(90deg,transparent,#c9a45c,transparent);"></div>`;
+  for (const sec of CREDITS) {
+    html += `<div style="font-family:var(--font-serif);font-size:12px;letter-spacing:0.34em;color:#c9a45c;text-transform:uppercase;margin:0 0 22px;">${esc(sec.section)}</div>`;
+    for (const e of sec.entries) {
+      html += `<div style="margin:0 0 26px;">
+        <div style="font-family:var(--font-serif);font-size:21px;letter-spacing:0.08em;color:#fff1d6;text-shadow:0 2px 14px #000;">${esc(e.name)}</div>
+        ${e.roles.map((r) => `<div style="font-size:13px;line-height:1.7;letter-spacing:0.06em;color:#cdbda4;text-shadow:0 1px 8px #000;">${esc(r)}</div>`).join('')}
+      </div>`;
+    }
+    html += '<div style="height:40px;"></div>';
+  }
+  html += `
+    <div style="font-family:var(--font-serif);font-style:italic;font-size:15px;line-height:1.8;color:#e9d7b5;margin:30px 0 0;text-shadow:0 2px 14px #000;">
+      For every parent who ever stood<br/>between their child and the fire.</div>`;
+  return html;
 }

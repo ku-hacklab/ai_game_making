@@ -43,9 +43,6 @@ const SFX_FILE: Record<string, string> = {
   parry_perfect: 'parry',
   dodge: 'dodge',
   flask: 'flask',
-  telegraph_gold: 'tell_gold',
-  telegraph_crimson: 'tell_red',
-  telegraph_cyan: 'tell_blue',
   ice_cast: 'ice_cast',
   ice_shatter: 'ice_shatter',
   cleave_focus_start: 'cleave_focus',
@@ -746,13 +743,6 @@ export class AudioEngine {
     this.punch(0.75 * vol, 0.24, 95, 55, 900, 0.12);
   }
 
-  /** 110 ms low-mid breath / blade-tension pulse (noise swell lo -> hi within 300–750 Hz). */
-  private tension(vol: number, lo: number, hi: number, q: number): void {
-    this.noise({ dur: 0.11, freq: lo, end: hi, q, gain: 0.9 * vol, attack: 0.07, wet: 0.3 });
-    this.noise({ dur: 0.11, type: 'lowpass', freq: 420, q: 0.8, gain: 0.35 * vol, attack: 0.06 });
-    this.tone({ freq: 140, end: 90, attack: 0.05, release: 0.07, gain: 0.25 * vol, lp: 400 });
-  }
-
   /** Deep cello/brass swell (65–420 Hz): detuned driven saws through a slowly opening low-pass. */
   private swell(freqs: number[], vol: number, attack: number, release: number, wet = 0.5): void {
     for (const f of freqs) {
@@ -907,14 +897,9 @@ export class AudioEngine {
         this.swell([146.83, 220], 0.8 * vol, 0.25, 0.9, 0.6);
         break;
       case 'telegraph_gold':
-        this.tension(vol, 380, 750, 2.5);
-        break;
       case 'telegraph_crimson':
-        this.tension(1.1 * vol, 300, 600, 2);
-        this.punch(0.35 * vol, 0.2, 90, 36, 600, 0.2, 0.08);
-        break;
       case 'telegraph_cyan':
-        this.tension(vol, 420, 750, 3.5);
+        // Enemy telegraph warning sound disabled per user request
         break;
       case 'ice_cast':
         // Spell charge: deep cello swell + frosty low-mid breath.

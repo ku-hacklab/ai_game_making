@@ -492,7 +492,7 @@ export class BossIgnisRex extends EnemyBase {
     } else if (this.moveKind === 'BREATH') {
       this.moveTimer = 1.85;
       this.yaw -= 1.1;
-      this.breathCone.visible = true;
+      this.breathCone.visible = false; // breath is drawn by the particle stream; the raw cone read as red geometry
       bus.emit('audio:sfx', { name: 'phoenix_cast', pitch: 0.7 });
     } else if (this.moveKind === 'METEORS') {
       this.moveTimer = 0.5;
@@ -501,10 +501,13 @@ export class BossIgnisRex extends EnemyBase {
       this.moveTimer = 0.5;
       for (let i = 0; i < 3; i++) {
         const spot = player.position.clone().add(new THREE.Vector3((i - 1) * 7, 0, (Math.random() - 0.5) * 6));
+        // Ground warning sigil (flat ring) instead of a tall raw cylinder.
+        const ringGeo = new THREE.RingGeometry(2.7, 3.6, 40);
+        ringGeo.rotateX(-Math.PI / 2);
         const mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.2, 2.2, 46, 12, 1, true),
+          ringGeo,
           new THREE.MeshBasicMaterial({
-            color: 0xff2233,
+            color: 0xff3a1c,
             transparent: true,
             opacity: 0.25,
             blending: THREE.AdditiveBlending,
@@ -512,7 +515,8 @@ export class BossIgnisRex extends EnemyBase {
             depthWrite: false,
           }),
         );
-        mesh.position.set(spot.x, spot.y + 8, spot.z);
+        mesh.position.set(spot.x, spot.y + 0.12, spot.z);
+        this.vfx.fx.groundRing(spot, 'FIRE', 3.2, { count: 24, size: 0.7, life: 0.5 });
         this.scene.add(mesh);
         this.lightnings.push({ mesh, pos: spot, warnTimer: 0.85 + i * 0.22, struck: false, fadeTimer: 0.35 });
       }
@@ -559,8 +563,12 @@ export class BossIgnisRex extends EnemyBase {
         mat.opacity = 0.25 + (1 - Math.max(0, l.warnTimer)) * 0.35;
         if (l.warnTimer <= 0) {
           l.struck = true;
-          mat.color.setHex(0xffc4b8);
-          mat.opacity = 0.95;
+          mat.color.setHex(0xffb070);
+          mat.opacity = 0.9;
+          // Strike: shader flame pillar + ember burst (no raw geometry beam).
+          this.vfx.spawnFlamePillar(l.pos, 0xff6a2a, 1.9, 36, 0.55);
+          this.vfx.fx.burst(l.pos, 'FIRE', { count: 40, size: 1.1, life: 0.6, speed: 9 });
+          this.vfx.fx.groundRing(l.pos, 'FIRE', 3.8, { count: 30, size: 0.9, life: 0.45 });
           bus.emit('audio:sfx', { name: 'hit_heavy' });
           bus.emit('camera:trauma', { amount: 0.4 });
           if (Math.hypot(player.position.x - l.pos.x, player.position.z - l.pos.z) < 3.6) {
