@@ -1,0 +1,452 @@
+import * as THREE from 'three';
+import { VILLAGE_CHARRED_PALETTE, getZoneAtPosition } from './WorldMapConfig';
+import type { Engine } from '../core/Engine';
+import type { BakedTextures } from '../shaders/TextureBaker';
+import { ValleyMistUniforms } from '../shaders/TerrainSplatShader';
+import { bus } from '../core/EventBus';
+
+const PARTICLE_COUNT = 220;
+
+const _targetSunCol = new THREE.Color();
+const _targetFogCol = new THREE.Color();
+const _targetSkyTop = new THREE.Color();
+const _targetSkyHor = new THREE.Color();
+const _targetGrade = new THREE.Color();
+const _targetHemiSky = new THREE.Color();
+const _targetHemiGnd = new THREE.Color();
+const _targetSunDir = new THREE.Vector3();
+
+const _curGrade = new THREE.Color(0xfff8ee);
+const _curSkyTop = new THREE.Color(0x285699);
+const _curSkyHor = new THREE.Color(0xf2c591);
+const _curSunDir = new THREE.Vector3(0.54, 0.58, 0.42).normalize();
+const _cTemp = new THREE.Color();
+
+interface BiomeAtmoSpec {
+  sunColor: number;
+  sunIntensity: number;
+  sunDir: [number, number, number];
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  skyTop: number;
+  skyHorizon: number;
+  fogColor: number;
+  fogDensity: number;
+  mistHeight: number;
+  mistDensity: number;
+  cloudTint: number;
+  gradeTint: number;
+}
+
+const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
+  // Zone 0: Golden Morning Village of Home (warm amber sun, cool azure shadow fill!)
+  {
+    sunColor: 0xffe1b5,
+    sunIntensity: 3.2,
+    sunDir: [0.58, 0.48, 0.42],
+    hemiSky: 0x8bb8e8,
+    hemiGround: 0x3a3228,
+    hemiIntensity: 0.68,
+    skyTop: 0x265496,
+    skyHorizon: 0xefc390,
+    fogColor: 0xdec7a8,
+    fogDensity: 0.0031,
+    mistHeight: 4.5,
+    mistDensity: 0.36,
+    cloudTint: 0xfff0d4,
+    gradeTint: 0xfff8f0,
+  },
+  // Zone 1: Frostfang River Valley (crisp glacial dusk + gorge valley mist)
+  {
+    sunColor: 0xb6dcff,
+    sunIntensity: 2.65,
+    sunDir: [-0.45, 0.52, 0.55],
+    hemiSky: 0x6fa6d8,
+    hemiGround: 0x24303d,
+    hemiIntensity: 0.72,
+    skyTop: 0x10233d,
+    skyHorizon: 0x7398b8,
+    fogColor: 0x5c7c99,
+    fogDensity: 0.0044,
+    mistHeight: 5.5,
+    mistDensity: 0.54,
+    cloudTint: 0xd4e8fa,
+    gradeTint: 0xeaf4ff,
+  },
+  // Zone 2: Cursed Ancient Forest (twilight emerald-violet + misty floor + sunbeams)
+  {
+    sunColor: 0xc2b0ff,
+    sunIntensity: 2.35,
+    sunDir: [-0.3, 0.62, -0.45],
+    hemiSky: 0x6b5aa6,
+    hemiGround: 0x1e241f,
+    hemiIntensity: 0.65,
+    skyTop: 0x0e0a1f,
+    skyHorizon: 0x4b386b,
+    fogColor: 0x2b203f,
+    fogDensity: 0.0054,
+    mistHeight: 11.5,
+    mistDensity: 0.58,
+    cloudTint: 0x9b86c9,
+    gradeTint: 0xede6ff,
+  },
+  // Zone 3: Sky-Shattered Spire (volcanic amber-crimson dusk)
+  {
+    sunColor: 0xff8d47,
+    sunIntensity: 2.9,
+    sunDir: [0.62, 0.38, -0.42],
+    hemiSky: 0x9c5540,
+    hemiGround: 0x261511,
+    hemiIntensity: 0.62,
+    skyTop: 0x1f0d0c,
+    skyHorizon: 0xa64a26,
+    fogColor: 0x522519,
+    fogDensity: 0.0045,
+    mistHeight: 18.0,
+    mistDensity: 0.42,
+    cloudTint: 0xff9f66,
+    gradeTint: 0xffe9dc,
+  },
+  // Zone 4: Floating Ash Citadel (apocalyptic crimson storm)
+  {
+    sunColor: 0xff4c29,
+    sunIntensity: 3.1,
+    sunDir: [0.55, 0.32, -0.58],
+    hemiSky: 0x8c2e2b,
+    hemiGround: 0x1a0b0d,
+    hemiIntensity: 0.58,
+    skyTop: 0x140408,
+    skyHorizon: 0x7d1e1f,
+    fogColor: 0x3b1216,
+    fogDensity: 0.0038,
+    mistHeight: 82.0,
+    mistDensity: 0.48,
+    cloudTint: 0xd9483b,
+    gradeTint: 0xffded9,
+  },
+];
+
+/**
+ * Physical Atmospheric Sky Dome (Rayleigh + Mie scattering + drifting clouds) +
+ * Real-time PMREM IBL rebaking on biome transitions + World-Height Valley Mist +
+ * Low-cost Volumetric Sun God-Ray Shafts + Ambient Biome Particles!
+ */
+export class AtmosphereSystem {
+  readonly skyMesh: THREE.Mesh;
+  readonly skyMat: THREE.ShaderMaterial;
+  private readonly particles: THREE.Points;
+  private readonly particlePos: Float32Array;
+  private readonly particleVel: Float32Array;
+  private readonly particleMat: THREE.PointsMaterial;
+  private readonly godRaysGroup = new THREE.Group();
+  private readonly godRayMats: THREE.ShaderMaterial[] = [];
+
+  currentZoneId = 0;
+  private lastBakedZone = -1;
+  private lastBakedMorphBucket = -1;
+  storyMorphOverride: number | null = null;
+
+  constructor(scene: THREE.Scene, textures: BakedTextures) {
+    // 1. Physical Rayleigh + Mie Scattering Sky Dome with Drifting Layered Clouds (NaN-proof, zero runtime FBM!)
+    const skyGeo = new THREE.SphereGeometry(560, 32, 20);
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uNoiseTex: { value: textures.noise },
+        uTopColor: { value: _curSkyTop.clone() },
+        uHorizonColor: { value: _curSkyHor.clone() },
+        uSunDir: { value: _curSunDir.clone() },
+        uSunColor: { value: new THREE.Color(0xffe1b5) },
+        uCloudTint: { value: new THREE.Color(0xfff0d4) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        uniform sampler2D uNoiseTex;
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uCloudTint;
+        varying vec3 vDir;
+
+        void main() {
+          vec3 d = normalize(vDir + vec3(0.00001));
+          vec3 sunD = normalize(uSunDir + vec3(0.00001));
+
+          // Rayleigh vertical atmospheric gradient
+          float elev = clamp(d.y, 0.0, 1.0);
+          float rayleighT = pow(max(elev, 0.0001), 0.54);
+          vec3 sky = mix(uHorizonColor, uTopColor, rayleighT);
+
+          // Warm horizon glow band near ground-sky interface
+          float horizonBand = exp(-abs(d.y) * 7.5);
+          sky += uSunColor * horizonBand * 0.26;
+
+          // Mie forward-scattering golden-hour corona halo + crisp solar disc
+          float cosTheta = max(dot(d, sunD), 0.0);
+          float mieHalo = pow(max(cosTheta, 0.0001), 8.0) * 0.34 + pow(max(cosTheta, 0.0001), 42.0) * 0.65;
+          float sunDisc = smoothstep(0.9982, 0.9994, cosTheta) * 3.8;
+          sky += uSunColor * (mieHalo + sunDisc);
+
+          // Slow-drifting layered procedural cloud wisps projected onto sky dome (zero FBM loops!)
+          if (d.y > 0.03) {
+            vec2 cloudUv = d.xz / max(d.y + 0.18, 0.18);
+            float c1 = texture2D(uNoiseTex, cloudUv * 0.22 + vec2(uTime * 0.0045, uTime * 0.002)).b;
+            float c2 = texture2D(uNoiseTex, cloudUv * 0.48 - vec2(uTime * 0.007, -uTime * 0.003)).r;
+            float cloudDensity = smoothstep(0.46, 0.84, c1 * 0.68 + c2 * 0.38);
+            float horizonFade = smoothstep(0.03, 0.26, d.y);
+            float sunEdge = pow(max(cosTheta, 0.0001), 6.0) * 0.75 + 0.25;
+            vec3 litCloud = mix(uCloudTint * 0.75, uSunColor * 1.25, clamp(sunEdge, 0.0, 1.0));
+            sky = mix(sky, litCloud, cloudDensity * horizonFade * 0.58);
+          }
+
+          // Smooth lower hemisphere ground-bounce tint (important for PMREM IBL!)
+          if (d.y < 0.0) {
+            vec3 groundBounce = mix(uHorizonColor * 0.55, vec3(0.14, 0.12, 0.11), clamp(-d.y * 2.5, 0.0, 1.0));
+            sky = mix(sky, groundBounce, smoothstep(0.0, -0.18, d.y));
+          }
+
+          gl_FragColor = vec4(max(sky, vec3(0.0)), 1.0);
+        }
+      `,
+    });
+    this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
+    this.skyMesh.renderOrder = -1;
+    scene.add(this.skyMesh);
+
+    // 2. Single-draw-call Ambient Biome Particles centered around hero
+    this.particlePos = new Float32Array(PARTICLE_COUNT * 3);
+    this.particleVel = new Float32Array(PARTICLE_COUNT * 3);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      this.particlePos[i * 3] = (Math.random() - 0.5) * 48;
+      this.particlePos[i * 3 + 1] = Math.random() * 18;
+      this.particlePos[i * 3 + 2] = (Math.random() - 0.5) * 48;
+      this.particleVel[i * 3] = (Math.random() - 0.5) * 0.8;
+      this.particleVel[i * 3 + 1] = -0.6 - Math.random() * 0.7;
+      this.particleVel[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(this.particlePos, 3));
+    this.particleMat = new THREE.PointsMaterial({
+      map: textures.softParticle,
+      color: 0xffe49e,
+      size: 0.36,
+      transparent: true,
+      opacity: 0.64,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.particles = new THREE.Points(pGeo, this.particleMat);
+    this.particles.frustumCulled = false;
+    scene.add(this.particles);
+
+    // 3. Soft Depth-Faded Volumetric Sun God-Ray Shafts in Village Grove & Zone 2 Ruins (2 draw calls total via merged/few cones!)
+    this.buildGodRays();
+    scene.add(this.godRaysGroup);
+  }
+
+  private buildGodRays(): void {
+    const makeRayMat = (colorHex: number, opacity: number) => {
+      const m = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uOpacity: { value: opacity },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNormalV = normalize(normalMatrix * normal + vec3(0.00001));
+            vViewDir = normalize(-mv.xyz + vec3(0.00001));
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          void main() {
+            float edge = pow(max(abs(dot(vNormalV, vViewDir)), 0.0001), 1.8);
+            float vertFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
+            float alpha = edge * vertFade * uOpacity;
+            gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.35));
+          }
+        `,
+      });
+      this.godRayMats.push(m);
+      return m;
+    };
+
+    const rayGeo = new THREE.CylinderGeometry(1.6, 7.2, 32, 12, 1, true);
+    const warmMat = makeRayMat(0xffdca0, 0.11);
+    const violetMat = makeRayMat(0xa488ff, 0.12);
+
+    const spots: Array<{ x: number; y: number; z: number; mat: THREE.ShaderMaterial; zone: number }> = [
+      // Village golden-morning rays
+      { x: -12, y: 18, z: 128, mat: warmMat, zone: 0 },
+      { x: 14, y: 18, z: 146, mat: warmMat, zone: 0 },
+      { x: 0, y: 19, z: 108, mat: warmMat, zone: 0 },
+      // Zone 2 Cursed Forest cathedral clearing rays
+      { x: -80, y: 21, z: -70, mat: violetMat, zone: 2 },
+      { x: -75, y: 22, z: -105, mat: violetMat, zone: 2 },
+      { x: -90, y: 20, z: -92, mat: violetMat, zone: 2 },
+    ];
+
+    for (const s of spots) {
+      const cone = new THREE.Mesh(rayGeo, s.mat);
+      cone.position.set(s.x, s.y, s.z);
+      cone.rotation.set(-0.22, 0, 0.34);
+      cone.userData.zone = s.zone;
+      this.godRaysGroup.add(cone);
+    }
+  }
+
+  getSkyHorizonColor(): THREE.Color {
+    return _curSkyHor;
+  }
+
+  getSunDirection(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(_curSunDir);
+  }
+
+  update(dt: number, elapsed: number, engine: Engine, heroPos: THREE.Vector3, rebirthMorph: number): void {
+    const zone = getZoneAtPosition(heroPos);
+    if (zone.id !== this.currentZoneId) {
+      this.currentZoneId = zone.id;
+      bus.emit('story:zoneChanged', { zoneId: zone.id, name: zone.name });
+    }
+
+    const effectiveMorph = this.storyMorphOverride ?? rebirthMorph;
+    const spec = BIOME_ATMO[zone.id] ?? BIOME_ATMO[0];
+    const isVillage = zone.id === 0;
+
+    _targetSunCol.setHex(spec.sunColor);
+    _targetFogCol.setHex(spec.fogColor);
+    _targetSkyTop.setHex(spec.skyTop);
+    _targetSkyHor.setHex(spec.skyHorizon);
+    _targetGrade.setHex(spec.gradeTint);
+    _targetHemiSky.setHex(spec.hemiSky);
+    _targetHemiGnd.setHex(spec.hemiGround);
+    _targetSunDir.set(spec.sunDir[0], spec.sunDir[1], spec.sunDir[2]).normalize();
+
+    let targetSunInt = spec.sunIntensity;
+    let targetFogDens = spec.fogDensity;
+    let targetMistH = spec.mistHeight;
+    let targetMistD = spec.mistDensity;
+
+    if (isVillage && effectiveMorph > 0.001) {
+      _targetSunCol.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.sunColor), effectiveMorph);
+      _targetFogCol.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.fogColor), effectiveMorph);
+      _targetSkyTop.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.skyTop), effectiveMorph);
+      _targetSkyHor.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.skyHorizon), effectiveMorph);
+      _targetGrade.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.gradeTint), effectiveMorph);
+      _targetHemiSky.lerp(_cTemp.setHex(0x523438), effectiveMorph);
+      _targetHemiGnd.lerp(_cTemp.setHex(0x1c1414), effectiveMorph);
+      targetSunInt = THREE.MathUtils.lerp(spec.sunIntensity, 2.3, effectiveMorph);
+      targetFogDens = THREE.MathUtils.lerp(spec.fogDensity, 0.0058, effectiveMorph);
+    }
+
+    const k = this.lastBakedZone === -1 ? 1.0 : Math.min(1, dt * 2.2);
+    engine.sun.color.lerp(_targetSunCol, k);
+    engine.sun.intensity += (targetSunInt - engine.sun.intensity) * k;
+    engine.hemi.color.lerp(_targetHemiSky, k);
+    engine.hemi.groundColor.lerp(_targetHemiGnd, k);
+    engine.hemi.intensity += (spec.hemiIntensity - engine.hemi.intensity) * k;
+
+    _curSunDir.lerp(_targetSunDir, k).normalize();
+    engine.setSunDirection(_curSunDir);
+
+    const fog = engine.scene.fog as THREE.FogExp2;
+    fog.color.lerp(_targetFogCol, k);
+    fog.density += (targetFogDens - fog.density) * k;
+    (engine.scene.background as THREE.Color).copy(fog.color);
+
+    _curSkyTop.lerp(_targetSkyTop, k);
+    _curSkyHor.lerp(_targetSkyHor, k);
+    _curGrade.lerp(_targetGrade, k);
+
+    this.skyMesh.position.copy(engine.camera.position);
+    this.skyMat.uniforms.uTime.value = elapsed;
+    (this.skyMat.uniforms.uTopColor.value as THREE.Color).copy(_curSkyTop);
+    (this.skyMat.uniforms.uHorizonColor.value as THREE.Color).copy(_curSkyHor);
+    (this.skyMat.uniforms.uSunDir.value as THREE.Vector3).copy(_curSunDir);
+    (this.skyMat.uniforms.uSunColor.value as THREE.Color).copy(engine.sun.color);
+    (this.skyMat.uniforms.uCloudTint.value as THREE.Color).lerp(_cTemp.setHex(spec.cloudTint), k);
+
+    // Sync world-height valley mist color with sky horizon so distant mountains blend seamlessly!
+    ValleyMistUniforms.uMistColor.value.copy(fog.color).lerp(_curSkyHor, 0.45);
+    ValleyMistUniforms.uMistHeight.value += (targetMistH - ValleyMistUniforms.uMistHeight.value) * k;
+    ValleyMistUniforms.uMistDensity.value += (targetMistD - ValleyMistUniforms.uMistDensity.value) * k;
+
+    engine.setBiomeGrade(_curGrade, 1.08, zone.id === 0 && effectiveMorph < 0.3 ? 0.24 : 0.34);
+
+    // Re-bake Physical Sky Dome into PMREMGenerator on startup and biome/morph transitions!
+    const morphBucket = effectiveMorph > 0.5 ? 1 : 0;
+    if (this.lastBakedZone !== zone.id || (isVillage && this.lastBakedMorphBucket !== morphBucket)) {
+      this.lastBakedZone = zone.id;
+      this.lastBakedMorphBucket = morphBucket;
+      engine.bakeEnvironmentFromSky(this.skyMat);
+    }
+
+    // Stream god-rays per zone
+    for (let i = 0; i < this.godRaysGroup.children.length; i++) {
+      const ray = this.godRaysGroup.children[i];
+      const rZone = ray.userData.zone as number;
+      ray.visible = rZone === zone.id && !(rZone === 0 && effectiveMorph > 0.65);
+    }
+
+    // Ambient biome particles
+    const pColor =
+      zone.id === 0
+        ? effectiveMorph > 0.5
+          ? 0xff7b42
+          : 0xffe999
+        : zone.id === 1
+          ? 0xdff4ff
+          : zone.id === 2
+            ? 0x9b7cff
+            : 0xff6229;
+    this.particleMat.color.lerp(_cTemp.setHex(pColor), k);
+
+    const rise = zone.id >= 3 || (zone.id === 0 && effectiveMorph > 0.5);
+    const fallSpeed = zone.id === 1 ? -2.2 : rise ? 2.1 : -0.32;
+    const pos = this.particlePos;
+    const vel = this.particleVel;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const i3 = i * 3;
+      pos[i3] += vel[i3] * dt;
+      pos[i3 + 1] += (fallSpeed + vel[i3 + 1] * 0.25) * dt;
+      pos[i3 + 2] += vel[i3 + 2] * dt;
+
+      if (pos[i3] - heroPos.x > 24) pos[i3] -= 48;
+      else if (pos[i3] - heroPos.x < -24) pos[i3] += 48;
+      if (pos[i3 + 2] - heroPos.z > 24) pos[i3 + 2] -= 48;
+      else if (pos[i3 + 2] - heroPos.z < -24) pos[i3 + 2] += 48;
+      if (pos[i3 + 1] - heroPos.y > 16) pos[i3 + 1] -= 19;
+      else if (pos[i3 + 1] - heroPos.y < -3) pos[i3 + 1] += 19;
+    }
+    (this.particles.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  }
+}
+

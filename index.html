@@ -4,17 +4,172 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EMBERBOUND: REWIND THE WORLD</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230c0a0e'/><path d='M32 10 L46 38 L32 54 L18 38 Z' fill='%23ff8c38'/><circle cx='32' cy='34' r='7' fill='%23ffe09e'/></svg>" />
     <style>
-      html, body { margin: 0; height: 100%; background: #0b0908; overflow: hidden; }
-      canvas { display: block; width: 100%; height: 100%; }
-      #fps { position: fixed; top: 8px; left: 8px; color: #ffd79a; font: 12px monospace; display: none; white-space: pre; }
-      #err { position: fixed; inset: 0; display: none; place-items: center; color: #ffd79a; font: 18px Georgia, serif; text-align: center; background: #0b0908; padding: 24px; }
+      :root {
+        --obsidian: rgba(12, 10, 14, 0.84);
+        --obsidian-solid: #0c0a0e;
+        --gold: #e5b968;
+        --gold-bright: #ffe09e;
+        --gold-dim: rgba(229, 185, 104, 0.35);
+        --crimson: #e63946;
+        --cyan: #38e8ff;
+        --ice: #7fd4ff;
+        --amber: #ff7b38;
+        --text: #f3eadb;
+        --text-dim: #b5a894;
+        --font-serif: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+        --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+
+      * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: #09070a;
+        color: var(--text);
+        font-family: var(--font-sans);
+        overflow: hidden;
+      }
+
+      #game {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: default;
+      }
+
+      #ui-root {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      #err {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        color: var(--gold-bright);
+        font: 18px/1.6 var(--font-serif);
+        text-align: center;
+        background: #0b0908;
+        padding: 32px;
+        z-index: 999;
+      }
+
+      /* Cinematic Letterbox */
+      .letterbox-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: 0;
+        background: #050406;
+        transition: height 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 30;
+        pointer-events: none;
+      }
+      .letterbox-top { top: 0; }
+      .letterbox-bottom { bottom: 0; }
+      body.cinematic .letterbox-bar { height: 10vh; }
+
+      /* Wardrobe Slats POV Overlay */
+      #wardrobe-slats {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.5s ease;
+        z-index: 25;
+        background:
+          repeating-linear-gradient(
+            90deg,
+            rgba(10, 6, 4, 0.96) 0%,
+            rgba(10, 6, 4, 0.96) 13%,
+            rgba(18, 10, 6, 0.08) 14%,
+            rgba(18, 10, 6, 0.08) 18%,
+            rgba(10, 6, 4, 0.96) 19%,
+            rgba(10, 6, 4, 0.96) 33%
+          );
+        box-shadow: inset 0 0 180px 70px rgba(0, 0, 0, 0.95);
+      }
+
+      /* Screen Fade Overlay */
+      #screen-fade {
+        position: fixed;
+        inset: 0;
+        background: #000;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 45;
+        transition: opacity 0.6s ease, background-color 0.4s ease;
+      }
+
+      /* Glass Panels & Buttons */
+      .eb-panel {
+        background: linear-gradient(160deg, rgba(20, 16, 24, 0.92), rgba(10, 8, 12, 0.92));
+        border: 1px solid var(--gold-dim);
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 224, 158, 0.14);
+        backdrop-filter: blur(10px);
+        border-radius: 4px;
+      }
+
+      .eb-btn {
+        pointer-events: auto;
+        cursor: pointer;
+        font-family: var(--font-serif);
+        font-size: 14px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--gold-bright);
+        background: linear-gradient(180deg, rgba(42, 32, 24, 0.85), rgba(18, 13, 15, 0.92));
+        border: 1px solid rgba(229, 185, 104, 0.52);
+        padding: 12px 26px;
+        border-radius: 2px;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      }
+      .eb-btn:hover {
+        background: linear-gradient(180deg, rgba(84, 58, 32, 0.92), rgba(38, 25, 18, 0.96));
+        border-color: var(--gold-bright);
+        transform: translateY(-1px);
+        box-shadow: 0 0 24px rgba(229, 185, 104, 0.35);
+      }
+      .eb-btn:active { transform: translateY(0); }
+      .eb-btn.secondary {
+        font-size: 12px;
+        padding: 9px 18px;
+        color: var(--text);
+        border-color: rgba(229, 185, 104, 0.28);
+      }
+      .eb-btn.active {
+        background: linear-gradient(180deg, rgba(168, 114, 42, 0.92), rgba(88, 52, 20, 0.96));
+        border-color: var(--gold-bright);
+        color: #fff6df;
+      }
+
+      @keyframes pulseGold {
+        0%, 100% { text-shadow: 0 0 16px rgba(255, 210, 120, 0.55); transform: scale(1); }
+        50% { text-shadow: 0 0 32px rgba(255, 224, 158, 0.95); transform: scale(1.03); }
+      }
+      @keyframes rankPop {
+        0% { transform: scale(1.45) rotate(-6deg); filter: brightness(1.8); }
+        100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+      }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
-    <div id="fps"></div>
-    <div id="err">WebGL is not available. Please use a recent Chrome, Edge or Firefox with hardware acceleration enabled.</div>
+    <div id="wardrobe-slats"></div>
+    <div class="letterbox-bar letterbox-top"></div>
+    <div class="letterbox-bar letterbox-bottom"></div>
+    <div id="ui-root"></div>
+    <div id="screen-fade"></div>
+    <div id="err">WebGL is not available or the graphics context was lost. Please reload in Chrome, Edge, or Firefox with hardware acceleration enabled.</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

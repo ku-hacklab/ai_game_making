@@ -1,0 +1,120 @@
+import type * as THREE from 'three';
+import type { Quality } from './Engine';
+import type { Difficulty, StyleRankLetter } from '../combat/CombatConstants';
+
+export type TelegraphColor = 'GOLD' | 'CRIMSON' | 'CYAN';
+
+export interface EventMap {
+  // Audio & Music
+  'audio:music': { state: 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH'; zoneId?: number };
+  'audio:sfx': {
+    name:
+      | 'swing'
+      | 'hit_wood'
+      | 'hit_blade'
+      | 'hit_heavy'
+      | 'parry_perfect'
+      | 'parry_block'
+      | 'dodge'
+      | 'jump'
+      | 'footstep'
+      | 'water_splash'
+      | 'flask'
+      | 'telegraph_gold'
+      | 'telegraph_crimson'
+      | 'telegraph_cyan'
+      | 'ice_cast'
+      | 'ice_shatter'
+      | 'cleave_focus_start'
+      | 'cleave_line'
+      | 'cleave_silence'
+      | 'cleave_rip'
+      | 'cleave_sheathe'
+      | 'phoenix_cast'
+      | 'steam_blast'
+      | 'wing_unfold'
+      | 'aerial_dash'
+      | 'boss_roar'
+      | 'boss_intro_drum'
+      | 'soul_absorb'
+      | 'time_reverse_tick'
+      | 'rebirth_wave'
+      | 'shrine_rest'
+      | 'ui_click'
+      | 'parents_grace';
+    intensity?: number;
+    pitch?: number;
+  };
+
+  // Combat & Camera
+  'camera:trauma': { amount: number };
+  'camera:fovSurge': { delta: number; duration: number };
+  'combat:hitstop': { duration: number; timeScale?: number };
+  'combat:playerDamaged': { amount: number; hp: number; maxHp: number };
+  'combat:perfectParry': { position: THREE.Vector3; reflectedProjectile?: boolean };
+  'combat:styleRank': { rank: StyleRankLetter; points: number; progress: number; parentsGraceActive: boolean };
+  'combat:parentsGrace': { position: THREE.Vector3 };
+  'combat:damageNumber': { position: THREE.Vector3; amount: number; crit?: boolean; label?: string; color?: string };
+  'combat:playerDied': { respawnShrine: number };
+
+  // Spells & Post-FX
+  'vfx:impactFrame': { blackoutMs: number; invertMs: number; bloomBoost?: number };
+  'vfx:cleaveSplit': { lines: Array<[number, number, number, number]>; amount: number; duration: number };
+  'vfx:waterDrops': { intensity: number };
+  'vfx:comboBanner': { title: string; subtitle: string; color: string };
+  'world:morph': { value: number };
+  'world:rebirthWave': { origin: THREE.Vector3; radius: number };
+
+  // Boss & Narrative
+  'boss:intro': { id: string; name: string; epithet: string; maxHp: number; maxPosture: number; phaseThresholds: number[] };
+  'boss:update': { hp: number; maxHp: number; posture: number; maxPosture: number; phase: number; eggTimer?: number; eggHp?: number; eggMaxHp?: number };
+  'boss:executePrompt': { visible: boolean; label?: string };
+  'boss:defeated': { id: string };
+  'story:subtitle': { speaker?: string; text: string; duration: number; color?: string };
+  'story:letterbox': { active: boolean };
+  'story:prompt': { visible: boolean; key?: string; text?: string; highlight?: boolean };
+  'story:objective': { text: string };
+  'story:zoneChanged': { zoneId: number; name: string };
+  'story:sparringStep': { step: number; text: string };
+
+  // System & Showcase
+  'system:quality': { quality: Quality };
+  'system:difficulty': { difficulty: Difficulty };
+  'system:pause': { paused: boolean };
+  'system:warp': { zoneId: number };
+  'system:triggerClimax': Record<string, never>;
+  'system:restoreScenery': Record<string, never>;
+  'system:restartGame': { newGame: boolean };
+}
+
+type Handler<T> = (payload: T) => void;
+
+export class EventBus {
+  private readonly listeners = new Map<keyof EventMap, Set<Handler<unknown>>>();
+
+  on<K extends keyof EventMap>(event: K, handler: Handler<EventMap[K]>): () => void {
+    let set = this.listeners.get(event);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(event, set);
+    }
+    set.add(handler as Handler<unknown>);
+    return () => {
+      set?.delete(handler as Handler<unknown>);
+    };
+  }
+
+  emit<K extends keyof EventMap>(event: K, payload: EventMap[K]): void {
+    const set = this.listeners.get(event);
+    if (!set) return;
+    for (const fn of set) {
+      (fn as Handler<EventMap[K]>)(payload);
+    }
+  }
+
+  clear(): void {
+    this.listeners.clear();
+  }
+}
+
+export const bus = new EventBus();

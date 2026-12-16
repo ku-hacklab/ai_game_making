@@ -1,0 +1,440 @@
+import * as THREE from 'three';
+import type { AssetManager } from '../core/AssetManager';
+import type { TerrainSystem } from './TerrainSystem';
+import type { WorldInteractivity } from './WorldInteractivity';
+import type { FoliageAndClutter } from './FoliageAndClutter';
+import type { BakedTextures } from '../shaders/TextureBaker';
+import {
+  FLOATING_ROCK_STEPPING_STONES,
+  GOTHIC_BRIDGE_POS,
+  WIND_GEYSERS,
+  ZONES,
+} from './WorldMapConfig';
+import { bus } from '../core/EventBus';
+
+export interface ShrineNode {
+  zoneId: number;
+  position: THREE.Vector3;
+  flameLight: THREE.PointLight; // Non-shadow warm glow
+  flameSprite: THREE.Mesh;
+  activated: boolean;
+}
+
+/**
+ * Constructs the entire 5-Zone 420m × 420m Action World strictly under < 140 Draw Calls:
+ * - Instanced Village Houses + Beveled Stone Foundation Plinths + Contact Grounding Shadows
+ * - Trees, boulders, arches, towers & statues sunk 0.18m-0.32m into terrain (ZERO floating props!)
+ * - 5 Auto-Flow Hearthfire Shrines & 4 Glowing Wind Geysers
+ * - Zone 4 Floating Ash Citadel (y = 92m sky island, stepping stones, Skybridge, Citadel Gate, Colosseum)
+ */
+export class WorldBuilder {
+  readonly shrines: ShrineNode[] = [];
+  private readonly geyserRings: THREE.Mesh[] = [];
+  private readonly zoneStaticGroups: THREE.Group[] = [];
+  private readonly citadelFloorPieces: THREE.Mesh[] = [];
+  private citadelShattered = false;
+
+  constructor(
+    scene: THREE.Scene,
+    assets: AssetManager,
+    terrain: TerrainSystem,
+    interactivity: WorldInteractivity,
+    clutter: FoliageAndClutter,
+    textures: BakedTextures,
+  ) {
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      scene.add(g);
+      this.zoneStaticGroups.push(g);
+    }
+
+    const yAt = (x: number, z: number) => terrain.getTerrainHeight(x, z);
+
+    // =========================================================================
+    // ZONE 0: VILLAGE OF HOME (0, 140)
+    // =========================================================================
+    const houseSpots: Array<[number, number, number]> = [
+      [-17, 134, 0.45],
+      [17, 134, -0.45],
+      [-21, 150, 1.15],
+      [21, 150, -1.15],
+      [-12, 160, 0.22],
+      [12, 160, -0.22],
+    ];
+
+    // Instance all 6 Village Houses (1 draw call instead of 6+!) + Beveled Stone Foundation Plinths (1 draw call!)
+    const houseParts = assets.extractInstancedParts('env_village_house');
+    const dummy = new THREE.Object3D();
+    for (const part of houseParts) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, houseSpots.length);
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.matrixAutoUpdate = false;
+      houseSpots.forEach(([hx, hz, rot], idx) => {
+        const hy = yAt(hx, hz);
+        dummy.position.set(hx, hy - 0.12, hz);
+        dummy.rotation.set(0, rot, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        im.setMatrixAt(idx, dummy.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      this.zoneStaticGroups[0].add(im);
+    }
+
+    // Beveled stone foundation plinths under every cottage so zero edges ever float on slopes
+    const plinthShape = new THREE.Shape();
+    plinthShape.moveTo(-4.1, -3.5);
+    plinthShape.lineTo(4.1, -3.5);
+    plinthShape.lineTo(4.1, 3.5);
+    plinthShape.lineTo(-4.1, 3.5);
+    plinthShape.closePath();
+    const plinthGeo = new THREE.ExtrudeGeometry(plinthShape, {
+      depth: 0.72,
+      bevelEnabled: true,
+      bevelSize: 0.12,
+      bevelThickness: 0.1,
+      bevelSegments: 2,
+    });
+    plinthGeo.rotateX(Math.PI / 2);
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x706b65,
+      map: textures.rockAlbedo,
+      normalMap: textures.rockNormal,
+      roughness: 0.88,
+      metalness: 0.04,
+      envMapIntensity: 0.85,
+    });
+    const plinthIM = new THREE.InstancedMesh(plinthGeo, plinthMat, houseSpots.length);
+    plinthIM.receiveShadow = true;
+    plinthIM.matrixAutoUpdate = false;
+    houseSpots.forEach(([hx, hz, rot], idx) => {
+      const hy = yAt(hx, hz);
+      dummy.position.set(hx, hy + 0.18, hz);
+      dummy.rotation.set(0, rot, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      plinthIM.setMatrixAt(idx, dummy.matrix);
+      clutter.registerContactShadow(hx, hy, hz, 5.8);
+    });
+    plinthIM.instanceMatrix.needsUpdate = true;
+    this.zoneStaticGroups[0].add(plinthIM);
+
+    const wellY = yAt(0, 125);
+    const well = assets.instantiate('env_village_well').root;
+    well.position.set(0, wellY - 0.16, 125);
+    this.zoneStaticGroups[0].add(well);
+    clutter.registerContactShadow(0, wellY, 125, 2.2);
+
+    // Oak grove (sunk 0.26m into earth + contact shadows!)
+    const oakCoords: Array<[number, number]> = [
+      [-28, 122], [28, 122], [-34, 138], [34, 138], [-32, 156], [32, 156],
+      [-20, 172], [20, 172], [-12, 112], [14, 110], [-25, 102], [24, 100],
+      [-40, 126], [38, 118],
+    ];
+    interactivity.addBatch(
+      'env_tree_oak',
+      0,
+      oakCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        const sc = 0.92 + (i % 3) * 0.12;
+        clutter.registerContactShadow(x, y, z, 3.2 * sc);
+        return { x, y: y - 0.26, z, rotY: i * 1.1, scale: sc };
+      }),
+      { radius: 1.4, height: 11, flammable: true },
+    );
+
+    // =========================================================================
+    // ZONE 1: FROSTFANG RIVER VALLEY (-95, 35)
+    // =========================================================================
+    const bridge = assets.instantiate('env_gothic_bridge').root;
+    bridge.position.set(GOTHIC_BRIDGE_POS.x, 0.2, GOTHIC_BRIDGE_POS.z);
+    bridge.rotation.y = -0.14;
+    this.zoneStaticGroups[1].add(bridge);
+
+    const pineCoords: Array<[number, number]> = [
+      [-55, 42], [-66, 36], [-78, 46], [-115, 55], [-132, 42], [-140, 22],
+      [-136, 4], [-126, -12], [-80, 16], [-74, 28], [-112, -16], [-94, -18],
+      [-64, 10], [-145, 58], [-46, 52],
+    ];
+    interactivity.addBatch(
+      'env_tree_snow_pine',
+      1,
+      pineCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        const sc = 0.9 + (i % 4) * 0.1;
+        clutter.registerContactShadow(x, y, z, 2.8 * sc);
+        return { x, y: y - 0.25, z, rotY: i * 0.9, scale: sc };
+      }),
+      { radius: 1.3, height: 12, flammable: true },
+    );
+
+    // 6 Destructible env_ice_pillars ringing Frostfang Drake Arena (-105, 15)
+    const icePillarPlacements: Array<{ x: number; y: number; z: number; rotY: number }> = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.25;
+      const px = -105 + Math.cos(a) * 16.5;
+      const pz = 15 + Math.sin(a) * 16.5;
+      const py = yAt(px, pz);
+      clutter.registerContactShadow(px, py, pz, 2.4);
+      icePillarPlacements.push({ x: px, y: py - 0.25, z: pz, rotY: a });
+    }
+    interactivity.addBatch('env_ice_pillar', 1, icePillarPlacements, {
+      radius: 1.4,
+      height: 7.5,
+      flammable: false,
+      isIcePillar: true,
+    });
+
+    // =========================================================================
+    // ZONE 2: CURSED ANCIENT FOREST (-80, -85)
+    // =========================================================================
+    const cursedTreeCoords: Array<[number, number]> = [
+      [-110, -45], [-98, -42], [-66, -48], [-54, -64], [-116, -72], [-118, -96],
+      [-112, -120], [-95, -134], [-68, -136], [-46, -122], [-42, -92], [-50, -76],
+      [-104, -84], [-60, -64], [-125, -58], [-38, -108],
+    ];
+    interactivity.addBatch(
+      'env_tree_cursed',
+      2,
+      cursedTreeCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        const sc = 0.95 + (i % 3) * 0.12;
+        clutter.registerContactShadow(x, y, z, 3.4 * sc);
+        return { x, y: y - 0.3, z, rotY: i * 1.3, scale: sc };
+      }),
+      { radius: 1.5, height: 13, flammable: true },
+    );
+
+    const boulderCoords: Array<[number, number]> = [
+      [-94, -36], [-72, -40], [-102, -64], [-58, -82], [-96, -118], [-52, -106], [-32, -96], [-18, -94],
+    ];
+    interactivity.addBatch(
+      'env_forest_boulder',
+      2,
+      boulderCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        const sc = 0.85 + (i % 3) * 0.25;
+        clutter.registerContactShadow(x, y, z, 2.5 * sc);
+        return { x, y: y - 0.32, z, rotY: i * 1.7, scale: sc };
+      }),
+      { radius: 1.8, height: 3.5, flammable: false },
+    );
+
+    const archPlacements: Array<{ x: number; y: number; z: number; rotY: number }> = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const ax = -75 + Math.cos(a) * 23;
+      const az = -105 + Math.sin(a) * 23;
+      const ay = yAt(ax, az);
+      clutter.registerContactShadow(ax, ay, az, 4.2);
+      archPlacements.push({ x: ax, y: ay - 0.25, z: az, rotY: -a + Math.PI * 0.5 });
+    }
+    interactivity.addBatch('env_ruin_arch', 2, archPlacements, { radius: 2.2, height: 9.5, flammable: false });
+
+    // =========================================================================
+    // ZONE 3: SKY-SHATTERED SPIRE (45, -105) -> Summit (65, -125, y = 34m)
+    // =========================================================================
+    const towerCoords: Array<[number, number]> = [
+      [18, -76], [48, -72], [86, -106], [42, -142],
+    ];
+    interactivity.addBatch(
+      'env_watchtower',
+      3,
+      towerCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        clutter.registerContactShadow(x, y, z, 4.5);
+        return { x, y: y - 0.35, z, rotY: i * 0.8 };
+      }),
+      { radius: 2.8, height: 16, flammable: false },
+    );
+
+    const deadwoodCoords: Array<[number, number]> = [
+      [12, -88], [26, -68], [44, -84], [74, -88], [92, -122], [84, -148], [52, -154], [28, -120],
+    ];
+    interactivity.addBatch(
+      'env_tree_deadwood',
+      3,
+      deadwoodCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        return { x, y: y - 0.25, z, rotY: i * 1.4 };
+      }),
+      { radius: 1.2, height: 10, flammable: true },
+    );
+
+    // =========================================================================
+    // ZONE 4: FLOATING ASH CITADEL (y = 92m directly above Zone 3 peak!)
+    // =========================================================================
+    const rockParts = assets.extractInstancedParts('env_floating_rock');
+    const allRocks: THREE.Vector3[] = [...FLOATING_ROCK_STEPPING_STONES];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+      allRocks.push(new THREE.Vector3(65 + Math.cos(a) * 32, 104 + (i % 2) * 8, -135 + Math.sin(a) * 32));
+    }
+    for (const part of rockParts) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, allRocks.length);
+      im.receiveShadow = true;
+      im.matrixAutoUpdate = false;
+      allRocks.forEach((pos, idx) => {
+        dummy.position.set(pos.x, pos.y - 5.8, pos.z);
+        dummy.rotation.set(0, idx * 1.2, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        im.setMatrixAt(idx, dummy.matrix);
+        terrain.registerElevatedDisk(pos.x, pos.z, 7.2, pos.y);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      this.zoneStaticGroups[4].add(im);
+    }
+
+    const stoneDeckMat = new THREE.MeshStandardMaterial({
+      color: 0x2a2228,
+      map: textures.rockAlbedo,
+      normalMap: textures.rockNormal,
+      roughness: 0.78,
+      metalness: 0.2,
+      envMapIntensity: 1.05,
+    });
+    const skybridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(14, 2.4, 34), stoneDeckMat);
+    skybridgeDeck.position.set(65, 90.8, -86);
+    skybridgeDeck.receiveShadow = true;
+    this.zoneStaticGroups[4].add(skybridgeDeck);
+    terrain.registerElevatedRect(65, -86, 7.2, 17.5, 92.0, 0);
+
+    const arenaMain = new THREE.Mesh(new THREE.CylinderGeometry(35, 29, 3.2, 24), stoneDeckMat);
+    arenaMain.position.set(65, 90.4, -135);
+    arenaMain.receiveShadow = true;
+    this.zoneStaticGroups[4].add(arenaMain);
+    this.citadelFloorPieces.push(arenaMain);
+    terrain.registerElevatedDisk(65, -135, 35.5, 92.0);
+
+    const gate = assets.instantiate('env_citadel_gate').root;
+    gate.position.set(65, 92, -103);
+    this.zoneStaticGroups[4].add(gate);
+
+    const statuePlacements: Array<{ x: number; y: number; z: number; rotY: number }> = [
+      { x: 59.5, y: 92, z: -76, rotY: Math.PI / 2 },
+      { x: 70.5, y: 92, z: -76, rotY: -Math.PI / 2 },
+      { x: 59.5, y: 92, z: -90, rotY: Math.PI / 2 },
+      { x: 70.5, y: 92, z: -90, rotY: -Math.PI / 2 },
+    ];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.5;
+      statuePlacements.push({
+        x: 65 + Math.cos(a) * 29,
+        y: 92,
+        z: -135 + Math.sin(a) * 29,
+        rotY: -a - Math.PI / 2,
+      });
+    }
+    interactivity.addBatch('env_knight_statue', 4, statuePlacements, { radius: 1.5, height: 6.0, flammable: false });
+
+    // =========================================================================
+    // 5 AUTO-FLOW HEARTHFIRE SHRINES
+    // =========================================================================
+    const flameGeo = new THREE.OctahedronGeometry(0.42, 1);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa838 });
+
+    for (const z of ZONES) {
+      const sy = z.id === 4 ? z.shrinePos.y : yAt(z.shrinePos.x, z.shrinePos.z);
+      const shrineObj = assets.instantiate('env_hearthfire_shrine').root;
+      shrineObj.position.set(z.shrinePos.x, sy - 0.14, z.shrinePos.z);
+      this.zoneStaticGroups[z.id].add(shrineObj);
+      clutter.registerContactShadow(z.shrinePos.x, sy, z.shrinePos.z, 2.5);
+
+      const flameSprite = new THREE.Mesh(flameGeo, flameMat);
+      flameSprite.position.set(z.shrinePos.x, sy + 2.35, z.shrinePos.z);
+      this.zoneStaticGroups[z.id].add(flameSprite);
+
+      const flameLight = new THREE.PointLight(0xff8e36, 2.2, 16, 1.8);
+      flameLight.castShadow = false;
+      flameLight.position.set(z.shrinePos.x, sy + 2.6, z.shrinePos.z);
+      this.zoneStaticGroups[z.id].add(flameLight);
+
+      this.shrines.push({
+        zoneId: z.id,
+        position: new THREE.Vector3(z.shrinePos.x, sy, z.shrinePos.z),
+        flameLight,
+        flameSprite,
+        activated: z.id === 0,
+      });
+    }
+
+    // =========================================================================
+    // 4 WIND GEYSERS
+    // =========================================================================
+    const geyserGeo = new THREE.TorusGeometry(2.1, 0.14, 8, 24);
+    geyserGeo.rotateX(Math.PI / 2);
+    const geyserMat = new THREE.MeshBasicMaterial({
+      color: 0x62f2ff,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (const g of WIND_GEYSERS) {
+      const gy = yAt(g.pos.x, g.pos.z) + 0.5;
+      g.pos.y = gy;
+      const ring = new THREE.Mesh(geyserGeo, geyserMat);
+      ring.position.set(g.pos.x, gy, g.pos.z);
+      this.zoneStaticGroups[g.zoneId].add(ring);
+      this.geyserRings.push(ring);
+    }
+
+    // Finalize ALL contact shadows across all 5 zones into 1 single draw call!
+    clutter.finalizeContactShadows();
+  }
+
+  setCitadelShattered(shattered: boolean): void {
+    this.citadelShattered = shattered;
+    for (const m of this.citadelFloorPieces) {
+      m.position.y = shattered ? 88.2 : 90.4;
+    }
+  }
+
+  update(
+    dt: number,
+    elapsed: number,
+    activeZoneId: number,
+    heroPos: THREE.Vector3,
+    heroVel: THREE.Vector3,
+    onShrineActivated?: (zoneId: number) => void,
+  ): void {
+    for (let i = 0; i < this.zoneStaticGroups.length; i++) {
+      this.zoneStaticGroups[i].visible =
+        Math.abs(i - activeZoneId) <= 1 || (activeZoneId === 3 && i === 4) || (activeZoneId === 4 && i === 3);
+    }
+
+    for (const s of this.shrines) {
+      s.flameSprite.rotation.y += dt * 2.4;
+      s.flameSprite.scale.setScalar(0.92 + Math.sin(elapsed * 6 + s.zoneId) * 0.12);
+      if (!s.activated && heroPos.distanceTo(s.position) < 6.5) {
+        s.activated = true;
+        onShrineActivated?.(s.zoneId);
+        bus.emit('story:subtitle', {
+          speaker: 'Hearthfire Shrine',
+          text: `${ZONES[s.zoneId].name} Shrine Kindled — Checkpoint Saved & Vitality Restored.`,
+          duration: 3.6,
+          color: '#ffb454',
+        });
+      }
+    }
+
+    for (let i = 0; i < WIND_GEYSERS.length; i++) {
+      const g = WIND_GEYSERS[i];
+      const ring = this.geyserRings[i];
+      ring.rotation.z += dt * 3.0;
+      ring.position.y = g.pos.y + Math.sin(elapsed * 4 + i) * 0.25;
+      if (heroPos.distanceTo(g.pos) < 2.6 && heroVel.y < 6) {
+        heroVel.copy(g.launchVel);
+        bus.emit('audio:sfx', { name: 'aerial_dash', intensity: 0.7 });
+      }
+    }
+
+    if (this.citadelShattered) {
+      for (const m of this.citadelFloorPieces) {
+        m.position.y = 88.2 + Math.sin(elapsed * 1.5) * 0.25;
+      }
+    }
+  }
+}
