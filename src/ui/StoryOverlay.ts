@@ -16,6 +16,7 @@ export class StoryOverlay {
   private readonly inspect: HTMLButtonElement;
   private readonly slice: SVGSVGElement;
   private readonly fade = document.createElement('div');
+  private readonly skip = document.createElement('div');
   private readonly timers = [0, 0, 0, 0];
   onToggleInspectClick?: () => void;
 
@@ -39,6 +40,14 @@ export class StoryOverlay {
     this.inspect.onclick = () => this.onToggleInspectClick?.();
     this.layer.appendChild(this.inspect);
     this.setInspectModeActive(false);
+    this.skip.className = 'so-skip';
+    this.skip.innerHTML = '<span>Hold <kbd>Space</kbd> to skip</span><i><em></em></i>';
+    this.layer.appendChild(this.skip);
+    const skipFill = this.skip.querySelector('em')!;
+    bus.on('story:skipProgress', ({ visible, progress }) => {
+      this.skip.classList.toggle('shown', visible);
+      skipFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
+    });
     this.fade.className = 'so-fade';
     root.appendChild(this.fade);
     this.slice = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -78,6 +78,8 @@ export class HUDManager {
   private readonly promptEl: HTMLDivElement;
   private readonly subtitleEl: HTMLDivElement;
   private readonly inspectPill: HTMLButtonElement;
+  private readonly skipHintEl: HTMLDivElement;
+  private readonly skipBarFill: HTMLDivElement;
 
   // Timers & state
   private combatVisible = false;
@@ -277,6 +279,22 @@ export class HUDManager {
     this.sliceSvg.setAttribute('preserveAspectRatio', 'none');
     this.sliceSvg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:28;display:none;';
     root.appendChild(this.sliceSvg);
+
+    // Hold [Space] to skip cutscene indicator
+    this.skipHintEl = document.createElement('div');
+    this.skipHintEl.style.cssText =
+      'position:fixed;bottom:3.2vh;right:24px;display:none;z-index:42;padding:7px 14px;' +
+      'background:rgba(10,8,14,0.78);border:1px solid rgba(229,185,104,0.38);border-radius:3px;' +
+      'font-size:12px;letter-spacing:0.08em;color:#f3e4c8;min-width:190px;';
+    this.skipHintEl.innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">` +
+      `<span>Hold <strong style="color:#ffe09e;">Space</strong> to Skip</span>` +
+      `</div>` +
+      `<div style="height:4px;background:rgba(255,255,255,0.12);margin-top:6px;border-radius:2px;overflow:hidden;">` +
+      `<div class="skip-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#e5b968,#ffe8a8);"></div>` +
+      `</div>`;
+    this.skipBarFill = this.skipHintEl.querySelector('.skip-fill') as HTMLDivElement;
+    this.rootLayer.appendChild(this.skipHintEl);
 
     this.bindEvents();
   }
@@ -527,6 +545,11 @@ export class HUDManager {
   private bindEvents(): void {
     bus.on('story:letterbox', ({ active }) => {
       document.body.classList.toggle('cinematic', active);
+    });
+
+    bus.on('story:skipProgress', ({ visible, progress }) => {
+      this.skipHintEl.style.display = visible ? 'block' : 'none';
+      this.skipBarFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
     });
 
     bus.on('story:subtitle', ({ speaker, text, duration, color }) => {

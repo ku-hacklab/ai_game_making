@@ -1,6 +1,6 @@
 import { bus } from '../core/EventBus';
 
-export type MusicState = 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH';
+export type MusicState = 'SILENCE' | 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH';
 
 const MAX_VOICES = 24;
 
@@ -36,6 +36,14 @@ export class AudioEngine {
     bus.on('audio:music', ({ state, zoneId }) => {
       this.musicState = state;
       if (zoneId !== undefined) this.zoneId = zoneId;
+      if (this.musicGain && this.ctx) {
+        const target = state === 'SILENCE' ? 0.0001 : 0.32;
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, state === 'SILENCE' ? 0.02 : 0.12);
+      }
+    });
+    bus.on('audio:muffle', ({ active, cutoffHz }) => {
+      this.setMuffle(active, cutoffHz);
     });
     bus.on('audio:sfx', ({ name, intensity, pitch }) => {
       this.playSfx(name, intensity ?? 1.0, pitch ?? 1.0);
@@ -94,8 +102,13 @@ export class AudioEngine {
 
   /** Muffle world audio via low-pass filter during Dimension Cleave Chrono-Slash focus. */
   setLowPassDuck(active: boolean): void {
+    this.setMuffle(active, 620);
+  }
+
+  /** Smoothly muffle or restore master audio via low-pass filter (e.g. unconscious / shockwave). */
+  setMuffle(active: boolean, cutoffHz = 280): void {
     if (!this.duckFilter || !this.ctx) return;
-    this.duckFilter.frequency.setTargetAtTime(active ? 620 : 18000, this.ctx.currentTime, 0.06);
+    this.duckFilter.frequency.setTargetAtTime(active ? cutoffHz : 18000, this.ctx.currentTime, active ? 0.18 : 0.14);
   }
 
   /** Instant 45ms dead silence punch for Anime Sakuga Cleave impact! */
@@ -138,6 +151,7 @@ export class AudioEngine {
 
   private triggerMusicStep(): void {
     if (!this.ctx || !this.musicGain || !this.canSpawnVoice()) return;
+    if (this.musicState === 'SILENCE') return;
     const t = this.ctx.currentTime;
 
     if (this.musicState === 'PEACEFUL') {
@@ -417,6 +431,40 @@ export class AudioEngine {
         // Vacuum implosion pull before supernova
         this.playTone(440, 'sine', 0.18, 0.15, 0.28 * vol, this.sfxGain, 3000, 62);
         this.playNoise(0.26, 'bandpass', 900, 2.4, 0.34 * vol);
+        break;
+      case 'bird_chirp': {
+        // Morning songbird double-trill synthesized with rapid sine frequency sweeps
+        const base = (2400 + Math.random() * 650) * pitch;
+        this.playTone(base, 'sine', 0.012, 0.09, 0.14 * vol, this.sfxGain, 7000, base * 1.38);
+        setTimeout(() => {
+          if (!this.sfxGain) return;
+          this.playTone(base * 1.18, 'sine', 0.01, 0.11, 0.13 * vol, this.sfxGain, 7000, base * 0.92);
+        }, 115);
+        setTimeout(() => {
+          if (!this.sfxGain) return;
+          this.playTone(base * 1.25, 'sine', 0.01, 0.08, 0.11 * vol, this.sfxGain, 7000, base * 1.52);
+        }, 250);
+        break;
+      }
+      case 'rumble':
+        // Deep earth-shaking tremor (40-75Hz sub + lowpass noise)
+        this.playTone(58 * pitch, 'sawtooth', 0.18, 1.35, 0.36 * vol, this.sfxGain, 180, 34);
+        this.playNoise(1.4, 'lowpass', 220, 1.1, 0.38 * vol);
+        break;
+      case 'explosion':
+        // Massive shockwave blast: sub-bass drop + roaring broadband burst + ringing ear tone
+        this.playTone(95, 'sine', 0.005, 1.25, 0.85 * vol, this.sfxGain, 260, 26);
+        this.playTone(52, 'sawtooth', 0.008, 1.1, 0.52 * vol, this.sfxGain, 190, 24);
+        this.playNoise(1.3, 'lowpass', 920, 0.7, 0.68 * vol);
+        this.playTone(2650, 'sine', 0.04, 1.4, 0.12 * vol, this.sfxGain, 5000, 2500);
+        break;
+      case 'door_step':
+        this.playTone(145, 'triangle', 0.01, 0.12, 0.24 * vol, this.sfxGain, 680, 72);
+        this.playNoise(0.08, 'lowpass', 480, 0.8, 0.18 * vol);
+        break;
+      case 'wisp_chime':
+        this.playTone(587.33 * pitch, 'sine', 0.02, 1.1, 0.22 * vol, this.sfxGain, 5500, 880 * pitch);
+        this.playTone(880 * pitch, 'triangle', 0.06, 1.25, 0.18 * vol, this.sfxGain, 6000, 1318.5 * pitch);
         break;
       default:
         this.playTone(680, 'sine', 0.005, 0.08, 0.14 * vol, this.sfxGain, 3200);

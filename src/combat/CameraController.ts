@@ -42,6 +42,8 @@ export class CameraController {
   // Cutscene / Wardrobe overrides
   private readonly cutscenePos = new THREE.Vector3();
   private readonly cutsceneLook = new THREE.Vector3();
+  private cutsceneRoll = 0;
+  private cutsceneFov: number | null = null;
   private readonly orbitCenter = new THREE.Vector3(0, 6.5, 140);
   private orbitAngle = 0;
 
@@ -60,15 +62,18 @@ export class CameraController {
     this.fovSurgeMax = Math.max(0.05, duration);
   }
 
-  setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false): void {
+  setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false, roll = 0, fov: number | null = null): void {
     this.mode = 'CUTSCENE';
     this.cutscenePos.copy(pos);
     this.cutsceneLook.copy(lookAt);
+    this.cutsceneRoll = roll;
+    this.cutsceneFov = fov;
     if (snap) {
       this.curPos.copy(pos);
       this.curLook.copy(lookAt);
       this.camera.position.copy(pos);
       this.camera.lookAt(lookAt);
+      if (roll !== 0) this.camera.rotation.z += roll;
     }
   }
 
@@ -87,8 +92,10 @@ export class CameraController {
 
   setGameplayMode(snapTarget?: THREE.Vector3): void {
     this.mode = 'GAMEPLAY';
+    this.cutsceneRoll = 0;
+    this.cutsceneFov = null;
     if (snapTarget) {
-      this.curLook.copy(snapTarget).add(new THREE.Vector3(0, 1.5, 0));
+      this.curLook.set(snapTarget.x, snapTarget.y + 1.5, snapTarget.z);
       this.curPos.set(
         snapTarget.x - Math.sin(this.yaw) * this.distance,
         snapTarget.y + 2.6,
@@ -114,10 +121,12 @@ export class CameraController {
     }
 
     // FOV management
-    let targetFov = this.baseFov;
-    if (isCleaveFocus) targetFov -= 8;
-    else if (isFlying) targetFov += 8;
-    else if (isSprinting) targetFov += 4;
+    let targetFov = this.mode === 'CUTSCENE' && this.cutsceneFov !== null ? this.cutsceneFov : this.baseFov;
+    if (this.mode !== 'CUTSCENE') {
+      if (isCleaveFocus) targetFov -= 8;
+      else if (isFlying) targetFov += 8;
+      else if (isSprinting) targetFov += 4;
+    }
 
     if (this.fovSurgeTimer > 0) {
       this.fovSurgeTimer = Math.max(0, this.fovSurgeTimer - unscaledDt);
@@ -154,10 +163,13 @@ export class CameraController {
     }
 
     if (this.mode === 'CUTSCENE') {
-      this.curPos.lerp(this.cutscenePos, Math.min(1, unscaledDt * 4.2));
-      this.curLook.lerp(this.cutsceneLook, Math.min(1, unscaledDt * 5.0));
+      this.curPos.lerp(this.cutscenePos, Math.min(1, unscaledDt * 5.2));
+      this.curLook.lerp(this.cutsceneLook, Math.min(1, unscaledDt * 6.0));
       this.camera.position.copy(this.curPos);
       this.camera.lookAt(this.curLook);
+      if (Math.abs(this.cutsceneRoll) > 0.0005) {
+        this.camera.rotation.z += this.cutsceneRoll;
+      }
       this.applyTraumaShake();
       return;
     }

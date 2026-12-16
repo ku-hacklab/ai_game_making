@@ -185,6 +185,13 @@ export class Menus {
     resBtn.className = 'eb-btn';
     resBtn.textContent = 'Resume';
     resBtn.onclick = () => cb.onResume();
+    const restartBtn = document.createElement('button');
+    restartBtn.className = 'eb-btn secondary';
+    restartBtn.textContent = 'Restart (Scene 1)';
+    restartBtn.onclick = () => {
+      this.setPaused(false);
+      cb.onNewGame();
+    };
     const pBagBtn = document.createElement('button');
     pBagBtn.className = 'eb-btn secondary';
     pBagBtn.textContent = '[I] Inventory & Equipment';
@@ -200,7 +207,7 @@ export class Menus {
     titleBtn.className = 'eb-btn secondary';
     titleBtn.textContent = 'Return to Title';
     titleBtn.onclick = () => cb.onReturnTitle();
-    pBtns.append(resBtn, pBagBtn, pInfoBtn, titleBtn);
+    pBtns.append(resBtn, restartBtn, pBagBtn, pInfoBtn, titleBtn);
     pCard.appendChild(pBtns);
     this.pauseEl.appendChild(pCard);
     root.appendChild(this.pauseEl);

@@ -152,3 +152,7 @@
 .so-load i { display: block; width: 260px; height: 6px; margin: 0 auto; background: #14100c; border: 1px solid #c8a24a; border-radius: 3px; overflow: hidden }
 .so-load em { display: block; height: 100%; width: 40%; background: linear-gradient(90deg,transparent,#ffb45c,#ffe2a8,transparent); animation: so-load 1.1s ease-in-out infinite }
 @keyframes so-load { from { transform: translateX(-110%) } to { transform: translateX(260%) } }
+.story-overlay > .so-skip { left: auto; right: 24px; bottom: 3.2vh; translate: none; min-width: 190px; padding: 7px 14px; font: 12px Georgia; color: #f3e4c8; background: #2b1d12e0; border: 1px solid #c8a24a; border-radius: 4px }
+.so-skip kbd { color: #ffdf94; font-weight: bold }
+.so-skip i { display: block; height: 4px; margin-top: 6px; background: #14100c; border-radius: 2px; overflow: hidden }
+.so-skip em { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#c8a24a,#ffe8a8) }

@@ -14,7 +14,7 @@ import type { VFXTextures } from '../shaders/VFXTextureBaker';
 import type { InputManager } from '../core/InputManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
-import { HeroRig } from '../game/HeroRig';
+import { HeroRig, type HeroCutscenePose } from '../game/HeroRig';
 import { createSlashRibbonMaterial } from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
@@ -84,6 +84,14 @@ export class PlayerController implements StoryPlayer {
   iFrameTimer = 0;
   private aerialDashTimer = 0;
   private readonly aerialDashDir = new THREE.Vector3();
+
+  // Cutscene pose & auto-walk overrides (zero frame-loop allocations)
+  cutscenePose: HeroCutscenePose = 'none';
+  cutscenePoseProgress = 0;
+  cutsceneWalkSpeed = 0;
+
+  // Optional room boundary clamp (used during Scene 1 inside house)
+  interiorBounds: { minX: number; maxX: number; minZ: number; maxZ: number; floorY: number } | null = null;
 
   // Melee Combo State
   private comboStep = 0; // 0, 1, 2
@@ -393,7 +401,14 @@ export class PlayerController implements StoryPlayer {
       return 'BLOCKED';
     }
 
-    // Direct Hit
+    // Direct Hit (training hits pass damage <= 0: stagger feedback only, zero HP loss)
+    if (damage <= 0) {
+      this.animator.setPose('stagger', 0.22);
+      bus.emit('camera:trauma', { amount: 0.22 });
+      bus.emit('audio:sfx', { name: 'hit_wood', intensity: 0.8 });
+      return 'HIT';
+    }
+
     const finalDmg = Math.max(1, Math.round(damage * cfg.bossDamageMult));
     if (this.hp - finalDmg <= 0 && this.parentsGraceReady) {
       this.parentsGraceUsedThisAttempt = true;
@@ -565,9 +580,13 @@ export class PlayerController implements StoryPlayer {
       this.animator.root.position.copy(this.position);
       this.animator.root.rotation.y = this.yaw;
       if (this.heroRig) {
-        this.heroRig.update(0, 0, true, dt);
+        if (this.cutscenePose !== 'none' && this.cutscenePose !== 'standing') {
+          this.heroRig.cutscenePose(this.cutscenePose, this.cutscenePoseProgress, dt);
+        } else {
+          this.heroRig.update(this.cutsceneWalkSpeed, 0, true, dt);
+        }
       } else {
-        this.animator.update(dt, 0, 0);
+        this.animator.update(dt, this.cutsceneWalkSpeed, 0);
       }
       this.updateVfxOverlays(dt);
       return;
@@ -836,17 +855,25 @@ export class PlayerController implements StoryPlayer {
     this.velocity.y += PLAYER_PHYSICS.gravity * dt;
     this.position.addScaledVector(this.velocity, dt);
 
-    // Clamp to playable world bounds
-    this.position.x = THREE.MathUtils.clamp(this.position.x, -192, 192);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, -192, 192);
-
-    const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y + 1.2);
-    if (this.position.y <= groundY) {
-      this.position.y = groundY;
+    // Clamp to playable world bounds (or interior room bounds when indoors)
+    if (this.interiorBounds) {
+      this.position.x = THREE.MathUtils.clamp(this.position.x, this.interiorBounds.minX, this.interiorBounds.maxX);
+      this.position.z = THREE.MathUtils.clamp(this.position.z, this.interiorBounds.minZ, this.interiorBounds.maxZ);
+      this.position.y = this.interiorBounds.floorY;
       this.velocity.y = 0;
       this.grounded = true;
     } else {
-      this.grounded = false;
+      this.position.x = THREE.MathUtils.clamp(this.position.x, -192, 192);
+      this.position.z = THREE.MathUtils.clamp(this.position.z, -192, 192);
+
+      const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y + 1.2);
+      if (this.position.y <= groundY) {
+        this.position.y = groundY;
+        this.velocity.y = 0;
+        this.grounded = true;
+      } else {
+        this.grounded = false;
+      }
     }
 
     // Water wading & footsteps

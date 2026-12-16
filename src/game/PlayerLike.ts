@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { AnimPose } from '../entities/ProceduralAnimator';
+import type { HeroCutscenePose } from './HeroRig';
 
 /** Anything the hero can strike: mobs, bosses, sparring dummy, breakable props. */
 export interface CombatTarget {
@@ -54,4 +55,11 @@ export interface StoryPlayer extends PlayerLike {
   equipWeapon(tier: 0 | 1 | 2 | 3): void;
   setWeaponVisible(visible: boolean): void;
   restAtShrine(): void;
+  iFrameTimer: number;
+  /** Prologue cutscene body pose driven by CutsceneDirector. */
+  cutscenePose: HeroCutscenePose;
+  cutscenePoseProgress: number;
+  cutsceneWalkSpeed: number;
+  /** Clamp box while inside the prologue house, null outdoors. */
+  interiorBounds: { minX: number; maxX: number; minZ: number; maxZ: number; floorY: number } | null;
 }

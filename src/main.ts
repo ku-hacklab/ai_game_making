@@ -122,7 +122,11 @@ async function bootstrap(): Promise<void> {
     onNewGame: () => {
       audio.unlock();
       saveSystem.resetForNewGame(true);
+      menus.setPaused(false);
+      engine.paused = false;
       menus.showTitle(false);
+      player.inspectMode = false;
+      overlay.setInspectModeActive(false);
       player.difficulty = saveSystem.current.difficulty;
       player.bossesDefeated = 0;
       player.unlockedIce = false;
@@ -130,7 +134,11 @@ async function bootstrap(): Promise<void> {
       player.unlockedPhoenix = false;
       player.unlockedFlight = false;
       player.unlockedTimeReverse = false;
+      player.cutscenePose = 'none';
+      player.cutsceneWalkSpeed = 0;
+      player.interiorBounds = null;
       player.equipWeapon(0);
+      player.setWeaponVisible(false);
       player.recomputeStats(true);
       interactivity.restoreAll();
       terrain.restoreGashes();
@@ -303,6 +311,11 @@ async function bootstrap(): Promise<void> {
   story.onStoryMorphTarget = (morph) => {
     atmosphere.storyMorphOverride = morph;
   };
+  story.onGrantStarterClub = () => {
+    inventory.equipWeapon('wpn_0_club');
+    player.equipWeapon(0);
+    player.setWeaponVisible(true);
+  };
   story.onSaveProgress = () => {
     const defeated: string[] = [];
     if (bossFrostfang.defeated) defeated.push('boss_frostfang');
@@ -403,8 +416,9 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  player.onMeleeHitCallback = (target, _comboIdx, isHeavy, damage) => {
+  player.onMeleeHitCallback = (target, comboIdx, isHeavy, damage) => {
     hudBridge.meleeHit(damage);
+    story.onMeleeHitTarget(target.id, comboIdx);
     const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
     const wpnCol = player.currentWeapon.trailColor;
     vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
@@ -624,7 +638,7 @@ async function bootstrap(): Promise<void> {
       }
 
       if (!player.inspectMode) {
-        story.update(dt, unscaledDt, holdingRewind);
+        story.update(dt, unscaledDt, holdingRewind, input.keys.has('Space'));
       }
       const activeZone = atmosphere.currentZoneId;
 

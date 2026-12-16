@@ -5,6 +5,8 @@ const { smoothstep, lerp, damp } = T.MathUtils;
 const tau = Math.PI * 2;
 
 export type Human = 'hero_boy' | 'npc_father' | 'npc_mother';
+export type HeroCutscenePose = 'none' | 'lying' | 'getting_up' | 'standing' | 'falling' | 'fallen';
+
 const proportions = {
   hero_boy: { neck: 0.825, upper: [0.127,0.751,0], elbow: [0.27,0.74,0], hand: [0.38,0.738,0] },
   npc_father: { neck: 0.84, upper: [0.15,0.765,-0.04], elbow: [0.27,0.66,-0.04], hand: [0.38,0.61,0.01] },
@@ -290,7 +292,8 @@ export class HeroRig {
       const reach = Math.sqrt(0.41 ** 2 - leg.x ** 2 - leg.z ** 2);
       drop = Math.max(drop, 0.41 - reach);
     }
-    this.hips.position.y = 0.47 - drop + (this.pelvisY - y) / this.scale;
+    this.hips.position.set(0, 0.47 - drop + (this.pelvisY - y) / this.scale, -0.01);
+    this.pose(this.hips, 0, 0, 0);
     const lean = 0.025 + stride * (0.08 + run * 0.15) + this.air * 0.13 +
       this.landing * 0.22 + breath * 0.018;
     this.pose(this.chest, lean, 0.13 * twist, 0.025 * twist);
@@ -357,6 +360,78 @@ export class HeroRig {
     this.blend(right.wrist, weight, 1.45, -0.45, 0.25, 'YZX');
     this.blend(left.arm, weight, -0.65, -0.35, -1.15);
     this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
+  }
+
+  /** Procedural cutscene poses (lying on bed, getting up, falling from blast, unconscious). Zero allocations. */
+  cutscenePose(pose: HeroCutscenePose, progress: number, dt: number): void {
+    this.time += dt;
+    const t = T.MathUtils.clamp(progress, 0, 1);
+    const breath = Math.sin(this.time * 2.1);
+
+    if (pose === 'lying') {
+      this.hips.position.set(0, 0.16, -0.01);
+      this.pose(this.hips, -Math.PI * 0.48, 0, 0);
+      this.pose(this.chest, 0.06 + breath * 0.025, 0, 0);
+      this.pose(this.head, 0.18, Math.sin(this.time * 0.6) * 0.05, 0);
+      for (const { side, arm, elbow, wrist, thigh, knee, ankle } of this.limbs) {
+        this.pose(thigh, 0.05, 0, side * 0.04, 'ZXY');
+        this.pose(knee, 0.12);
+        this.pose(ankle, 0.14, -side * 0.22, 0);
+        this.pose(arm, 0.08, 0, -side * 1.32);
+        this.pose(elbow, 0.55, -side * 0.25, 0, 'YXZ');
+        this.pose(wrist, 0.8, 0, 0, 'YZX');
+      }
+      return;
+    }
+
+    if (pose === 'getting_up') {
+      const sit = smoothstep(t, 0.0, 0.52);
+      const stand = smoothstep(t, 0.46, 1.0);
+      const hipsY = lerp(0.16, 0.47, stand) - Math.sin(stand * Math.PI) * 0.06;
+      const hipsPitch = lerp(-Math.PI * 0.48, -0.14, sit) * (1 - stand);
+      this.hips.position.set(0, hipsY, -0.01);
+      this.pose(this.hips, hipsPitch, 0, 0);
+      this.pose(this.chest, lerp(0.06, 0.34, sit) * (1 - stand * 0.85) + 0.03, 0, 0);
+      this.pose(this.head, lerp(0.18, -0.15, sit) * (1 - stand), 0, 0);
+      const kneeBend = Math.sin(t * Math.PI) * 1.05;
+      const thighPitch = -Math.sin(t * Math.PI) * 0.62;
+      for (const { side, arm, elbow, wrist, thigh, knee, ankle } of this.limbs) {
+        this.pose(thigh, thighPitch, 0, side * 0.04 * (1 - stand), 'ZXY');
+        this.pose(knee, kneeBend);
+        this.pose(ankle, -thighPitch - kneeBend * 0.5, -side * 0.28, 0);
+        // Push off bed with hands while sitting up, then relax to sides
+        const push = Math.sin(sit * Math.PI) * (1 - stand * 0.6);
+        this.pose(arm, lerp(0.08, -0.45, push), 0, -side * lerp(1.32, 1.05, push));
+        this.pose(elbow, 0.62, -side * lerp(0.24, 0.65, push), 0, 'YXZ');
+        this.pose(wrist, 0.82, 0, 0, 'YZX');
+      }
+      return;
+    }
+
+    if (pose === 'falling' || pose === 'fallen') {
+      const f = pose === 'fallen' ? 1 : t;
+      const jolt = smoothstep(f, 0.0, 0.28);
+      const drop = smoothstep(f, 0.22, 1.0);
+      const hipsY = lerp(0.47, 0.14, drop);
+      const hipsPitch = lerp(0, -0.35, jolt) * (1 - drop) + lerp(0, -Math.PI * 0.45, drop);
+      const hipsRoll = lerp(0, 0.54, drop);
+      this.hips.position.set(0, hipsY, -0.01);
+      this.pose(this.hips, hipsPitch, 0, hipsRoll);
+      this.pose(this.chest, lerp(0.04, -0.25, jolt) * (1 - drop) + 0.12 * drop + breath * 0.012, 0.18 * drop, 0.15 * drop);
+      this.pose(this.head, lerp(0, -0.3, jolt) * (1 - drop) + 0.22 * drop, -0.35 * drop, 0.28 * drop);
+      for (const { side, arm, elbow, wrist, thigh, knee, ankle } of this.limbs) {
+        const isRight = side < 0;
+        this.pose(thigh, lerp(0, isRight ? -0.32 : 0.12, drop), 0, side * 0.12 * drop, 'ZXY');
+        this.pose(knee, lerp(0.05, isRight ? 0.68 : 0.28, drop));
+        this.pose(ankle, 0.18 * drop, -side * 0.26, 0);
+        // Arms fly up on shockwave jolt, then splay limp on ground
+        const flail = jolt * (1 - drop * 0.5);
+        this.pose(arm, lerp(0.06, -0.85, flail) + 0.35 * drop, 0, -side * lerp(1.32, 0.72, jolt));
+        this.pose(elbow, 0.55, -side * lerp(0.22, 0.85, flail), 0, 'YXZ');
+        this.pose(wrist, 0.78, 0, 0, 'YZX');
+      }
+      return;
+    }
   }
 
   private blend(bone: T.Bone, weight: number, x: number, y: number, z: number, order: T.EulerOrder = 'XYZ') {
