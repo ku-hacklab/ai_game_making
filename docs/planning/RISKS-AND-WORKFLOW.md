@@ -29,6 +29,8 @@
 Each machine uses its own Bedrock token; agree who touches which folders to avoid conflicts.
 
 ## Git rules
+- Fetch before integrating. Compare the model branch against current main, review its file list, then merge the PR and fast-forward the local checkout.
+- Verify GLB headers, sizes and triangle counts. Vite copies all of `public/models/` even when no model is loaded at runtime.
 - `main` always builds and runs. Short-lived branches or direct small commits; tag `m1`…`m6`, `freeze`, `submit`.
 - Commit messages in English, imperative; AI logs committed with the code they produced.
 - Repo must be **Public**; confirm on GitHub before submitting.

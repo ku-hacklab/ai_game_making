@@ -21,13 +21,13 @@ Token budget (team $100, check `/usage` + team usage page each gate): M0 3% · M
 ---
 
 ## M0 — Setup & asset kickoff (T+0 → +1.5 h)
-- [ ] Confirm theme text → `docs/theme.md`; commit docs (first commit is **after** 09:30)
-- [ ] `npm create vite` TS template, add `three`, `@types/three`; `base: './'`; strict tsconfig; folder tree from the spec (empty modules only where used)
-- [ ] `Engine.ts`: renderer, one sun + shadow, resize loop, F3 FPS stub
+- [x] Confirm theme text → `docs/theme.md`; commit docs (first commit is **after** 09:30)
+- [x] `npm create vite` TS template, add `three`, `@types/three`; `base: './'`; strict tsconfig; folder tree from the spec (empty modules only where used)
+- [x] `Engine.ts`: renderer, one sun + shadow, resize loop, F3 FPS stub
 - [ ] Upload the spinning-cube build to **itch.io** (HTML5, "play in browser") to prove the pipeline now
 - [ ] **Write `docs/planning/ASSET-PLAN.md` prompts and start Tripo generation immediately** (parallel 10 jobs) — generation is the long pole
-- [ ] Decide open decisions in PRD §7
-**Gate:** itch.io link plays the cube; Tripo jobs queued.
+- [ ] Confirm account assignments and hero rig test with the team (PRD §7).
+**Gate:** itch.io link plays the cube; Tripo jobs queued. Record external checks in [the dev log](../dev-log.md). Local builds alone do not prove this gate.
 
 ## M1 — Combat greybox (T+1.5 → +6 h)
 - [ ] `InputManager` (150 ms buffer, pointer lock), `PlayerController` (walk/sprint/dodge i-frames/jump)

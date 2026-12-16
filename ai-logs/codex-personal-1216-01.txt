@@ -1,0 +1,5 @@
+Codex personal | 2026-12-16 | Team03 | sanitized session record (manual export)
+User: อ่านและทำความเข้าใจ repo
+Codex: Reviewed planning, rules and the M0 renderer. Reported the missing assets, logs, original specification and deployment evidence. No code changed in that review.
+User: จัดการทุกอย่างอัพเดท md ทุกอย่าง แล้ว git push  แล้วหลังจากนั้น merge-pr branch 3dmodel ลง main แล้ว push หลังจากนั้นเริ่ม setup core M1 ได้เลย
+Codex: Synced main through afc40c2. Found 3d-model with eight GLBs and no open PR. Updated Markdown guidance, inventory workflow, README and milestone checks. Verified npm ci and npm run build on M0.

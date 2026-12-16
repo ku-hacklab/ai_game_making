@@ -6,10 +6,10 @@ Credits: ~3,200 for the whole team, **no reset**. Costs from the rulebook: HD 15
 One shared style suffix appended to every prompt so the set looks consistent (judged under Visuals & Audio):
 > *"stylized dark-fantasy, painterly hand-painted textures, chunky readable silhouette, warm ember accents, game-ready low-poly (under N tris), single mesh, neutral A-pose / T-pose where a character, no background"*
 
-Record each generation in the table below (prompt, credits, filename, verdict). Re-roll at most **twice** per asset.
+Record each generation in the [asset inventory](../assets.md) (prompt, credits, filename, verdict). Re-roll at most **twice** per asset.
 
 ## Budget model (rough; update with real numbers after the first 3 assets)
-Model with HD + Texture ≈ 25 credits. 12 P0 assets × 25 ≈ 300; allow 3× for rerolls ≈ 900. Rigging only the hero ≈ 20 (+ 20 animation only if the first test is good). That leaves >1,500 for P1 assets. **Credits are not the bottleneck — time and style consistency are.** Avoid Smart Mesh except possibly for Ignis Rex.
+Model with HD + Texture ≈ 25 credits. 14 P0 assets × 25 ≈ 350; allow 3× for rerolls ≈ 1,050. Rigging only the hero ≈ 20 (+ 20 animation only if the first test is good). That leaves >1,500 for P1 assets. **Credits are not the bottleneck — time and style consistency are.** Avoid Smart Mesh except possibly for Ignis Rex.
 
 ## P0 assets (generate first, in this order)
 | # | Key (`public/models/…`) | Tris cap | Notes | Status |
@@ -34,11 +34,10 @@ Model with HD + Texture ≈ 25 credits. 12 P0 assets × 25 ≈ 300; allow 3× fo
 `mob_obsidian_knight`, `env_citadel_gate`, `env_knight_statue`, `env_floating_rock`, `env_tree_deadwood`, `env_village_well` → procedural fallback.
 
 ## Pipeline rules
-- Export GLB → drop into `public/models/` with the exact key name → `AssetManager` auto-normalizes (height, pivot, sRGB).
+- Export GLB → drop into `public/models/` with the exact key name → M2 `AssetManager` will normalize (height, pivot, sRGB).
 - Compress heavy files if load time > ~5 s on itch.io (Draco/meshopt). Keep total build small.
 - If an asset's style clashes, **re-skin with the shared palette in a shader tint** rather than burning credits.
 - Audio is 100% synthesized in Web Audio — no files needed.
 
 ## Generation log
-| Date/time | Asset | Prompt | Credits | Result |
-|---|---|---|---|---|
+Use [docs/assets.md](../assets.md) for prompts, actual credits and results. Budget estimates above are for planning only.

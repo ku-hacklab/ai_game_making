@@ -6,7 +6,7 @@ Plan, scope tiers and milestones: `docs/planning/` (read `PRD.md` + `MILESTONES.
 
 ## What this project is
 A **3D browser game** built for the AI Game Making hackathon (Bangkok Bank × MIT Media Lab).
-The theme is announced 16 Dec 2026 09:30 — record it in `docs/theme.md` and update this file.
+Theme **SAVE THE WORLD** (16 Dec 2026, 09:30 Bangkok). Game **EMBERBOUND: REWIND THE WORLD**. See `docs/theme.md`.
 Judges score: Gameplay & Fun 30%, AI workflow/verification/token efficiency 25%, Theme & Innovation 20%,
 Visuals & Audio cohesion 15%, Technical polish 10%.
 
@@ -30,9 +30,9 @@ Start menu/title screen · clear goal · ≥1 core gameplay loop · meaningful i
 progress / result / game-over · **restart** function · ≥1 playable 3D scene · working audio · no fatal errors.
 Must be understandable in ~30 seconds and run across browsers/laptops.
 
-## Stack (proposed — change only with team agreement, and log it)
-TypeScript + Vite + three.js (or Babylon.js), Rapier for physics if needed, Howler.js for audio.
-3D assets come from **Tripo** (see below), exported as glTF/GLB into `public/assets/`.
+## Stack (current — change only with team agreement, and log it)
+Strict TypeScript + Vite + three.js. Use Web Audio and custom collision for M1 per the dev log.
+3D assets come from **Tripo** (see below), exported as glTF/GLB into `public/models/`.
 Build output must be a static web build that can be zipped to itch.io (relative base path: `base: './'` in Vite).
 
 ## Working style (token budget matters: $100 for the whole team, and token efficiency is scored)
@@ -64,6 +64,7 @@ Shared team account at studio.tripo3d.ai (email + password via organizers' Bitwa
 ## AI logs (mandatory)
 - At the end of **every** session: `/export ai-logs/<tool>-<account>-<MMDD>-<NN>.txt`
   e.g. `claude-kit-1216-01.txt`, `claude-personal-1216-02.txt`, `codex-personal-1216-03.txt`.
+- If the client lacks /export, save a sanitized session transcript with prompts, work performed and verification under the same naming scheme.
 - Run `./scripts/check-logs.sh` (greps for `ABSK`), eyeball personal-account logs for other keys, then commit logs with the code.
 - Idea-only chats (story, concept art) need no log.
 
@@ -74,7 +75,7 @@ docs/                     rules-summary.md, theme.md, dev-log.md, assets.md
 ai-logs/                  exported AI session logs (committed)
 scripts/check-logs.sh     token leak check
 src/                      game code (TS)
-public/assets/            GLB models, audio, textures
+public/models/            GLB models (inventory in docs/assets.md)
 ```
 
 ## Before submitting (17 Dec, aim for 14:00)

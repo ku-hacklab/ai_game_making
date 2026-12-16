@@ -15,7 +15,7 @@ A browser 3D dark-fantasy action boss-rush (20–25 min in the full vision, **8�
 | Technical polish | 10 | Menu, restart, no freeze/error, cross-browser | Title/pause/restart, DRS, error boundary, tested on 2 browsers |
 
 ## 3. Priority tiers (this is the contract)
-**P0 — must ship (a complete game, ≈ Milestones M0–M4).**
+**P0 — must ship (a complete game, M0–M3, then verify in M6).**
 - Title screen (New Game / Continue, difficulty STORY/EMBERBOUND), pause, restart, auto-save
 - Act 0 village (short: walk, parents, sparring tutorial optional → cut to 3 prompts), Cataclysm + wardrobe POV cutscene
 - Player: walk/sprint, dodge with i-frames, 3-hit combo, parry (right-click), stamina, HP, Ember Flask, 150 ms input buffer, third-person camera + lock-on
@@ -44,7 +44,7 @@ A browser 3D dark-fantasy action boss-rush (20–25 min in the full vision, **8�
 ## 4. Explicit simplifications vs the master prompt
 | Master prompt says | We do |
 |---|---|
-| 33 canonical Tripo assets | **P0 set ≈ 12 assets**; everything else uses the procedural fallback the spec already describes |
+| 33 canonical Tripo assets | **P0 set of 14 models in 12 groups**; everything else uses the procedural fallback the spec already describes |
 | 420 × 420 m, 5 zones | Build **Village + Zone 1 + a boss arena for Ignis Rex** first; zones 2–4 as P1/P2 (can be warp-only arenas) |
 | 4 phases in one agent run | **Milestone-gated runs**; each ends with `tsc` + `build` + a manual play check + commit |
 | Full Time Reverse ring buffer | Ending uses a scripted reverse (beam back into mouth + morph wave) first |
@@ -65,7 +65,7 @@ A browser 3D dark-fantasy action boss-rush (20–25 min in the full vision, **8�
 4. `ai-logs/` has one log per session per account; `./scripts/check-logs.sh` clean.
 5. Pitch (5–10 min) rehearsed with fallback gameplay video recorded.
 
-## 7. Open decisions (owner: team, answer before M1)
-- Rapier or custom simple collision? (Recommend: **custom capsule-vs-heightfield + sphere hits**; skip Rapier unless needed. Saves integration time.)
+## 7. Working defaults and team decisions
+- M1 uses custom collision and distance checks. Revisit Rapier only with team agreement.
 - Real animation: Tripo rigging costs 20 credits per model; static models + the procedural animator in the spec is the default. Rig **only the hero** if the first test looks good.
-- Who is on the keyboard for the Kit token vs personal accounts (both need logs).
+- Record the active tool and account for each session. Keep separate Kit and personal logs.
