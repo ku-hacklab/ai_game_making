@@ -188,14 +188,7 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: 8.0, kind: 'sfx', name: 'boss_roar', intensity: 1.2 },
       { t: 8.2, kind: 'trauma', amount: 0.62 },
       { t: 8.4, kind: 'action', name: 'igniteVillage' },
-      {
-        t: 9.8,
-        kind: 'subtitle',
-        speaker: 'Mother',
-        text: 'Stay hidden inside! Your father and I will hold it back!',
-        duration: 3.0,
-        color: '#a8e6ff',
-      },
+      { t: 9.4, kind: 'voice', ids: ['vo_mother_hide'] },
       // Explosion shockwave knocks boy down!
       { t: 13.0, kind: 'sfx', name: 'explosion', intensity: 1.2 },
       { t: 13.0, kind: 'trauma', amount: 1.0 },
@@ -270,14 +263,7 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: 6.2, kind: 'action', name: 'showExteriorHouse' },
       { t: 8.4, kind: 'action', name: 'spawnWisps' },
       { t: 8.4, kind: 'sfx', name: 'wisp_chime', intensity: 1.0 },
-      {
-        t: 9.0,
-        kind: 'subtitle',
-        speaker: 'Golden & Azure Wisps',
-        text: 'Do not lose heart... Follow our light.',
-        duration: 3.2,
-        color: '#ffe09e',
-      },
+      { t: 9.0, kind: 'voice', ids: ['vo_mother_slip', 'vo_father_light'] },
       { t: 10.2, kind: 'action', name: 'wispsLeadToZone1' },
     ],
   };

@@ -463,7 +463,6 @@ async function bootstrap(): Promise<void> {
       inventory.refillFlasks(player.maxFlasks);
       wisps.setObjective(ZONES[2].shrinePos);
       bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 1 });
-      bus.emit('story:subtitle', DIALOGUE.afterBoss1);
       bus.emit('story:objective', { text: 'Unlocked [1] Glacial Sovereign & Frostfang Maul! Head North to Cursed Ancient Forest.' });
       story.onSaveProgress?.();
       return;
@@ -850,6 +849,7 @@ async function bootstrap(): Promise<void> {
       if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
     }
 
+    audio.setZone(atmosphere.currentZoneId);
     hudBridge.setZone(ZONES[atmosphere.currentZoneId].name);
     hudBridge.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
     overlay.update(unscaledDt);

@@ -1,4 +1,5 @@
 import { bus } from '../core/EventBus';
+import { FileAudio, type ManifestTrack } from './FileAudio';
 
 export type MusicState = 'SILENCE' | 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH';
 
@@ -9,8 +10,54 @@ const D_MAJOR_PENT = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739
 const D_MINOR = [146.83, 174.61, 220.0, 261.63, 293.66, 329.63, 349.23, 440.0];
 const D_LYDIAN_CHORD = [146.83, 220.0, 293.66, 369.99, 415.3, 587.33];
 
+/** Synth SFX name → recorded file id in public/audio/audio-manifest.json. */
+const SFX_FILE: Record<string, string> = {
+  hit_wood: 'hit_1',
+  hit_blade: 'hit_2',
+  hit_heavy: 'hit_3',
+  parry_perfect: 'parry',
+  dodge: 'dodge',
+  flask: 'flask',
+  telegraph_gold: 'tell_gold',
+  telegraph_crimson: 'tell_red',
+  telegraph_cyan: 'tell_blue',
+  ice_cast: 'ice_cast',
+  ice_shatter: 'ice_shatter',
+  cleave_focus_start: 'cleave_focus',
+  cleave_line: 'cleave_cut',
+  cleave_rip: 'cleave_collapse',
+  cleave_sheathe: 'cleave_sheath',
+  phoenix_cast: 'inferno',
+  steam_blast: 'steam_blast',
+  wing_unfold: 'wings_open',
+  aerial_dash: 'air_dash',
+  soul_absorb: 'soul_steal',
+  parents_grace: 'grace',
+  ui_rank_up: 'ui_rank_up',
+  ui_confirm: 'ui_confirm',
+  ui_save: 'ui_save',
+  ui_click: 'ui_select',
+};
+
+const BOSS_KEY: Record<string, string> = {
+  boss_frostfang: 'frost',
+  boss_mantis: 'mantis',
+  boss_phoenix: 'phoenix',
+  boss_ignis_rex: 'ignis',
+};
+const BOSS_MUSIC: Record<string, string> = { frost: 'm06', mantis: 'm07', phoenix: 'm08', ignis: 'm10a' };
+const BOSS_ROAR: Record<string, string> = { frost: 'frost_roar', mantis: 'mantis_cry', phoenix: 'phoenix_cry', ignis: 'ignis_roar' };
+const ZONE_MUSIC = ['m03', 'm05', 'm04', 'm05', 'm09'];
+const ZONE_AMB = ['amb_ashes', 'amb_ice', 'amb_forest', 'amb_volcano', 'amb_castle'];
+const PARENT_LINES = new Set([
+  'vo_father_train', 'vo_father_praise', 'vo_mother_flower', 'vo_mother_hide',
+  'vo_mother_shield', 'vo_father_shield', 'vo_father_rewind', 'vo_mother_home',
+]);
+const SPEAKER_COLOR: Record<string, string> = { father: '#ffe09e', mother: '#a8e6ff' };
+
 /**
- * 100% Procedural Web Audio Engine (Zero External Audio Files):
+ * Hybrid Web Audio Engine: recorded music / ambience / SFX / voice from the manifest
+ * (FileAudio), with the original procedural synthesis kept as a per-sound fallback:
  * - Master DynamicsCompressor + Gain + Low-Pass Ducking Filter (for Chrono-Slash Focus)
  * - Strict 24-voice polyphony cap
  * - 5-State Adaptive Soundtrack Sequencer (Peaceful, Exploration, Boss Phase 1, Boss Phase 2/SSS, Ascension/Rebirth)
@@ -32,10 +79,73 @@ export class AudioEngine {
   private stepTimer = 0;
   private unlocked = false;
 
+  private files: FileAudio | null = null;
+  private trackOverride: string | undefined;
+  private boss = '';
+  private bossDeathPlayed = false;
+  private stingerUntil = 0;
+  private deaths = 0;
+  private once = new Set<string>();
+  private lastHurt = 0;
+  private lastRewind = 0;
+
   constructor() {
-    bus.on('audio:music', ({ state, zoneId }) => {
+    // Autoplay policy: the first click/key anywhere (title screen) starts the audio context.
+    const first = () => this.unlock();
+    window.addEventListener('pointerdown', first, { once: true });
+    window.addEventListener('keydown', first, { once: true });
+
+    bus.on('audio:voice', ({ ids, interrupt }) => this.files?.queueVoice(ids, interrupt));
+    bus.on('boss:intro', ({ id }) => {
+      this.boss = BOSS_KEY[id] ?? '';
+      this.bossDeathPlayed = false;
+      if (this.boss === 'ignis') this.voiceOnce('vo_father_ignis');
+    });
+    bus.on('boss:update', ({ hp }) => {
+      if (hp <= 0 && this.boss && !this.bossDeathPlayed) {
+        this.bossDeathPlayed = true;
+        const id = this.boss === 'frost' ? 'frost_death' : this.boss + '_death';
+        this.files?.playSfx(id);
+      }
+    });
+    bus.on('boss:defeated', ({ id }) => {
+      if (BOSS_KEY[id] !== 'ignis' && this.files?.usable) {
+        // Victory sting, then the zone music resumes.
+        this.stingerUntil = performance.now() + 8000;
+        this.files.setMusic('m13', 0.4);
+        setTimeout(() => this.applyFileMix(), 8050);
+      }
+      if (BOSS_KEY[id] === 'frost') this.voiceOnce('vo_mother_first_win');
+      this.boss = '';
+    });
+    bus.on('combat:playerDamaged', () => {
+      const now = performance.now();
+      if (now - this.lastHurt < 350) return;
+      this.lastHurt = now;
+      this.files?.playSfx('player_hurt', 0.9);
+    });
+    bus.on('combat:playerDied', () => {
+      this.deaths++;
+      const n = this.deaths % 4;
+      if (n === 1) bus.emit('audio:voice', { ids: ['vo_mother_respawn'] });
+      else if (n === 3) bus.emit('audio:voice', { ids: ['vo_mother_respawn_2'] });
+    });
+    bus.on('shrine:rested', () => this.voiceOnce('vo_mother_shrine'));
+
+    bus.on('audio:music', ({ state, zoneId, track }) => {
+      if (state === 'BOSS_PHASE_2_SSS' && this.boss === 'mantis') this.voiceOnce('vo_mother_mantis');
+      if (track === 'm01') {
+        // Back to title: clear one-shot state for a fresh run.
+        this.files?.stopVoice();
+        this.once.clear();
+        this.deaths = 0;
+        this.boss = '';
+      }
       this.musicState = state;
+      this.trackOverride = track;
       if (zoneId !== undefined) this.zoneId = zoneId;
+      if (state !== 'EXPLORATION') this.stingerUntil = 0;
+      this.applyFileMix();
       if (this.musicGain && this.ctx) {
         const target = state === 'SILENCE' ? 0.0001 : 0.32;
         this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
@@ -91,6 +201,84 @@ export class AudioEngine {
     for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
 
     this.unlocked = true;
+
+    this.files = new FileAudio(this.ctx, this.duckFilter, (t) => this.showVoiceSubtitle(t));
+    this.applyFileMix();
+    void this.files.init();
+  }
+
+  private voiceOnce(id: string): void {
+    if (this.once.has(id)) return;
+    this.once.add(id);
+    bus.emit('audio:voice', { ids: [id] });
+  }
+
+  private showVoiceSubtitle(t: ManifestTrack): void {
+    if (!t.textEn) return;
+    const who = t.speaker ?? '';
+    bus.emit('story:subtitle', {
+      // After the cataclysm the parents speak as the two wisps; only the climax reveals them.
+      speaker: PARENT_LINES.has(t.id)
+        ? who === 'father' ? 'Father' : 'Mother'
+        : who === 'father' ? 'Gold Wisp' : 'Sky-Blue Wisp',
+      text: t.textEn,
+      duration: Math.max(2.5, t.duration + 0.3),
+      color: SPEAKER_COLOR[who],
+    });
+  }
+
+  /** Called every frame with the zone the player stands in; switches loops only on change. */
+  setZone(zoneId: number): void {
+    if (zoneId === this.zoneId) return;
+    this.zoneId = zoneId;
+    if (this.musicState === 'EXPLORATION' || this.musicState.startsWith('BOSS')) this.applyFileMix();
+  }
+
+  private resolveMusic(): string | null {
+    if (this.trackOverride) return this.trackOverride;
+    switch (this.musicState) {
+      case 'SILENCE':
+        return null;
+      case 'PEACEFUL':
+        return 'm02';
+      case 'EXPLORATION':
+        return ZONE_MUSIC[this.zoneId] ?? 'm05';
+      case 'BOSS_PHASE_1':
+        return BOSS_MUSIC[this.boss] ?? 'm05';
+      case 'BOSS_PHASE_2_SSS':
+        return this.boss === 'ignis' ? 'm10b' : BOSS_MUSIC[this.boss] ?? 'm05';
+      case 'ASCENSION_REBIRTH':
+        return 'm09';
+    }
+    return null;
+  }
+
+  private resolveAmbience(): string[] {
+    if (this.trackOverride === 'm01' || this.trackOverride === 'm12' || this.trackOverride === 'm11') {
+      return this.trackOverride === 'm12' ? ['amb_village'] : [];
+    }
+    switch (this.musicState) {
+      case 'PEACEFUL':
+        return ['amb_village', 'amb_town'];
+      case 'SILENCE':
+        return ['amb_cataclysm'];
+      case 'ASCENSION_REBIRTH':
+        return [];
+      default:
+        return [ZONE_AMB[this.zoneId] ?? 'amb_ashes'];
+    }
+  }
+
+  private applyFileMix(): void {
+    if (!this.files) return;
+    if (performance.now() < this.stingerUntil) return;
+    this.files.setMusic(this.resolveMusic());
+    this.files.setAmbience(this.resolveAmbience());
+  }
+
+  /** True when recorded audio replaced the procedural sequencer. */
+  private get filesActive(): boolean {
+    return !!this.files && !this.files.manifestFailed;
   }
 
   setVolume(v: number): void {
@@ -122,6 +310,7 @@ export class AudioEngine {
 
   update(unscaledDt: number): void {
     if (!this.unlocked || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.filesActive) return;
     const stepInterval =
       this.musicState === 'BOSS_PHASE_2_SSS'
         ? 0.17
@@ -278,6 +467,8 @@ export class AudioEngine {
   playSfx(name: string, intensity = 1.0, pitch = 1.0): void {
     if (!this.unlocked || !this.ctx || !this.sfxGain) return;
     const vol = Math.min(1.2, intensity);
+
+    if (this.files && this.playFileSfx(name, vol, pitch)) return;
 
     switch (name) {
       case 'swing':
@@ -482,5 +673,27 @@ export class AudioEngine {
         this.playTone(680, 'sine', 0.005, 0.08, 0.14 * vol, this.sfxGain, 3200);
         break;
     }
+  }
+
+  /** Play the recorded version of a synth cue; false = not available, synthesise instead. */
+  private playFileSfx(name: string, vol: number, pitch: number): boolean {
+    const f = this.files!;
+    if (name === 'boss_roar') {
+      // Prologue / climax roars belong to Ignis Rex; field roars to the active boss.
+      const id = BOSS_ROAR[this.boss] ?? 'ignis_roar';
+      f.duckMusic(0.5, 2.5);
+      return f.playSfx(id, vol, 1, 1.5);
+    }
+    if (name === 'time_reverse_tick') {
+      const now = performance.now();
+      if (now - this.lastRewind < 2800) return true;
+      this.lastRewind = now;
+      return f.playSfx('time_rewind', vol);
+    }
+    const id = SFX_FILE[name];
+    if (!id) return false;
+    if (name === 'parry_perfect') f.duckHit();
+    const rate = name.startsWith('hit_') ? 0.94 + Math.random() * 0.12 : Math.min(1.3, Math.max(0.8, pitch));
+    return f.playSfx(id, vol, rate);
   }
 }

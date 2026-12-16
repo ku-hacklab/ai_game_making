@@ -6,7 +6,9 @@ export type TelegraphColor = 'GOLD' | 'CRIMSON' | 'CYAN';
 
 export interface EventMap {
   // Audio & Music
-  'audio:music': { state: 'SILENCE' | 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH'; zoneId?: number };
+  'audio:music': { state: 'SILENCE' | 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH'; zoneId?: number; track?: string };
+  /** Queue recorded voice lines (manifest ids); AudioEngine shows their subtitles. */
+  'audio:voice': { ids: string[]; interrupt?: boolean };
   'audio:muffle': { active: boolean; cutoffHz?: number };
   'audio:sfx': {
     name:

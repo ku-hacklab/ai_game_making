@@ -49,7 +49,8 @@ export interface HeroMoveKey {
 export type CutsceneEvent =
   | { t: number; kind: 'subtitle'; speaker?: string; text: string; duration: number; color?: string }
   | { t: number; kind: 'sfx'; name: EventMap['audio:sfx']['name']; intensity?: number; pitch?: number }
-  | { t: number; kind: 'music'; state: EventMap['audio:music']['state']; zoneId?: number }
+  | { t: number; kind: 'music'; state: EventMap['audio:music']['state']; zoneId?: number; track?: string }
+  | { t: number; kind: 'voice'; ids: string[] }
   | { t: number; kind: 'muffle'; active: boolean; cutoffHz?: number }
   | { t: number; kind: 'trauma'; amount: number }
   | { t: number; kind: 'action'; name: string; skipSafe?: boolean };
@@ -261,7 +262,10 @@ export class CutsceneDirector {
           }
           break;
         case 'music':
-          bus.emit('audio:music', { state: ev.state, zoneId: ev.zoneId });
+          bus.emit('audio:music', { state: ev.state, zoneId: ev.zoneId, track: ev.track });
+          break;
+        case 'voice':
+          if (!isSkipping) bus.emit('audio:voice', { ids: ev.ids });
           break;
         case 'muffle':
           bus.emit('audio:muffle', { active: ev.active, cutoffHz: ev.cutoffHz });

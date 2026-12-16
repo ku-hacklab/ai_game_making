@@ -121,12 +121,21 @@ export class InputManager {
           this.pushBuffer('spell3');
         } else if (e.code === 'KeyF') {
           this.pushBuffer('flight');
+        } else if (e.code === 'KeyJ') {
+          // Trackpad-friendly alternates: J attack, K guard/parry, L lock-on.
+          this.pushBuffer('attack');
+        } else if (e.code === 'KeyK') {
+          this.rightMouseDown = true;
+          this.pushBuffer('parry');
+        } else if (e.code === 'KeyL') {
+          this.pushBuffer('lockOn');
         }
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'KeyK') this.rightMouseDown = false;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         this.shiftHeld = false;
       }

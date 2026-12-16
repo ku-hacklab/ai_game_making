@@ -1,5 +1,6 @@
 import { LORE_TIPS } from '../narrative/DialogueScript';
 import { saveSystem } from '../core/SaveSystem';
+import { bus } from '../core/EventBus';
 import type { Quality } from '../core/Engine';
 import type { Difficulty } from '../combat/CombatConstants';
 import { DISCOVERED_GLB_KEYS, PROCEDURAL_FALLBACK_KEYS } from '../core/AssetManifest';
@@ -133,7 +134,28 @@ export class Menus {
     }
 
     opts.append(diffGroup, qualGroup);
-    titleBox.append(btnCol, opts);
+
+    // Quick Play: jump straight to any boss or the finale (full loadout for that point of the story).
+    const quick = document.createElement('div');
+    quick.className = 'eb-panel';
+    quick.style.cssText = 'margin-top:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;max-width:640px;';
+    quick.innerHTML = '<span style="font-size:11px;letter-spacing:0.14em;color:#cbbba0;margin-right:4px;width:100%;text-align:center;">QUICK PLAY · SKIP STRAIGHT TO A FIGHT</span>';
+    const jumps: Array<[string, () => void]> = [
+      ['Boss 1 · Frostfang', () => bus.emit('system:warp', { zoneId: 1 })],
+      ['Boss 2 · Mantis', () => bus.emit('system:warp', { zoneId: 2 })],
+      ['Boss 3 · Phoenix', () => bus.emit('system:warp', { zoneId: 3 })],
+      ['Final · Ignis Rex', () => bus.emit('system:warp', { zoneId: 4 })],
+      ['Finale · Rewind', () => bus.emit('system:triggerClimax', {})],
+    ];
+    for (const [label, go] of jumps) {
+      const b = document.createElement('button');
+      b.className = 'eb-btn secondary';
+      b.style.padding = '6px 10px';
+      b.textContent = label;
+      b.onclick = go;
+      quick.appendChild(b);
+    }
+    titleBox.append(btnCol, opts, quick);
     this.titleEl.appendChild(titleBox);
     root.appendChild(this.titleEl);
 
@@ -174,7 +196,7 @@ export class Menus {
     ctrlRef.style.cssText =
       'font-size:11px;line-height:1.65;color:#b8aa96;background:rgba(0,0,0,0.3);padding:10px 12px;border-radius:3px;border:1px solid rgba(229,185,104,0.18);';
     ctrlRef.innerHTML =
-      `<strong style="color:#ffe09e;">COMBAT:</strong> WASD Move · Shift Dodge/Sprint · Space Jump/Aerial Dash · LMB 3-Hit Combo · RMB Parry/Ward · Tab/MMB Lock-On · Q Flask · I Inventory · E Interact/Absorb<br/>` +
+      `<strong style="color:#ffe09e;">COMBAT:</strong> WASD Move · Shift Dodge/Sprint · Space Jump/Aerial Dash · LMB/J 3-Hit Combo · RMB/K Parry/Ward · Tab/L/MMB Lock-On · Q Flask · I Inventory · E Interact/Absorb<br/>` +
       `<strong style="color:#38e8ff;">POWERS:</strong> [1] Glacial · [2] Dimension Cleave (Drag 1–3 Cuts) · [3] Phoenix · [F] Seraphic Wings · [T] Time Reverse · [R] Restore Scenery<br/>` +
       `<strong style="color:#ff9d5c;">SHOWCASE:</strong> F3 Perf · F5–F8 Boss Warps · F9 Climax & Rebirth · G Free-Fly Inspect`;
     pCard.appendChild(ctrlRef);

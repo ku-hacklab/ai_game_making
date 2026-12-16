@@ -1,6 +1,6 @@
 # EMBERBOUND — Audio Guide (สำหรับ AI และทีมที่เขียนโค้ด)
 
-อัปเดต 16 ธ.ค. 2026 · ไฟล์เสียงครบ 86 ไฟล์ · **ยังไม่มีโค้ดเสียงในเกม**
+อัปเดต 16 ธ.ค. 2026 · ไฟล์เสียงครบ 86 ไฟล์ · **ต่อเข้าเกมแล้ว** (`src/audio/FileAudio.ts` + `AudioEngine.ts`)
 
 ## 1. สรุปสำหรับ AI ที่เพิ่งมาอ่าน
 
@@ -16,7 +16,7 @@
 | บรรยากาศ | 9 | `public/audio/amb/` | เสร็จ |
 | SFX | 42 | `public/audio/sfx/` | เสร็จ |
 | เสียงพูด | 21 | `public/audio/voice/` | เสร็จ |
-| `AudioEngine.ts` | – | `src/audio/` | **ยังไม่ได้ทำ** |
+| `AudioEngine.ts` + `FileAudio.ts` | – | `src/audio/` | เสร็จ (synth เป็น fallback) |
 
 ## 2. กติกาที่ห้ามพลาด
 
@@ -27,7 +27,7 @@
 5. เพลงและบรรยากาศต้องวนด้วย `loopStart` และ `loopEnd` จาก manifest ห้ามใช้แค่ `loop = true` และห้าม crossfade ตรงจุดวน
 6. ห้าม normalize หรือปรับความดังรายไฟล์ ปรับได้ที่ bus เท่านั้น
 7. นามสกุลไฟล์มีทั้ง `.mp3` และ `.wav` ให้ใช้ตาม manifest ห้ามเดา
-8. ไม่อ่านและไม่โหลด `public/audio/music/_original/`
+8. ไฟล์ต้นฉบับย้ายไป `assets-src/audio/music_original/` แล้ว ไม่ถูก ship และห้ามโหลดตอนรัน
 
 ## 3. รูปแบบ manifest
 

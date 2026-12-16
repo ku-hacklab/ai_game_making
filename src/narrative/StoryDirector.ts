@@ -97,6 +97,7 @@ export class StoryDirector {
 
   // Cutscene timers & screen fade
   private stageTimer = 0;
+  private motherFlowerSaid = false;
   private elapsed = 0;
   private screenFadeEl: HTMLElement | null;
   private wardrobeSlatsEl: HTMLElement | null;
@@ -232,7 +233,7 @@ export class StoryDirector {
 
     bus.emit('story:sparringStep', {
       step: 1,
-      text: `TRAINING 1/3 — Left-Click to land a 3-Hit Combo on the Dummy (${Math.min(3, this.comboProgress)}/3)`,
+      text: `TRAINING 1/3 — Left-Click (or J) to land a 3-Hit Combo on the Dummy (${Math.min(3, this.comboProgress)}/3)`,
     });
 
     if (this.comboProgress >= 3) {
@@ -260,7 +261,7 @@ export class StoryDirector {
     bus.emit('story:sparringStep', { step: 0, text: '' });
     bus.emit('story:prompt', { visible: false });
     this.camera.setTitleOrbit(_titleOrbitCenter);
-    bus.emit('audio:music', { state: 'PEACEFUL' });
+    bus.emit('audio:music', { state: 'PEACEFUL', track: 'm01' });
   }
 
   /** Starts (or cleanly restarts) from Scene 1: Morning Wake-Up Cutscene (~8s). */
@@ -269,6 +270,7 @@ export class StoryDirector {
     this.resetPrologueProps(false);
     this.stage = 'PROLOGUE_WAKE_CS';
     this.stageTimer = 0;
+    this.motherFlowerSaid = false;
     this.comboProgress = 0;
     this.fatherAttackKind = 'NONE';
     this.fatherTelegraphMesh.visible = false;
@@ -393,7 +395,7 @@ export class StoryDirector {
     bus.emit('story:objective', { text: 'Train with Father: Land a 3-Hit Combo on the Dummy' });
     bus.emit('story:sparringStep', {
       step: 1,
-      text: 'TRAINING 1/3 — Left-Click to land a 3-Hit Combo on the Dummy (0/3)',
+      text: 'TRAINING 1/3 — Left-Click (or J) to land a 3-Hit Combo on the Dummy (0/3)',
     });
   }
 
@@ -424,16 +426,11 @@ export class StoryDirector {
     this.fatherAttackKind = 'NONE';
     this.fatherAttackTimer = 1.6;
 
-    bus.emit('story:subtitle', {
-      speaker: 'Father',
-      text: 'Do not rush—wait for the golden flash, then parry.',
-      duration: 4.5,
-      color: '#ffe09e',
-    });
+    bus.emit('audio:voice', { ids: ['vo_father_train'], interrupt: true });
     bus.emit('story:objective', { text: 'Train with Father: Right-Click Parry on the Gold flash' });
     bus.emit('story:sparringStep', {
       step: 3,
-      text: 'TRAINING 3/3 — Right-Click to Parry on the GOLDEN signal once',
+      text: 'TRAINING 3/3 — Right-Click (or K) to Parry on the GOLDEN signal once',
     });
   }
 
@@ -446,12 +443,7 @@ export class StoryDirector {
     this.house.setDoorHighlight(true);
 
     bus.emit('story:sparringStep', { step: 0, text: '' });
-    bus.emit('story:subtitle', {
-      speaker: 'Mother',
-      text: 'Come inside for dinner!',
-      duration: 4.5,
-      color: '#a8e6ff',
-    });
+    bus.emit('audio:voice', { ids: ['vo_father_praise'], interrupt: true });
     bus.emit('story:objective', { text: 'Return inside the house' });
   }
 
@@ -704,6 +696,11 @@ export class StoryDirector {
         return true;
       }
       if (this.player.position.distanceTo(this.motherYardPos) < 4.2) {
+        if (!this.motherFlowerSaid) {
+          this.motherFlowerSaid = true;
+          bus.emit('audio:voice', { ids: ['vo_mother_flower'], interrupt: true });
+          return true;
+        }
         bus.emit('story:subtitle', {
           speaker: 'Mother',
           text: 'Go see your father, dear. He is waiting in the yard to teach you.',
@@ -744,7 +741,7 @@ export class StoryDirector {
     this.player.unlockedPhoenix = true;
     this.player.equipWeapon(3);
     bus.emit('story:letterbox', { active: true });
-    bus.emit('story:subtitle', DIALOGUE.wingAwakening);
+    bus.emit('audio:voice', { ids: ['vo_father_wings'], interrupt: true });
     bus.emit('audio:music', { state: 'ASCENSION_REBIRTH' });
     bus.emit('audio:sfx', { name: 'wing_unfold' });
     bus.emit('camera:trauma', { amount: 0.45 });
@@ -802,9 +799,9 @@ export class StoryDirector {
     this.camera.setCutscenePose(_csCamPos, _csCamLook, false);
 
     bus.emit('story:letterbox', { active: true });
-    bus.emit('story:subtitle', DIALOGUE.climaxReveal);
+    bus.emit('audio:voice', { ids: ['vo_mother_shield', 'vo_father_shield', 'vo_father_rewind'], interrupt: true });
     bus.emit('story:prompt', { visible: true, key: 'HOLD T', text: 'TO REWIND THE WORLD', highlight: true });
-    bus.emit('audio:music', { state: 'ASCENSION_REBIRTH' });
+    bus.emit('audio:music', { state: 'ASCENSION_REBIRTH', track: 'm11' });
     bus.emit('audio:sfx', { name: 'boss_roar' });
     bus.emit('camera:trauma', { amount: 0.72 });
   }
@@ -926,7 +923,8 @@ export class StoryDirector {
       this.endingFeathers.push(mesh);
     }
 
-    bus.emit('audio:music', { state: 'PEACEFUL' });
+    bus.emit('audio:music', { state: 'PEACEFUL', track: 'm12' });
+    bus.emit('audio:voice', { ids: ['vo_mother_home'] });
     this.onShowCredits?.(true);
     this.onSaveProgress?.();
   }
