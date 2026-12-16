@@ -1,5 +1,10 @@
 import * as T from 'three';
-import type { Block } from './TestScene';
+
+/** Axis-aligned walkable box (legacy gray-box collision); the world uses floorSampler instead. */
+export interface Block {
+  bounds: T.Box3;
+  ramp: boolean;
+}
 
 const { smoothstep, lerp, damp } = T.MathUtils;
 const tau = Math.PI * 2;

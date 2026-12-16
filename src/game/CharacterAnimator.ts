@@ -4,7 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { HeroRig, type Human } from './HeroRig';
 import { MobRig, mobs, mobTemplate, type MobKind, type MobMotion } from './MobRig';
-import type { Block } from './TestScene';
+import type { Block } from './HeroRig';
 
 const mobActions = ['idle','walk','windup','recover','hit','stagger','frozen','death'] as const;
 export const animations = {

@@ -176,7 +176,8 @@ export class ProjectileSystem {
     for (let i = 0; i < MAX_DYNAMIC_LIGHTS; i++) {
       const pl = new THREE.PointLight(0xff8833, 0, 12, 1.8);
       pl.castShadow = false;
-      pl.visible = false;
+      // Always visible (intensity 0 when idle): toggling visibility changes the scene light
+      // count, which forces every material to recompile its shader mid-fight.
       this.scene.add(pl);
       this.dynLights.push(pl);
     }
@@ -360,7 +361,6 @@ export class ProjectileSystem {
     }
     this.active.length = 0;
     for (let i = 0; i < this.dynLights.length; i++) {
-      this.dynLights[i].visible = false;
       this.dynLights[i].intensity = 0;
     }
   }
@@ -482,12 +482,10 @@ export class ProjectileSystem {
       if (li < this.active.length) {
         const p = this.active[li];
         const spec = PROJECTILE_SPECS[p.kind];
-        pl.visible = true;
         pl.position.copy(p.pos);
         pl.color.setHex(p.reflected ? 0xffd24c : p.telegraph === 'CYAN' ? 0x26f7ff : spec.lightColor);
         pl.intensity = p.reflected ? 4.2 : 2.6;
       } else {
-        pl.visible = false;
         pl.intensity = 0;
       }
     }
