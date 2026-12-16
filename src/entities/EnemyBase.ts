@@ -5,6 +5,7 @@ import type { CombatTarget, PlayerLike } from '../game/PlayerLike';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
+import { BossRig } from './BossRig';
 import { MobAnimator, isMobKind, type EnemyAnimator } from './MobAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
 
@@ -129,7 +130,9 @@ export class EnemyBase implements CombatTarget {
       this.animator = new MobAnimator(cfg.assetKey);
     } else {
       const inst = assets.instantiate(cfg.assetKey);
-      this.animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+      const animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+      animator.limbs = BossRig.attach(cfg.assetKey, inst.root);
+      this.animator = animator;
     }
     this.animator.root.position.copy(this.position);
     scene.add(this.animator.root);

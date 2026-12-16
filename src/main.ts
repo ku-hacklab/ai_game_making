@@ -42,6 +42,13 @@ import { WATERFALL_POS, ZONES } from './world/WorldMapConfig';
 const _camFwd = new THREE.Vector3();
 const _sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
 const _mouseDelta = { x: 0, y: 0 };
+const ZONE_LORE = [
+  'Home, before the ash.',
+  'A frozen river and the drake that guards it.',
+  'An ancient forest, cursed and whispering.',
+  'Stone shards hanging in a broken sky.',
+  'The citadel that floats on embers.',
+];
 
 function showWebGLError(): void {
   const err = document.getElementById('err');
@@ -250,7 +257,7 @@ async function bootstrap(): Promise<void> {
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
   inventory = new Inventory();
-  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr });
+  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr, allBosses });
 
   const syncInventoryToPlayer = () => {
     const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
@@ -459,7 +466,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // F5–F8 Judge Showcase Warps with exact progressive loadout unlocks!
-  bus.on('system:warp', ({ zoneId }) => {
+  bus.on('system:warp', ({ zoneId }) => overlay.transition(ZONES[zoneId].name, ZONE_LORE[zoneId] ?? '', () => {
     audio.unlock();
     menus.showTitle(false);
     menus.setPaused(false);
@@ -488,10 +495,10 @@ async function bootstrap(): Promise<void> {
     wisps.setObjective(targetZone.arenaCenter ?? targetZone.shrinePos);
     bus.emit('story:objective', { text: `SHOWCASE WARP — ${targetZone.name}` });
     saveSystem.save({ shrineZone: zoneId, hasPlayed: true });
-  });
+  }));
 
   // F9 Judge Showcase: Trigger Ignis Rex Parents' Sacrifice Twist & HOLD [T] Chrono Rebirth Ending!
-  bus.on('system:triggerClimax', () => {
+  bus.on('system:triggerClimax', () => overlay.transition('The Last Ember', 'Ignis Rex awaits above the ashes.', () => {
     audio.unlock();
     menus.showTitle(false);
     menus.setPaused(false);
@@ -505,7 +512,7 @@ async function bootstrap(): Promise<void> {
     player.equipWeapon(3);
     bossIgnisRex.positionForClimax();
     story.triggerParentsSacrificeClimax(bossIgnisRex.position);
-  });
+  }));
 
   const toggleWorldInspect = () => {
     if (story.stage === 'TITLE') return;
@@ -603,15 +610,16 @@ async function bootstrap(): Promise<void> {
 
       // Instant Shrine Respawn if hero falls
       if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
-        overlay.fadeFromBlack(1.4);
-        player.restAtShrine();
-        resetAllBosses(false);
-        story.enterJourneyAtZone(saveSystem.current.shrineZone);
+        overlay.transition('Hearthfire Shrine', 'Rise again, Emberbound.', () => {
+          player.restAtShrine();
+          resetAllBosses(false);
+          story.enterJourneyAtZone(saveSystem.current.shrineZone);
         bus.emit('story:subtitle', {
           speaker: 'Hearthfire Shrine',
           text: 'Returned to the Hearthfire. Rise again, Emberbound.',
           duration: 3.0,
           color: '#ff9d5c',
+        });
         });
       }
 

@@ -5,7 +5,7 @@ import type { StoryPlayer, CombatTarget } from '../game/PlayerLike';
 import type { CameraController } from '../combat/CameraController';
 import type { DualWispGuide } from '../entities/DualWispGuide';
 import type { VFXManager } from '../vfx/VFXManager';
-import { ProceduralAnimator } from '../entities/ProceduralAnimator';
+import { NpcAnimator } from '../entities/NpcAnimator';
 import { createSacredRuneMaterial } from '../shaders/SpellShaders';
 import { DIALOGUE } from './DialogueScript';
 import { bus } from '../core/EventBus';
@@ -47,8 +47,8 @@ export class StoryDirector {
 
   // Act 0 Village Cast & Props
   readonly villageCastGroup = new THREE.Group();
-  private motherAnim: ProceduralAnimator | null = null;
-  private fatherAnim: ProceduralAnimator | null = null;
+  private motherAnim: NpcAnimator | null = null;
+  private fatherAnim: NpcAnimator | null = null;
   private wardrobeMesh: THREE.Group | null = null;
   private cataclysmDragon: THREE.Group | null = null;
   private cataclysmFireLight: THREE.PointLight | null = null;
@@ -132,7 +132,7 @@ export class StoryDirector {
     const mY = this.terrain.getTerrainHeight(this.motherPos.x, this.motherPos.z);
     this.motherPos.y = mY;
     const mInst = this.assets.instantiate('npc_mother');
-    this.motherAnim = new ProceduralAnimator(mInst.root, mInst.animations, 1.68);
+    this.motherAnim = new NpcAnimator('npc_mother', mInst.root);
     this.motherAnim.root.position.copy(this.motherPos);
     this.motherAnim.root.rotation.y = 0.45;
     this.villageCastGroup.add(this.motherAnim.root);
@@ -141,7 +141,7 @@ export class StoryDirector {
     const fY = this.terrain.getTerrainHeight(this.fatherPos.x, this.fatherPos.z);
     this.fatherPos.y = fY;
     const fInst = this.assets.instantiate('npc_father');
-    this.fatherAnim = new ProceduralAnimator(fInst.root, fInst.animations, 1.8);
+    this.fatherAnim = new NpcAnimator('npc_father', fInst.root);
     this.fatherAnim.root.position.copy(this.fatherPos);
     this.fatherAnim.root.rotation.y = -0.45;
     const fClub = this.assets.instantiate('wpn_0_club');
@@ -531,8 +531,11 @@ export class StoryDirector {
     this.stageTimer += unscaledDt;
 
     if (this.villageCastGroup.visible) {
-      this.motherAnim?.update(dt, 0, 0);
-      this.fatherAnim?.update(dt, 0, 0);
+      const hero = this.player.position;
+      this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
+      this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
+      this.motherAnim?.update(dt, hero);
+      this.fatherAnim?.update(dt, hero);
     }
 
     switch (this.stage) {

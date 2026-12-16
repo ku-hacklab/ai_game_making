@@ -41,8 +41,6 @@ export class StoryOverlay {
     this.setInspectModeActive(false);
     this.fade.className = 'so-fade';
     root.appendChild(this.fade);
-    bus.on('system:warp', () => this.fadeFromBlack(1.1));
-    bus.on('system:triggerClimax', () => this.fadeFromBlack(0.9));
     this.slice = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.slice.setAttribute('viewBox', '0 0 1000 1000');
     this.slice.setAttribute('preserveAspectRatio', 'none');
@@ -86,6 +84,39 @@ export class StoryOverlay {
       this.banner.children[1].textContent = subtitle;
       show(this.banner, 3, 2.1);
     });
+  }
+
+  private loading = false;
+
+  /**
+   * Loading card between zones: fade the card in, run the heavy swap (teleport, streaming, sky
+   * re-bake) behind it, let a dozen frames settle so first-use shader stalls stay hidden, then dissolve.
+   */
+  transition(title: string, lore: string, work: () => void): void {
+    if (this.loading) return;
+    this.loading = true;
+    const el = this.fade;
+    el.innerHTML = '<div class="so-load"><small>Entering</small><b></b><p></p><i><em></em></i></div>';
+    el.querySelector('b')!.textContent = title;
+    el.querySelector('p')!.textContent = lore;
+    el.classList.add('loading');
+    el.style.transition = 'opacity .25s ease-out';
+    el.style.opacity = '1';
+    const frames = (n: number, done: () => void): void => {
+      if (n <= 0) done();
+      else requestAnimationFrame(() => frames(n - 1, done));
+    };
+    setTimeout(() => {
+      const start = performance.now();
+      work();
+      frames(12, () => {
+        setTimeout(() => {
+          el.style.transition = 'opacity .7s ease-in';
+          el.style.opacity = '0';
+          setTimeout(() => { el.classList.remove('loading'); this.loading = false; }, 700);
+        }, Math.max(0, 1100 - (performance.now() - start)));
+      });
+    }, 280);
   }
 
   /** Zone transition: cut to black, then dissolve back in (hides teleports and respawns). */

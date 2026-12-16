@@ -83,9 +83,10 @@ export class CharacterAnimator {
 
   constructor(readonly model: Human | MobKind, readonly root: T.Group, private blocks: Block[]) {}
 
-  async load() {
+  /** `template` reuses an already-loaded model (e.g. from AssetManager) instead of fetching the GLB again. */
+  async load(preloaded?: T.Object3D) {
     const id = this.model;
-    const gltf = isMob(id) ? null :
+    const gltf = isMob(id) ? null : preloaded ? { scene: preloaded, animations: [] as T.AnimationClip[] } :
       await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/' + id + '.glb');
     const template = gltf ? gltf.scene : await mobTemplate(id as MobKind);
     const clips = gltf?.animations ?? template.animations;
