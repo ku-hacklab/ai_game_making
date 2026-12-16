@@ -8,6 +8,7 @@ export interface MenuCallbacks {
   onNewGame: () => void;
   onContinue: () => void;
   onResume: () => void;
+  onOpenInventory?: () => void;
   onReturnTitle: () => void;
   onEnterFreeRoam: () => void;
   onQualityChange: (q: Quality) => void;
@@ -85,7 +86,7 @@ export class Menus {
 
     const infoBtn = document.createElement('button');
     infoBtn.className = 'eb-btn secondary';
-    infoBtn.textContent = '[I] AI Pipeline & Controls';
+    infoBtn.textContent = '[P] AI Pipeline & Controls';
     infoBtn.onclick = () => this.toggleInfoModal();
 
     btnCol.append(this.continueBtn, newBtn, infoBtn);
@@ -173,9 +174,9 @@ export class Menus {
     ctrlRef.style.cssText =
       'font-size:11px;line-height:1.65;color:#b8aa96;background:rgba(0,0,0,0.3);padding:10px 12px;border-radius:3px;border:1px solid rgba(229,185,104,0.18);';
     ctrlRef.innerHTML =
-      `<strong style="color:#ffe09e;">COMBAT:</strong> WASD Move · Shift Dodge/Sprint · Space Jump/Aerial Dash · LMB 3-Hit Combo · RMB Parry/Ward · Tab/MMB Lock-On · Q Flask · E Interact/Absorb<br/>` +
+      `<strong style="color:#ffe09e;">COMBAT:</strong> WASD Move · Shift Dodge/Sprint · Space Jump/Aerial Dash · LMB 3-Hit Combo · RMB Parry/Ward · Tab/MMB Lock-On · Q Flask · I Inventory · E Interact/Absorb<br/>` +
       `<strong style="color:#38e8ff;">POWERS:</strong> [1] Glacial · [2] Dimension Cleave (Drag 1–3 Cuts) · [3] Phoenix · [F] Seraphic Wings · [T] Time Reverse · [R] Restore Scenery<br/>` +
-      `<strong style="color:#ff9d5c;">SHOWCASE:</strong> F3 Perf · F5–F8 Boss Warps · F9 Climax & Rebirth`;
+      `<strong style="color:#ff9d5c;">SHOWCASE:</strong> F3 Perf · F5–F8 Boss Warps · F9 Climax & Rebirth · G Free-Fly Inspect`;
     pCard.appendChild(ctrlRef);
 
     const pBtns = document.createElement('div');
@@ -184,15 +185,22 @@ export class Menus {
     resBtn.className = 'eb-btn';
     resBtn.textContent = 'Resume';
     resBtn.onclick = () => cb.onResume();
+    const pBagBtn = document.createElement('button');
+    pBagBtn.className = 'eb-btn secondary';
+    pBagBtn.textContent = '[I] Inventory & Equipment';
+    pBagBtn.onclick = () => {
+      this.setPaused(false);
+      cb.onOpenInventory?.();
+    };
     const pInfoBtn = document.createElement('button');
     pInfoBtn.className = 'eb-btn secondary';
-    pInfoBtn.textContent = '[I] AI Pipeline Info';
+    pInfoBtn.textContent = '[P] AI Pipeline Info';
     pInfoBtn.onclick = () => this.toggleInfoModal();
     const titleBtn = document.createElement('button');
     titleBtn.className = 'eb-btn secondary';
     titleBtn.textContent = 'Return to Title';
     titleBtn.onclick = () => cb.onReturnTitle();
-    pBtns.append(resBtn, pInfoBtn, titleBtn);
+    pBtns.append(resBtn, pBagBtn, pInfoBtn, titleBtn);
     pCard.appendChild(pBtns);
     this.pauseEl.appendChild(pCard);
     root.appendChild(this.pauseEl);
@@ -217,7 +225,7 @@ export class Menus {
     const closeInfo = document.createElement('button');
     closeInfo.className = 'eb-btn';
     closeInfo.style.cssText = 'margin-top:18px;width:100%;';
-    closeInfo.textContent = 'Close [I]';
+    closeInfo.textContent = 'Close [P]';
     closeInfo.onclick = () => this.toggleInfoModal(false);
     iCard.appendChild(closeInfo);
     this.infoEl.appendChild(iCard);

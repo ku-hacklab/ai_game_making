@@ -14,6 +14,7 @@ import type { InputManager } from '../core/InputManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
 import { HeroRig } from '../game/HeroRig';
+import { createSlashRibbonMaterial } from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
@@ -70,6 +71,10 @@ export class PlayerController {
   maxFlasks = 3;
   flasks = 3;
 
+  // Buffs & Inventory sync
+  damageMultiplier = 1.0;
+  bonusMaxStamina = 0;
+
   // Unlocks & Weapon
   weaponTier: 0 | 1 | 2 | 3 = 0;
   unlockedIce = false;
@@ -81,6 +86,7 @@ export class PlayerController {
   private wingGroup: THREE.Group | null = null;
   private readonly wingFeathers: THREE.Mesh[] = [];
   private slashArcMesh: THREE.Mesh;
+  private slashArcMat: THREE.ShaderMaterial;
   private slashArcTimer = 0;
 
   // Dodge / Aerial Dash
@@ -160,19 +166,12 @@ export class PlayerController {
       }
     }
 
-    // Weapon swing arc VFX mesh
-    const arcGeo = new THREE.RingGeometry(1.1, 2.75, 22, 1, -Math.PI * 0.45, Math.PI * 0.9);
+    // Sweeping AAA GLSL Crescent Slash Ribbon (wide 1.1m -> 3.65m blazing plasma arc!)
+    const arcGeo = new THREE.RingGeometry(1.1, 3.65, 32, 1, -Math.PI * 0.52, Math.PI * 1.04);
     arcGeo.rotateX(-Math.PI / 2);
-    const arcMat = new THREE.MeshBasicMaterial({
-      color: 0xffd280,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.slashArcMesh = new THREE.Mesh(arcGeo, arcMat);
-    this.slashArcMesh.position.y = 1.05;
+    this.slashArcMat = createSlashRibbonMaterial(0xff9a38);
+    this.slashArcMesh = new THREE.Mesh(arcGeo, this.slashArcMat);
+    this.slashArcMesh.position.y = 1.12;
     this.animator.root.add(this.slashArcMesh);
 
     // Arcane Ward / Parry shield ring
@@ -256,7 +255,8 @@ export class PlayerController {
     } else {
       this.animator.attachWeapon(this.weaponMesh);
     }
-    (this.slashArcMesh.material as THREE.MeshBasicMaterial).color.setHex(spec.trailColor);
+    const ribbonHex = tier === 0 ? 0xff9a38 : tier === 1 ? 0x52e0ff : tier === 2 ? 0xb852ff : 0xffd24c;
+    (this.slashArcMat.uniforms.uColor.value as THREE.Color).setHex(ribbonHex);
   }
 
   setWeaponVisible(visible: boolean): void {
@@ -311,7 +311,7 @@ export class PlayerController {
     const cfg = DIFFICULTY_TABLE[this.difficulty];
     this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss;
     this.maxFlasks = cfg.baseFlasks + this.bossesDefeated;
-    this.maxStamina = cfg.maxStamina;
+    this.maxStamina = cfg.maxStamina + this.bonusMaxStamina;
     this.maxAether = cfg.maxAether;
     if (refill) {
       this.hp = this.maxHp;
@@ -730,7 +730,8 @@ export class PlayerController {
 
     if (this.attackPhase === 'WINDUP' && this.attackTimer >= frame.windup) {
       this.attackPhase = 'ACTIVE';
-      this.slashArcTimer = 0.16;
+      this.slashArcTimer = 0.22;
+      this.slashArcMesh.rotation.y = this.activeSwingStage === 2 ? 1.2 : -1.2;
       // Forward combat lunge
       this.velocity.x += Math.sin(this.yaw) * frame.lungeSpeed;
       this.velocity.z += Math.cos(this.yaw) * frame.lungeSpeed;
@@ -754,7 +755,7 @@ export class PlayerController {
           if (dot < Math.cos(wpn.arcRad * 0.55) && dist > t.radius + 0.8) continue;
         }
         this.hitThisSwing.add(t.id);
-        const dmg = Math.round(wpn.baseDamage * frame.damageMult);
+        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier);
         t.takeDamage(dmg, frame.postureDamage, _toEnemy, frame.knockback, 'melee');
         const cfg = DIFFICULTY_TABLE[this.difficulty];
         this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerHit);
@@ -885,9 +886,9 @@ export class PlayerController {
       if (input.keys.has('KeyC')) this.aerialDashDir.y -= 0.45;
       this.aerialDashDir.normalize();
       this.yaw = Math.atan2(this.aerialDashDir.x, this.aerialDashDir.z);
-      bus.emit('camera:fovSurge', { delta: 14, duration: 0.42 });
-      bus.emit('camera:trauma', { amount: 0.32 });
-      bus.emit('audio:sfx', { name: 'aerial_dash' });
+      bus.emit('camera:fovSurge', { delta: 15, duration: 0.44 });
+      bus.emit('camera:trauma', { amount: 0.42 });
+      bus.emit('audio:sfx', { name: 'sonic_boom' });
       this.addStylePoints('aerial_dash', 16);
       this.onAerialDash?.(this.position, this.aerialDashDir);
     }
@@ -956,15 +957,17 @@ export class PlayerController {
   }
 
   private updateVfxOverlays(dt: number): void {
-    // Slash arc fade
-    const arcMat = this.slashArcMesh.material as THREE.MeshBasicMaterial;
+    // Sweeping GLSL Crescent Slash Ribbon animation
     if (this.slashArcTimer > 0) {
       this.slashArcTimer = Math.max(0, this.slashArcTimer - dt);
-      arcMat.opacity = (this.slashArcTimer / 0.16) * 0.78;
-      this.slashArcMesh.rotation.y += dt * (this.comboStep === 1 ? -14 : 14);
-      this.slashArcMesh.rotation.z = this.comboStep === 0 ? 0.25 : this.comboStep === 1 ? -0.25 : 0;
+      const prog = 1 - this.slashArcTimer / 0.22;
+      this.slashArcMat.uniforms.uProgress.value = prog;
+      this.slashArcMat.uniforms.uOpacity.value = Math.sin(Math.min(1, prog) * Math.PI) * 1.15;
+      this.slashArcMesh.rotation.y += dt * (this.activeSwingStage === 2 ? -18 : 18);
+      this.slashArcMesh.rotation.z = this.activeSwingStage === 1 ? 0.32 : this.activeSwingStage === 2 ? -0.32 : 0.05;
+      this.slashArcMesh.scale.setScalar(this.activeSwingStage === 3 ? 1.32 : 1.05);
     } else {
-      arcMat.opacity = 0;
+      this.slashArcMat.uniforms.uOpacity.value = 0;
     }
 
     // Parry / Ward glow
@@ -986,19 +989,23 @@ export class PlayerController {
     const csMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
     csMat.opacity = this.grounded && !this.inspectMode ? 0.56 : 0.0;
 
-    // Seraphic Wings animation
+    // Seraphic Wings animation: flare wider on acceleration/boost, tuck gracefully during dives!
     if (this.wingGroup) {
       this.wingGroup.visible = this.unlockedFlight;
       if (this.wingGroup.visible) {
         const t = performance.now() * 0.004;
-        const flapAmp = this.flying ? 0.34 : 0.09;
-        const flapSpeed = this.flying ? 2.8 : 0.9;
+        const speedMag = this.velocity.length();
+        const dashFlare = this.aerialDashTimer > 0 ? 0.45 : Math.min(0.28, speedMag * 0.012);
+        const diveTuck = this.flying && this.velocity.y < -3 ? -0.28 : 0;
+        const flapAmp = this.flying ? 0.36 : 0.1;
+        const flapSpeed = this.flying ? 3.2 : 0.95;
         for (let i = 0; i < this.wingFeathers.length; i++) {
           const f = this.wingFeathers[i];
           const side = f.userData.side as number;
           const idx = f.userData.idx as number;
           const baseZ = f.userData.baseRotZ as number;
-          f.rotation.z = baseZ + side * Math.sin(t * flapSpeed - idx * 0.22) * flapAmp;
+          f.rotation.z = baseZ + side * (Math.sin(t * flapSpeed - idx * 0.22) * flapAmp + diveTuck - dashFlare * 0.5);
+          f.scale.setScalar((1.22 - idx * 0.06) * (1 + dashFlare * 0.55));
         }
       }
     }

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 
 /**
- * Single-pass AAA Uber Post-Processing Shader (NaN-proof):
- * - Dimension Cleave Screen-Split (up to 3 screen-space segments displacing UVs 8-18px with RGB chromatic rift)
+ * Single-pass AAA Uber Post-Processing Shader (100% NaN-proof even at Bloom 2.4):
+ * - Radial Screen-Space Shockwave Distortion Ring (uShockCenter, uShockRadius, uShockStrength)
+ * - Anime Radial Speed-Lines at viewport edges (uSpeedLines) for Aerial Dash Surge & Heavy Charges
+ * - Dimension Cleave Reality Split (up to 3 segments displacing screen UVs 12-20px perpendicularly + prismatic RGB rift)
  * - Time Reverse radial clockwork wave distortion + cyan-gold tint
  * - Water Lens Droplets at viewport edges
  * - ACES Filmic tone mapping + Biome color grade + Vignette
  * - Chrono-Slash Focus indigo-silver contrast grade
- * - Sakuga Impact Frame (uBlackoutDip + uImpactInvert high-contrast B&W where cut lines & bright emissives burn through)
+ * - Sakuga Impact Frame (uBlackoutDip + uImpactInvert high-contrast B&W where blazing spell cores & cut lines burn through)
  */
 export const UberPostShader = {
   uniforms: {
@@ -29,6 +31,10 @@ export const UberPostShader = {
     },
     uCutCount: { value: 0 },
     uCutSplitAmount: { value: 0.0 },
+    uShockCenter: { value: new THREE.Vector2(0.5, 0.5) },
+    uShockRadius: { value: 0.0 },
+    uShockStrength: { value: 0.0 },
+    uSpeedLines: { value: 0.0 },
     uTimeReverse: { value: 0.0 },
     uWaterDrops: { value: 0.0 },
     uDamageFlash: { value: 0.0 },
@@ -58,6 +64,10 @@ export const UberPostShader = {
     uniform vec4 uCutLines[3];
     uniform int uCutCount;
     uniform float uCutSplitAmount;
+    uniform vec2 uShockCenter;
+    uniform float uShockRadius;
+    uniform float uShockStrength;
+    uniform float uSpeedLines;
     uniform float uTimeReverse;
     uniform float uWaterDrops;
     uniform float uDamageFlash;
@@ -86,18 +96,31 @@ export const UberPostShader = {
       vec2 res = max(uResolution, vec2(1.0));
       vec2 aspect = vec2(res.x / res.y, 1.0);
 
-      // 1. Time Reverse radial clockwork wave distortion
+      // 1. Radial Screen-Space Shockwave Distortion Ring (Visceral Impact Director)
+      vec2 shockOffset = vec2(0.0);
+      float shockBand = 0.0;
+      if (uShockStrength > 0.001) {
+        vec2 sc = (uv - uShockCenter) * aspect;
+        float distS = length(sc);
+        float delta = (distS - uShockRadius) * 14.0;
+        shockBand = exp(-(delta * delta)) * uShockStrength;
+        vec2 dirS = sc / max(distS, 0.0001);
+        shockOffset = (dirS * shockBand * 0.048) / aspect;
+        uv -= shockOffset;
+      }
+
+      // 2. Time Reverse radial clockwork wave distortion
       if (uTimeReverse > 0.001) {
         vec2 c = (uv - 0.5) * aspect;
         float r = length(c);
         float ang = atan(c.y, c.x);
-        float ripple = sin(r * 28.0 + uTime * 16.0) * 0.006 * uTimeReverse;
-        float gears = sin(ang * 12.0 - uTime * 5.0) * 0.002 * uTimeReverse;
+        float ripple = sin(r * 28.0 + uTime * 16.0) * 0.007 * uTimeReverse;
+        float gears = sin(ang * 12.0 - uTime * 5.0) * 0.0025 * uTimeReverse;
         vec2 dir = c / max(r, 0.0001);
         uv += (dir * (ripple + gears)) / aspect;
       }
 
-      // 2. Water Lens Droplets at viewport edges
+      // 3. Water Lens Droplets at viewport edges
       float dropSpec = 0.0;
       if (uWaterDrops > 0.001) {
         vec2 centered = uv - 0.5;
@@ -115,7 +138,7 @@ export const UberPostShader = {
         dropSpec = smoothstep(dropR * 0.65, dropR * 0.15, length((local - offset) - vec2(-0.04, 0.05))) * inside;
       }
 
-      // 3. Dimension Cleave Screen-Split & Prismatic Seam Glow
+      // 4. Dimension Cleave Viewport Reality Split (12-20px perpendicular UV shift + blazing rift seams)
       vec2 splitOffset = vec2(0.0);
       float cutGlow = 0.0;
       float cutCore = 0.0;
@@ -133,22 +156,22 @@ export const UberPostShader = {
           vec2 closest = p1 + dir * along;
           float distSeg = length((uv - closest) * aspect);
           float signedSide = sign(dot(rel, perp) + 0.00001);
-          // Physically displace 8-18px perpendicularly on opposite sides of cut line
-          float pxShift = (14.0 * uCutSplitAmount) / res.x;
-          float falloff = smoothstep(0.45, 0.0, distSeg);
-          splitOffset += perp * signedSide * pxShift * (0.4 + 0.6 * falloff);
-          cutGlow += exp(-distSeg * 58.0) * uCutSplitAmount;
-          cutCore += exp(-distSeg * 240.0) * uCutSplitAmount;
+          float pxShift = (18.0 * uCutSplitAmount) / res.x;
+          float falloff = smoothstep(0.55, 0.0, distSeg);
+          splitOffset += perp * signedSide * pxShift * (0.45 + 0.55 * falloff);
+          cutGlow += exp(-distSeg * 48.0) * uCutSplitAmount;
+          cutCore += exp(-distSeg * 220.0) * uCutSplitAmount;
         }
       }
 
       vec2 sampleUv = clamp(uv + splitOffset, vec2(0.001), vec2(0.999));
 
-      // Chromatic aberration along cleave split or time reverse
-      float chroma = length(splitOffset) * 1.45 + uTimeReverse * 0.0035;
+      // Prismatic RGB Chromatic Aberration along cleave split, shockwave ring, speed-lines, or time reverse
+      float chroma = length(splitOffset) * 1.85 + shockBand * 0.014 + uSpeedLines * 0.004 + uTimeReverse * 0.0038;
       vec3 col;
       if (chroma > 0.0004) {
-        vec2 chDir = normalize(splitOffset + vec2(0.0001, 0.0)) * chroma;
+        vec2 baseDir = length(splitOffset) > 0.0001 ? splitOffset : (uv - uShockCenter + vec2(0.0001, 0.0));
+        vec2 chDir = normalize(baseDir + vec2(0.00001, 0.0)) * chroma;
         col.r = texture2D(tDiffuse, clamp(sampleUv + chDir, vec2(0.001), vec2(0.999))).r;
         col.g = texture2D(tDiffuse, sampleUv).g;
         col.b = texture2D(tDiffuse, clamp(sampleUv - chDir, vec2(0.001), vec2(0.999))).b;
@@ -156,50 +179,65 @@ export const UberPostShader = {
         col = texture2D(tDiffuse, sampleUv).rgb;
       }
 
-      // Guard against any upstream NaN
       col = max(col, vec3(0.0));
 
-      // 4. Exposure + Biome Tint + ACES Filmic
+      // 5. Exposure + Biome Tint + ACES Filmic
       col *= uExposure * uBiomeTint;
       col = acesFilm(col);
 
-      // 5. Chrono-Slash Focus grade (indigo-silver anime rim contrast)
+      // 6. Chrono-Slash Focus grade (dramatic indigo-silver sakuga rim contrast)
       if (uSlashFocus > 0.001) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
-        vec3 indigo = mix(vec3(lum * 0.65, lum * 0.78, lum * 1.15), col, 0.35);
-        indigo = pow(max(indigo, vec3(0.0001)), vec3(1.18)) * 1.12;
+        vec3 indigo = mix(vec3(lum * 0.58, lum * 0.72, lum * 1.18), col, 0.3);
+        indigo = pow(max(indigo, vec3(0.0001)), vec3(1.22)) * 1.14;
         col = mix(col, indigo, uSlashFocus);
       }
 
-      // 6. Time Reverse cyan-gold tint
+      // 7. Time Reverse cyan-gold tint
       if (uTimeReverse > 0.001) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         vec3 chronoTint = mix(vec3(0.18, 0.78, 0.95), vec3(1.0, 0.82, 0.38), smoothstep(0.35, 0.85, lum));
-        col = mix(col, col * 0.45 + chronoTint * (0.25 + lum * 0.65), uTimeReverse * 0.68);
+        col = mix(col, col * 0.42 + chronoTint * (0.28 + lum * 0.68), uTimeReverse * 0.72);
       }
 
-      // 7. Blazing Dimension Cleave cut-line seam overlay
+      // 8. Radial shockwave bright luminous edge rim
+      if (shockBand > 0.001) {
+        col += vec3(0.65, 0.9, 1.15) * shockBand * 0.32;
+      }
+
+      // 9. Blazing Dimension Cleave cut-line plasma seam overlay
       if (cutGlow > 0.001) {
-        vec3 riftCol = mix(vec3(0.15, 0.94, 1.0), vec3(1.0, 0.16, 0.38), clamp(cutGlow * 0.6, 0.0, 1.0));
-        col += riftCol * cutGlow * 1.35 + vec3(1.0, 0.98, 1.0) * cutCore * 2.2;
+        vec3 riftCol = mix(vec3(0.15, 0.95, 1.0), vec3(1.0, 0.14, 0.4), clamp(cutGlow * 0.65, 0.0, 1.0));
+        col += riftCol * cutGlow * 1.65 + vec3(1.0, 0.98, 1.0) * cutCore * 2.6;
       }
 
-      // 8. Water droplet specular highlight
+      // 10. Anime Radial Speed-Lines at viewport edges (Aerial Dash Surge & heavy impact bursts!)
+      if (uSpeedLines > 0.001) {
+        vec2 sc = (vUv - 0.5) * aspect;
+        float r = length(sc);
+        float ang = atan(sc.y, sc.x);
+        float rayA = sin(ang * 46.0 + uTime * 22.0) * sin(ang * 23.0 - uTime * 14.0);
+        float streak = smoothstep(0.58, 0.96, rayA * 0.5 + 0.5);
+        float edge = smoothstep(0.28, 0.68, r);
+        col += vec3(0.75, 0.94, 1.0) * streak * edge * uSpeedLines * 0.78;
+      }
+
+      // 11. Water droplet specular highlight
       col += vec3(0.75, 0.9, 1.0) * dropSpec * 0.45;
 
-      // 9. Sakuga Impact Frame (B&W inverted high-contrast with blazing cut lines & emissives burning through)
+      // 12. High-Contrast Anime Sakuga Impact Frame (B&W ink contrast where ONLY blazing spell cores & cut lines burn through!)
       if (uImpactInvert > 0.001) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
-        float bw = step(0.42, 1.0 - lum);
-        vec3 impactCol = vec3(bw);
-        // Preserve blazing emissives and cut lines
-        float hot = smoothstep(0.82, 1.15, max(col.r, max(col.g, col.b)));
-        impactCol = mix(impactCol, vec3(0.2, 0.95, 1.0) * 1.5, clamp(cutGlow + hot * 0.65, 0.0, 1.0));
-        impactCol += vec3(1.0, 0.2, 0.42) * cutCore * 2.0;
+        float ink = smoothstep(0.32, 0.58, 1.0 - lum);
+        vec3 impactCol = vec3(ink);
+        float maxCh = max(col.r, max(col.g, col.b));
+        float hotSpellCore = smoothstep(0.76, 1.05, maxCh);
+        impactCol = mix(impactCol, col * 1.65, clamp(hotSpellCore * 0.85, 0.0, 1.0));
+        impactCol += vec3(0.2, 0.95, 1.0) * cutGlow * 1.7 + vec3(1.0, 0.2, 0.45) * cutCore * 2.4;
         col = mix(col, impactCol, uImpactInvert);
       }
 
-      // 10. Vignette + Damage / Parents' Grace flashes
+      // 13. Vignette + Damage / Parents' Grace flashes
       vec2 vPos = (vUv - 0.5) * 2.0;
       float vig = clamp(1.0 - dot(vPos, vPos) * uVignette * 0.55, 0.15, 1.0);
       col *= vig;
@@ -211,7 +249,7 @@ export const UberPostShader = {
         col = mix(col, vec3(1.0, 0.9, 0.55), uGraceFlash * 0.55);
       }
 
-      // 11. Instant Blackout Dip (0..45ms pre-impact sakuga punch)
+      // 14. Instant Millisecond Blackout Dip (0..40ms pre-impact sakuga punch)
       col *= (1.0 - clamp(uBlackoutDip, 0.0, 0.98));
 
       // Gamma encode to sRGB

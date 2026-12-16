@@ -77,7 +77,7 @@ export class InputManager {
         this.onTogglePause?.();
         return;
       }
-      if (e.code === 'KeyI' && !e.repeat) {
+      if (e.code === 'KeyP' && !e.repeat) {
         this.onToggleInfoModal?.();
         return;
       }

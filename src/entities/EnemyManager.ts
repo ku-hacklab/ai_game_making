@@ -199,12 +199,16 @@ export class EnemyManager {
           }
         }
       } else {
-        // Reflected projectile slams into original caster for heavy stun & Posture break!
+        // Roaring golden plasma comet tail trailing reflected Baseball Parry projectile!
+        this.vfx.spawnSparks(p.pos, 0xffd24c, 4, 7, 1.15, 0.32, 0);
+        // Reflected projectile slams into original caster for heavy stun, Impact Frame & Posture break!
         const distOwner = p.pos.distanceTo(p.owner.position.clone().add(new THREE.Vector3(0, p.owner.height * 0.5, 0)));
-        if (p.owner.alive && distOwner < p.owner.radius + p.radius + 1.2) {
-          p.owner.takeDamage(Math.max(48, p.damage * 2), 90, p.vel.clone().normalize(), 8, 'parry_reflect');
-          this.vfx.spawnBurst(p.pos, 0xffd24c, 22, 11, 0.65, 0.5, -12);
-          bus.emit('audio:sfx', { name: 'hit_heavy' });
+        if (p.owner.alive && distOwner < p.owner.radius + p.radius + 1.5) {
+          p.owner.takeDamage(Math.max(54, p.damage * 2.2), 100, p.vel.clone().normalize(), 10, 'parry_reflect');
+          this.vfx.spawnSparks(p.pos, 0xffe066, 55, 19, 1.4, 0.6, -14);
+          this.vfx.spawnRing(p.pos, 0xffd24c, 1.0, 14.0, 0.45);
+          this.vfx.flashSpellLight(p.pos, 0xffd24c, 34, 48, 0.5);
+          this.vfx.triggerImpact('HEAVY', p.pos);
           remove = true;
         }
       }

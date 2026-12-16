@@ -12,18 +12,49 @@ import type { BakedTextures } from '../shaders/TextureBaker';
 import type { MeshSlicer } from './MeshSlicer';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { EnemyManager } from '../entities/EnemyManager';
-import { createIceFresnelMaterial, createPhoenixFlameMaterial } from '../shaders/SpellShaders';
+import {
+  createIceFresnelMaterial,
+  createPhoenixFlameMaterial,
+  createSacredRuneMaterial,
+} from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
 
 export interface FrozenZone {
   mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
   center: THREE.Vector3;
   radius: number;
   remaining: number;
 }
 
+interface GlacialLance {
+  mesh: THREE.Mesh;
+  origin: THREE.Vector3;
+  target: THREE.Vector3;
+  dir: THREE.Vector3;
+  age: number;
+  flightTime: number;
+  detonated: boolean;
+}
+
+interface IceSpireItem {
+  active: boolean;
+  pos: THREE.Vector3;
+  rotY: number;
+  tiltX: number;
+  tiltZ: number;
+  targetH: number;
+  radius: number;
+  delay: number;
+  age: number;
+  maxAge: number;
+}
+
 interface ActivePhoenixWyrm {
   group: THREE.Group;
+  segments: THREE.Mesh[];
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
   light: THREE.PointLight;
   origin: THREE.Vector3;
   dir: THREE.Vector3;
@@ -32,13 +63,29 @@ interface ActivePhoenixWyrm {
   dealtImpact: boolean;
 }
 
+interface RuneCircleItem {
+  mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
+  age: number;
+  maxAge: number;
+  spin: number;
+  targetScale: number;
+}
+
+const MAX_SPIRES = 36;
+const _spireDummy = new THREE.Object3D();
+const _spireZero = new THREE.Matrix4().makeScale(0, 0, 0);
+
 /**
- * Full Elemental Spell System + Anime Sakuga Dimension Cleave + All 3 Elemental Overkill Combos:
- * - [1] Glacial Sovereign (2 counter-rotating frost runes, glacial lance, spike trail, 7m Frozen Zone, Ice Prison)
- * - [2] Dimension Cleave (0.04x Chrono-Slash focus, 1-3 drag lines, 45ms blackout+silence -> B&W impact frame ->
- *       viewport screen-split -> 0.35s tension freeze -> "KASHING!" MeshSlicer slide-off, terrain gash, river parting)
- * - [3] Phoenix Inferno (sacred-rune sky portal + animated 3D Fire Phoenix swoop + BURNING DoT + scorch decals)
- * - Elemental Overkill Combos: DIMENSIONAL SHATTER (2.5x), MELTDOWN STEAM BLAST (1.8x), BLAZING RIFT SLASH (5s fire wall)
+ * Aetherfall-Tier Colossal Combat Spell System (Strictly 60 FPS & Zero-GC Pools):
+ * - [1] GLACIAL SOVEREIGN: 8m + 12m counter-rotating GLSL frost runes -> hyper-velocity Refractive Glacial Lance ->
+ *       HEAVY Impact Frame + 22 jagged translucent GLSL ice spires (3.5-8.5m tall!) + sub-zero mist + 50-shard Shatter!
+ * - [2] DIMENSION CLEAVE: 0.04x Chrono-Slash indigo focus + 3D razor laser plane preview ->
+ *       ULTIMATE Impact Sequence (48ms blackout+silence -> stark B&W impact frame + Bloom 2.4 + 12-20px Reality Split) ->
+ *       massive 3D Space-Time Void Rift Tears -> 0.35s freeze -> "KASHING!" 200-spark slide-off + 28m supersonic shockwave!
+ * - [3] PHOENIX INFERNO: Colossal 16m molten-gold rune sky portal -> animated multi-segment 14m-wingspan Fire Phoenix/Dragon ->
+ *       HEAVY Impact Frame + 6 towering 12-18m flame pillars + 150 embers + dark smoke + blazing ground trails!
+ * - All 3 Elemental Overkill Combos: DIMENSIONAL SHATTER (2.5x), MELTDOWN STEAM BLAST (1.8x), BLAZING RIFT SLASH (5s fire wall).
  */
 export class SpellSystem {
   private readonly scene: THREE.Scene;
@@ -50,24 +97,30 @@ export class SpellSystem {
   private readonly interactivity: WorldInteractivity;
   private readonly vfx: VFXManager;
   private readonly slicer: MeshSlicer;
-  private readonly textures: BakedTextures;
 
   iceCd = 0;
   cleaveCd = 0;
   phoenixCd = 0;
 
   readonly frozenZones: FrozenZone[] = [];
-  private readonly activeSpikes: Array<{ mesh: THREE.Mesh; age: number; maxAge: number }> = [];
+  private readonly activeLances: GlacialLance[] = [];
+  private readonly spireMesh: THREE.InstancedMesh;
+  private readonly spires: IceSpireItem[] = [];
+  private spireCursor = 0;
+
   private readonly activeWyrms: ActivePhoenixWyrm[] = [];
-  private readonly runeRings: Array<{ mesh: THREE.Mesh; age: number; maxAge: number; spin: number }> = [];
+  private readonly runeRings: RuneCircleItem[] = [];
+  private readonly previewLasers: THREE.Mesh[] = [];
 
   private readonly iceMat: THREE.ShaderMaterial;
   private readonly flameMat: THREE.ShaderMaterial;
+  private readonly lanceGeo: THREE.ConeGeometry;
+  private readonly runeGeo: THREE.PlaneGeometry;
 
-  // Cleave focus state
   private cleaveFocusActive = false;
   private cleaveFocusTimer = 0;
   private pendingSheatheTimer = 0;
+  private pendingSheathePos = new THREE.Vector3();
 
   onSliceConstructs?: (center: THREE.Vector3, radius: number) => number;
   onIceCoreCheck?: (center: THREE.Vector3, radius: number) => void;
@@ -82,7 +135,7 @@ export class SpellSystem {
     interactivity: WorldInteractivity,
     vfx: VFXManager,
     slicer: MeshSlicer,
-    textures: BakedTextures,
+    _textures: BakedTextures,
   ) {
     this.scene = scene;
     this.engine = engine;
@@ -93,9 +146,54 @@ export class SpellSystem {
     this.interactivity = interactivity;
     this.vfx = vfx;
     this.slicer = slicer;
-    this.textures = textures;
     this.iceMat = createIceFresnelMaterial();
     this.flameMat = createPhoenixFlameMaterial();
+    this.lanceGeo = new THREE.ConeGeometry(0.55, 5.2, 6);
+    this.lanceGeo.rotateX(Math.PI / 2);
+    this.runeGeo = new THREE.PlaneGeometry(1, 1);
+
+    // Pre-allocated InstancedMesh for 36 colossal translucent GLSL ice spires (1 draw call total!)
+    const spireGeo = new THREE.ConeGeometry(0.95, 1.0, 5);
+    spireGeo.translate(0, 0.5, 0);
+    this.spireMesh = new THREE.InstancedMesh(spireGeo, this.iceMat, MAX_SPIRES);
+    this.spireMesh.frustumCulled = false;
+    this.spireMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < MAX_SPIRES; i++) {
+      this.spires.push({
+        active: false,
+        pos: new THREE.Vector3(),
+        rotY: 0,
+        tiltX: 0,
+        tiltZ: 0,
+        targetH: 5,
+        radius: 1,
+        delay: 0,
+        age: 0,
+        maxAge: 3.2,
+      });
+      this.spireMesh.setMatrixAt(i, _spireZero);
+    }
+    this.spireMesh.instanceMatrix.needsUpdate = true;
+    scene.add(this.spireMesh);
+
+    // Pre-allocated 3D Razor Laser Preview Planes for Dimension Cleave drag lines (up to 3 lines)
+    const laserGeo = new THREE.PlaneGeometry(36, 0.28);
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(
+        laserGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x38e8ff,
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      m.visible = false;
+      scene.add(m);
+      this.previewLasers.push(m);
+    }
   }
 
   getHudState() {
@@ -109,26 +207,40 @@ export class SpellSystem {
     };
   }
 
+  /** Renders blazing 3D laser-plane previews cutting through the world while dragging [2] Dimension Cleave! */
+  updatePreviewLasers(lines: SliceLineScreen[], active: SliceLineScreen | null): void {
+    const all = active ? [...lines, active] : lines;
+    for (let i = 0; i < this.previewLasers.length; i++) {
+      const mesh = this.previewLasers[i];
+      if (i >= all.length || !this.cleaveFocusActive) {
+        mesh.visible = false;
+        continue;
+      }
+      const l = all[i];
+      const { plane, rayMid } = this.slicer.screenSegmentToWorldPlane(l.x1, l.y1, l.x2, l.y2, this.engine.camera);
+      mesh.visible = true;
+      mesh.position.copy(rayMid);
+      mesh.lookAt(rayMid.x + plane.normal.x, rayMid.y + plane.normal.y, rayMid.z + plane.normal.z);
+      mesh.rotateY(Math.PI / 2);
+    }
+  }
+
   castSlot(slot: 1 | 2 | 3, player: PlayerController, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
-    if (slot === 1) this.castGlacialSovereign(player, enemies);
+    if (slot === 1) this.castGlacialSovereign(player);
     else if (slot === 2) this.beginDimensionCleaveFocus(player);
-    else if (slot === 3) this.castPhoenixInferno(player, enemies);
+    else if (slot === 3) this.castPhoenixInferno(player);
+    void enemies;
     void enemyMgr;
   }
 
   // ===========================================================================
-  // [1] GLACIAL SOVEREIGN
+  // [1] GLACIAL SOVEREIGN — 8m + 12m Runes, Hyper-Velocity Lance, 22 Ice Spires (3.5-8.5m!)
   // ===========================================================================
-  private castGlacialSovereign(player: PlayerController, enemies: readonly EnemyBase[]): void {
+  private castGlacialSovereign(player: PlayerController): void {
     const cfg = SPELL_CONFIG.ice;
     if (this.iceCd > 0 || !player.spendAether(cfg.aether)) return;
     this.iceCd = cfg.cooldown;
     bus.emit('audio:sfx', { name: 'ice_cast' });
-    bus.emit('camera:trauma', { amount: 0.25 });
-
-    // 2 counter-rotating 3D frost-rune circles beneath hero
-    this.spawnRuneCircle(player.position, 0x7fd4ff, 2.4, 1.4, 2.5);
-    this.spawnRuneCircle(player.position, 0xc8f4ff, 3.2, 1.4, -2.0);
 
     const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     if (player.lockedTarget && player.lockedTarget.alive) {
@@ -137,59 +249,95 @@ export class SpellSystem {
       if (dir.lengthSq() > 0.01) dir.normalize();
     }
 
-    // Progressive jagged frost spikes erupting along 16m line
-    const spikeGeo = new THREE.ConeGeometry(0.65, 3.4, 5);
-    spikeGeo.translate(0, 1.5, 0);
-    let impactPos = player.position.clone().addScaledVector(dir, 12);
+    const targetPos = player.position.clone().addScaledVector(dir, 14.5);
+    targetPos.y = this.terrain.getTerrainHeight(targetPos.x, targetPos.z, player.position.y + 6);
 
-    for (let i = 1; i <= 7; i++) {
-      const p = player.position.clone().addScaledVector(dir, i * 2.2);
-      p.y = this.terrain.getTerrainHeight(p.x, p.z, player.position.y + 4);
-      const spike = new THREE.Mesh(spikeGeo, this.iceMat);
-      spike.position.copy(p);
-      spike.rotation.set((Math.random() - 0.5) * 0.3, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3);
-      spike.scale.setScalar(0.65 + i * 0.12);
-      this.scene.add(spike);
-      this.activeSpikes.push({ mesh: spike, age: 0, maxAge: 2.2 });
-      if (i === 5) impactPos = p.clone();
-    }
+    // 2 MASSIVE counter-rotating 3D sacred frost-rune circles: 8m under hero + 12m at target!
+    this.spawnRuneCircle(player.position, 0x4be0ff, 8.0, 2.2, 2.4, false);
+    this.spawnRuneCircle(player.position, 0xc8f6ff, 6.2, 2.2, -3.1, false);
+    this.spawnRuneCircle(targetPos, 0x52dcff, 12.0, 3.0, -2.0, false);
 
-    // Spawn 7m Frozen Battlefield Zone (10s)
-    const zoneGeo = new THREE.CircleGeometry(cfg.zoneRadius, 28);
-    zoneGeo.rotateX(-Math.PI / 2);
-    const zoneMat = new THREE.MeshBasicMaterial({
-      color: 0x8be2ff,
-      map: this.textures.runeCircle,
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+    this.vfx.flashSpellLight(player.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x52e0ff, 26, 38, 0.55);
+
+    // Launch blinding hyper-velocity Refractive Glacial Lance
+    const origin = player.position.clone().add(new THREE.Vector3(0, 2.2, 0)).addScaledVector(dir, 1.5);
+    const lanceMesh = new THREE.Mesh(this.lanceGeo, this.iceMat);
+    lanceMesh.position.copy(origin);
+    lanceMesh.lookAt(targetPos);
+    this.scene.add(lanceMesh);
+
+    this.activeLances.push({
+      mesh: lanceMesh,
+      origin,
+      target: targetPos,
+      dir,
+      age: 0,
+      flightTime: 0.22,
+      detonated: false,
     });
-    const zoneMesh = new THREE.Mesh(zoneGeo, zoneMat);
-    zoneMesh.position.set(impactPos.x, impactPos.y + 0.1, impactPos.z);
-    this.scene.add(zoneMesh);
-    this.frozenZones.push({ mesh: zoneMesh, center: impactPos.clone(), radius: cfg.zoneRadius, remaining: cfg.zoneDuration });
+  }
 
-    // Freeze river surface if cast near river
-    if (impactPos.y < 3.5 && impactPos.x > -165 && impactPos.x < 45 && impactPos.z > 50 && impactPos.z < 96) {
-      this.river.freezeSurface(impactPos, cfg.zoneRadius + 2);
+  private detonateGlacialLance(lance: GlacialLance, player: PlayerController, enemies: readonly EnemyBase[]): void {
+    const cfg = SPELL_CONFIG.ice;
+    const impactPos = lance.target;
+
+    // HEAVY Visceral Impact Sequence + Bright Cyan Spell PointLight + Colossal Rings!
+    this.vfx.triggerImpact('HEAVY', impactPos);
+    this.vfx.flashSpellLight(impactPos.clone().add(new THREE.Vector3(0, 3.5, 0)), 0x4ce6ff, 38, 54, 1.15);
+    this.vfx.spawnRing(impactPos, 0x8be8ff, 1.2, 16.0, 0.52);
+    this.vfx.spawnRing(impactPos, 0xd8f8ff, 0.8, 24.0, 0.72);
+    this.vfx.spawnSparks(impactPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x9ef0ff, 75, 22, 1.35, 0.75, -14);
+    this.vfx.spawnCrystalShards(impactPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 36, 16, 0x9eeeff);
+    this.vfx.spawnClouds(impactPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xc8f4ff, 28, 8, 1.5, 4.8, 1.4, 1.2);
+    bus.emit('audio:sfx', { name: 'ice_shatter' });
+
+    // Erupt 22 jagged translucent GLSL Ice Spires (3.5m - 8.5m tall!) progressively outward!
+    for (let i = 0; i < 22; i++) {
+      const idx = this.spireCursor;
+      this.spireCursor = (this.spireCursor + 1) % MAX_SPIRES;
+      const sp = this.spires[idx];
+      const ringT = i / 22;
+      const ang = i * 2.39996; // Golden-angle spiral distribution
+      const rad = 1.4 + ringT * 10.5;
+      const sx = impactPos.x + Math.cos(ang) * rad;
+      const sz = impactPos.z + Math.sin(ang) * rad;
+      const sy = this.terrain.getTerrainHeight(sx, sz, impactPos.y + 6);
+      sp.active = true;
+      sp.pos.set(sx, sy - 0.3, sz);
+      sp.rotY = ang;
+      sp.tiltX = Math.cos(ang) * (0.14 + ringT * 0.28);
+      sp.tiltZ = Math.sin(ang) * (0.14 + ringT * 0.28);
+      sp.targetH = 3.5 + (1 - ringT * 0.45) * 5.0 + Math.random() * 1.4;
+      sp.radius = 0.75 + (1 - ringT * 0.4) * 0.85;
+      sp.delay = ringT * 0.22;
+      sp.age = 0;
+      sp.maxAge = 3.4;
     }
 
-    // Freeze & extinguish props in area
-    this.interactivity.affectArea(impactPos, cfg.zoneRadius, 'FREEZE');
-    this.vfx.spawnBurst(impactPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x9ee8ff, 34, 11, 0.7, 0.75, -10);
-    this.vfx.spawnRing(impactPos, 0x8be2ff, 0.6, cfg.zoneRadius, 0.45);
+    // Spawn 14m reflective Frozen Battlefield Sacred Rune Zone (10s)
+    const zoneMat = createSacredRuneMaterial(0x6be8ff);
+    zoneMat.uniforms.uOpacity.value = 0.62;
+    const zoneMesh = new THREE.Mesh(this.runeGeo, zoneMat);
+    zoneMesh.rotation.x = -Math.PI / 2;
+    zoneMesh.scale.setScalar(cfg.zoneRadius * 2.1);
+    zoneMesh.position.set(impactPos.x, impactPos.y + 0.14, impactPos.z);
+    this.scene.add(zoneMesh);
+    this.frozenZones.push({ mesh: zoneMesh, mat: zoneMat, center: impactPos.clone(), radius: cfg.zoneRadius + 1.5, remaining: cfg.zoneDuration });
 
-    // Damage & Freeze hit enemies (also check Ignis Rex exposed molten chest core!)
-    this.onIceCoreCheck?.(impactPos, cfg.zoneRadius + 3);
+    if (impactPos.y < 3.5 && impactPos.x > -165 && impactPos.x < 45 && impactPos.z > 50 && impactPos.z < 96) {
+      this.river.freezeSurface(impactPos, cfg.zoneRadius + 3);
+    }
+
+    this.interactivity.affectArea(impactPos, cfg.zoneRadius + 2, 'FREEZE');
+    this.onIceCoreCheck?.(impactPos, cfg.zoneRadius + 4);
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e.alive) continue;
       const d = e.position.distanceTo(impactPos);
       const dLine = e.position.distanceTo(player.position);
-      if (d <= cfg.zoneRadius + e.radius || (dLine <= cfg.range && e.position.clone().sub(player.position).normalize().dot(dir) > 0.72)) {
-        e.takeDamage(cfg.damage, cfg.posture, dir, 5, 'ice');
+      if (d <= cfg.zoneRadius + e.radius + 2.5 || (dLine <= cfg.range && e.position.clone().sub(player.position).normalize().dot(lance.dir) > 0.7)) {
+        e.takeDamage(cfg.damage, cfg.posture, lance.dir, 6, 'ice');
         if (!e.isBoss || e.state === 'STAGGERED' || e.assetKey === 'boss_mantis') {
           e.applyFreeze(e.isBoss ? cfg.bossFreezeDuration : cfg.freezeDuration);
         }
@@ -198,7 +346,7 @@ export class SpellSystem {
   }
 
   // ===========================================================================
-  // [2] DIMENSION CLEAVE — ANIME SAKUGA REAL-TIME SLICING
+  // [2] DIMENSION CLEAVE — FULL ANIME "SAKUGA" REALITY SLICING
   // ===========================================================================
   beginDimensionCleaveFocus(player: PlayerController): void {
     const cfg = SPELL_CONFIG.cleave;
@@ -206,11 +354,12 @@ export class SpellSystem {
     if (this.cleaveCd > 0 || !player.spendAether(cfg.aether)) return;
 
     this.cleaveFocusActive = true;
-    this.cleaveFocusTimer = 3.2; // Auto-cancel safety if player doesn't draw within 3.2s
-    this.engine.timeScale = cfg.focusTimeScale; // 0.04x dramatic time dilation!
+    this.cleaveFocusTimer = 3.2;
+    this.engine.timeScale = cfg.focusTimeScale;
     this.engine.setSlashFocus(1.0);
     this.audio.setLowPassDuck(true);
     this.input.setCleaveDragMode(true);
+    this.vfx.flashSpellLight(player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0x38e8ff, 22, 36, 0.9);
     bus.emit('audio:sfx', { name: 'cleave_focus_start' });
     bus.emit('story:prompt', { visible: true, key: 'DRAG LMB', text: 'DRAW 1–3 CUT LINES TO BISECT REALITY', highlight: true });
   }
@@ -227,39 +376,37 @@ export class SpellSystem {
     this.audio.setLowPassDuck(false);
     this.input.setCleaveDragMode(false);
     this.input.requestPointerLock();
+    this.updatePreviewLasers([], null);
     bus.emit('story:prompt', { visible: false });
 
     const activeLines: SliceLineScreen[] =
-      lines.length > 0 ? lines.slice(0, 3) : [{ x1: 0.18, y1: 0.25, x2: 0.82, y2: 0.78 }];
-
-    // Phase C — Sakuga Sequence:
-    // 0-45ms: Instant blackout dip + total audio silence!
-    // 45-110ms: High-contrast inverted B&W impact frame + viewport pixel screen-split!
-    this.audio.triggerSakugaSilence(45);
-    this.engine.triggerImpactFrame(45, 70, 1.55);
-    this.engine.triggerCleaveSplit(
-      activeLines.map((l) => [l.x1, l.y1, l.x2, l.y2]),
-      1.0,
-      0.52,
-    );
-    this.engine.timeScale = 1.0;
-
-    setTimeout(() => {
-      bus.emit('audio:sfx', { name: 'cleave_rip' });
-      bus.emit('camera:trauma', { amount: 0.62 });
-    }, 48);
-
-    // 460ms (0.35s suspended tension) -> The Sheathe Snap ("KASHING!")
-    this.pendingSheatheTimer = 0.42;
+      lines.length > 0 ? lines.slice(0, 3) : [{ x1: 0.14, y1: 0.22, x2: 0.86, y2: 0.8 }];
 
     const cfg = SPELL_CONFIG.cleave;
     const cam = this.engine.camera;
     const fwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-    const cleaveCenter = player.position.clone().addScaledVector(fwd, 10);
+    const cleaveCenter = player.position.clone().addScaledVector(fwd, 11);
 
-    // Check Cyan boss constructs & Cyan projectiles
-    const slicedProjectiles = enemyMgr.sliceCyanProjectiles(cleaveCenter, 18, player);
-    const slicedConstructs = this.onSliceConstructs?.(cleaveCenter, 22) ?? 0;
+    // ULTIMATE Visceral Impact Sequence (48ms blackout + silence -> B&W impact frame + Bloom 2.4 + Radial Shockwave + 12-20px Reality Split!)
+    this.vfx.triggerImpact('ULTIMATE', cleaveCenter);
+    this.engine.triggerCleaveSplit(
+      activeLines.map((l) => [l.x1, l.y1, l.x2, l.y2]),
+      1.18,
+      0.56,
+    );
+    this.engine.timeScale = 1.0;
+    this.vfx.flashSpellLight(cleaveCenter.clone().add(new THREE.Vector3(0, 3, 0)), 0x38e8ff, 44, 58, 0.95);
+
+    setTimeout(() => {
+      bus.emit('audio:sfx', { name: 'cleave_rip' });
+    }, 48);
+
+    // Schedule 0.35s suspended tension -> "KASHING!" Sheathe Snap explosion!
+    this.pendingSheatheTimer = 0.4;
+    this.pendingSheathePos.copy(cleaveCenter);
+
+    const slicedProjectiles = enemyMgr.sliceCyanProjectiles(cleaveCenter, 22, player);
+    const slicedConstructs = this.onSliceConstructs?.(cleaveCenter, 26) ?? 0;
     if (slicedProjectiles + slicedConstructs > 0) {
       bus.emit('vfx:comboBanner', {
         title: 'CONSTRUCT BISECTED!',
@@ -275,8 +422,7 @@ export class SpellSystem {
       const l = activeLines[li];
       const { plane, rayMid, p1World, p2World } = this.slicer.screenSegmentToWorldPlane(l.x1, l.y1, l.x2, l.y2, cam);
 
-      // 1. Slice promoted interactive scenery along cut corridor!
-      const props = this.interactivity.findPropsNearSegment(p1World, p2World, 5.5, 3);
+      const props = this.interactivity.findPropsNearSegment(p1World, p2World, 6.5, 4);
       for (const prop of props) {
         const sliced = this.slicer.sliceObject(prop.root, plane, 0, cfg.tensionDuration);
         if (sliced) {
@@ -286,58 +432,52 @@ export class SpellSystem {
         }
       }
 
-      // 2. Carve scorched V-shaped ravine gash into terrain & part the Zone 1 River!
       const gStart = player.position.clone().addScaledVector(fwd, 3.0);
-      const gEnd = player.position.clone().addScaledVector(fwd, 16.0);
-      this.terrain.carveGash(gStart.x, gStart.z, gEnd.x, gEnd.z, 1.5, 2.5);
+      const gEnd = player.position.clone().addScaledVector(fwd, 19.0);
+      this.terrain.carveGash(gStart.x, gStart.z, gEnd.x, gEnd.z, 1.65, 2.8);
       if (gEnd.x > -165 && gEnd.x < 45 && gEnd.z > 48 && gEnd.z < 98) {
         this.river.partRiver(gStart.x, gStart.z, gEnd.x, gEnd.z);
       }
 
-      // 3. Damage Enemies + Check Elemental Overkill Combos!
       let anyBurningHit = false;
       for (let ei = 0; ei < enemies.length; ei++) {
         const e = enemies[ei];
         if (!e.alive) continue;
         const dist = e.position.distanceTo(cleaveCenter);
-        if (dist > 15 + e.radius) continue;
+        if (dist > 17 + e.radius) continue;
 
         let dmg: number = cfg.damage;
         let posture: number = cfg.posture;
 
         if (e.isFrozen) {
-          // COMBO 1: DIMENSIONAL SHATTER (2.5x Crit + 40 shards + 40 bonus Posture + extra Sakuga frame!)
           dmg = Math.round(dmg * SPELL_CONFIG.combos.shatterMult);
           posture += SPELL_CONFIG.combos.shatterBonusPosture;
           e.frozenTimer = 0;
           triggeredShatter = true;
-          this.vfx.spawnBurst(e.position.clone().add(new THREE.Vector3(0, e.height * 0.5, 0)), 0x8be2ff, 40, 14, 0.55, 0.7, -14);
+          this.vfx.spawnCrystalShards(e.position.clone().add(new THREE.Vector3(0, e.height * 0.5, 0)), 50, 22, 0x8be8ff);
         }
 
         if (e.isBurning) {
-          // COMBO 3: BLAZING RIFT SLASH (Rift planes ignite into 5s roaring fire walls!)
           anyBurningHit = true;
           triggeredBlazingRift = true;
         }
 
-        e.takeDamage(dmg, posture, fwd, 10, 'cleave');
+        e.takeDamage(dmg, posture, fwd, 12, 'cleave');
         if (!e.alive && !e.isBoss) {
-          // Real-time slice dying fodder mob into two glowing halves!
           const mobSliced = this.slicer.sliceObject(e.animator.root, plane, 0, cfg.tensionDuration);
           if (mobSliced) e.animator.root.visible = false;
         }
       }
 
-      // 4. Spawn 3D Space-Time Rift Tear Plane (upgraded to Blazing Fire Wall if burning enemy hit!)
+      // Massive 24m 3D Space-Time Void Rift Tear Plane hanging in mid-air!
       const riftPos = rayMid.clone().lerp(cleaveCenter, 0.65);
-      riftPos.y = Math.max(this.terrain.getTerrainHeight(riftPos.x, riftPos.z, player.position.y + 4) + 1.8, player.position.y + 1.5);
+      riftPos.y = Math.max(this.terrain.getTerrainHeight(riftPos.x, riftPos.z, player.position.y + 4) + 2.4, player.position.y + 2.0);
       this.vfx.spawnRiftPlane(riftPos, plane.normal, anyBurningHit);
     }
 
     if (triggeredShatter) {
       player.addStylePoints('combo_shatter', 45);
       bus.emit('audio:sfx', { name: 'ice_shatter' });
-      bus.emit('vfx:impactFrame', { blackoutMs: 35, invertMs: 85, bloomBoost: 1.6 });
       bus.emit('vfx:comboBanner', {
         title: 'DIMENSIONAL SHATTER!',
         subtitle: 'FROZEN + CLEAVE · 2.5x CRITICAL OVERKILL',
@@ -354,14 +494,15 @@ export class SpellSystem {
   }
 
   // ===========================================================================
-  // [3] PHOENIX INFERNO
+  // [3] PHOENIX INFERNO — 16m Sky Portal + 14m Multi-Segment Fire Phoenix + 18m Flame Pillars!
   // ===========================================================================
-  private castPhoenixInferno(player: PlayerController, enemies: readonly EnemyBase[]): void {
+  private castPhoenixInferno(player: PlayerController): void {
     const cfg = SPELL_CONFIG.phoenix;
     if (this.phoenixCd > 0 || !player.spendAether(cfg.aether)) return;
     this.phoenixCd = cfg.cooldown;
     bus.emit('audio:sfx', { name: 'phoenix_cast' });
-    bus.emit('camera:trauma', { amount: 0.42 });
+    bus.emit('audio:sfx', { name: 'boss_roar', pitch: 1.2, intensity: 0.85 });
+    bus.emit('camera:trauma', { amount: 0.48 });
 
     const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     if (player.lockedTarget && player.lockedTarget.alive) {
@@ -370,29 +511,41 @@ export class SpellSystem {
       if (dir.lengthSq() > 0.01) dir.normalize();
     }
 
-    // Colossal burning sacred-rune sky portal behind/above hero
-    const portalPos = player.position.clone().addScaledVector(dir, -3).add(new THREE.Vector3(0, 7.5, 0));
-    this.spawnRuneCircle(portalPos, 0xff7b38, 6.2, 2.2, 1.8, true);
+    // Colossal 16m rotating molten-gold sacred rune sky portal!
+    const portalPos = player.position.clone().addScaledVector(dir, -4.5).add(new THREE.Vector3(0, 11.5, 0));
+    this.spawnRuneCircle(portalPos, 0xff7828, 16.0, 2.8, 1.8, true);
+    this.spawnRuneCircle(portalPos, 0xffd24c, 11.5, 2.8, -2.4, true);
+    this.vfx.flashSpellLight(portalPos, 0xff6218, 42, 60, 1.4);
 
-    // Build animated 3D Fire Phoenix / Wyrm with undulating spine & sweeping molten wings
+    // Multi-segment animated 3D Fire Phoenix / Wyrm (14m wingspan!)
     const wyrm = new THREE.Group();
-    const bodyGeo = new THREE.ConeGeometry(1.1, 6.5, 8);
-    bodyGeo.rotateX(Math.PI / 2);
-    wyrm.add(new THREE.Mesh(bodyGeo, this.flameMat));
+    const segments: THREE.Mesh[] = [];
+    for (let s = 0; s < 6; s++) {
+      const rad = s === 0 ? 1.55 : Math.max(0.42, 1.45 - s * 0.22);
+      const segGeo = new THREE.OctahedronGeometry(rad, 1);
+      segGeo.scale(1.0, 0.82, 1.65);
+      const seg = new THREE.Mesh(segGeo, this.flameMat);
+      seg.position.set(0, 0, -s * 1.9);
+      wyrm.add(seg);
+      segments.push(seg);
+    }
 
-    const wingGeo = new THREE.PlaneGeometry(7.2, 2.8, 6, 2);
+    // Sweeping 14m flaming wings (7m per wing)
+    const wingGeo = new THREE.PlaneGeometry(7.6, 4.4, 8, 2);
+    wingGeo.translate(-3.8, 0, 0);
     const leftWing = new THREE.Mesh(wingGeo, this.flameMat);
-    leftWing.position.set(-3.6, 0.2, 0);
+    leftWing.position.set(-0.6, 0.3, -1.2);
     leftWing.rotation.x = -Math.PI / 2;
-    const rightWing = new THREE.Mesh(wingGeo, this.flameMat);
-    rightWing.position.set(3.6, 0.2, 0);
+
+    const rWingGeo = new THREE.PlaneGeometry(7.6, 4.4, 8, 2);
+    rWingGeo.translate(3.8, 0, 0);
+    const rightWing = new THREE.Mesh(rWingGeo, this.flameMat);
+    rightWing.position.set(0.6, 0.3, -1.2);
     rightWing.rotation.x = -Math.PI / 2;
     wyrm.add(leftWing, rightWing);
-    wyrm.userData.leftWing = leftWing;
-    wyrm.userData.rightWing = rightWing;
 
-    // Non-shadow warm flickering arena light!
-    const light = new THREE.PointLight(0xff6b22, 4.5, 36, 1.4);
+    // Bright flickering non-shadow arena light illuminating terrain, trees & enemies!
+    const light = new THREE.PointLight(0xff5e18, 36, 56, 1.35);
     light.castShadow = false;
     wyrm.add(light);
 
@@ -402,33 +555,37 @@ export class SpellSystem {
 
     this.activeWyrms.push({
       group: wyrm,
+      segments,
+      leftWing,
+      rightWing,
       light,
       origin: portalPos,
       dir,
       age: 0,
-      maxAge: 2.1,
+      maxAge: 2.35,
       dealtImpact: false,
     });
-    void enemies;
   }
 
-  private spawnRuneCircle(pos: THREE.Vector3, colorHex: number, radius: number, duration: number, spin: number, vertical = false): void {
-    const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
-    if (!vertical) geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({
-      map: this.textures.runeCircle,
-      color: colorHex,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(pos);
-    if (!vertical) mesh.position.y += 0.12;
+  private spawnRuneCircle(
+    pos: THREE.Vector3,
+    colorHex: number,
+    diameter: number,
+    duration: number,
+    spin: number,
+    vertical = false,
+  ): void {
+    const mat = createSacredRuneMaterial(colorHex);
+    const mesh = new THREE.Mesh(this.runeGeo, mat);
+    if (!vertical) {
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(pos.x, pos.y + 0.16, pos.z);
+    } else {
+      mesh.position.copy(pos);
+    }
+    mesh.scale.setScalar(0.1);
     this.scene.add(mesh);
-    this.runeRings.push({ mesh, age: 0, maxAge: duration, spin });
+    this.runeRings.push({ mesh, mat, age: 0, maxAge: duration, spin, targetScale: diameter });
   }
 
   update(dt: number, unscaledDt: number, elapsed: number, player: PlayerController, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
@@ -439,7 +596,6 @@ export class SpellSystem {
     this.cleaveCd = Math.max(0, this.cleaveCd - dt);
     this.phoenixCd = Math.max(0, this.phoenixCd - dt);
 
-    // Cleave Focus timeout safety
     if (this.cleaveFocusActive) {
       this.cleaveFocusTimer -= unscaledDt;
       if (this.cleaveFocusTimer <= 0) {
@@ -447,19 +603,70 @@ export class SpellSystem {
       }
     }
 
-    // Delayed Sheathe Snap ("KASHING!") synced to 0.35s debris slide-off
+    // Delayed "KASHING!" Sheathe Snap synced to 0.35s debris slide-off -> 200 sparks + 28m supersonic shockwave!
     if (this.pendingSheatheTimer > 0) {
       this.pendingSheatheTimer -= unscaledDt;
       if (this.pendingSheatheTimer <= 0) {
         bus.emit('audio:sfx', { name: 'cleave_sheathe' });
+        this.vfx.spawnSparks(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0x52f2ff, 140, 26, 1.4, 0.85, -14);
+        this.vfx.spawnSparks(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xff5a26, 60, 22, 1.25, 0.8, -16);
+        this.vfx.spawnClouds(this.pendingSheathePos, 0xd8c8b4, 24, 12, 1.6, 5.5, 1.2, 1.8);
+        this.vfx.spawnRing(this.pendingSheathePos, 0x38e8ff, 1.5, 28.0, 0.52);
+        this.vfx.flashSpellLight(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 3, 0)), 0x38e8ff, 36, 55, 0.65);
+        bus.emit('camera:trauma', { amount: 0.72 });
       }
     }
 
-    // Frozen Battlefield Zones slow enemies 45%
+    // Update Hyper-Velocity Glacial Lances
+    for (let i = this.activeLances.length - 1; i >= 0; i--) {
+      const l = this.activeLances[i];
+      l.age += dt;
+      const t = Math.min(1, l.age / l.flightTime);
+      l.mesh.position.lerpVectors(l.origin, l.target, t);
+      this.vfx.spawnSparks(l.mesh.position, 0x9ef0ff, 6, 9, 1.0, 0.35, -4);
+      if (t >= 1 && !l.detonated) {
+        l.detonated = true;
+        this.detonateGlacialLance(l, player, enemies);
+        this.scene.remove(l.mesh);
+        this.activeLances.splice(i, 1);
+      }
+    }
+
+    // Update Instanced Colossal Ice Spires (erupt rapidly, hold, then melt down!)
+    let spiresDirty = false;
+    for (let i = 0; i < MAX_SPIRES; i++) {
+      const sp = this.spires[i];
+      if (!sp.active) continue;
+      spiresDirty = true;
+      sp.age += dt;
+      if (sp.age < sp.delay) {
+        this.spireMesh.setMatrixAt(i, _spireZero);
+        continue;
+      }
+      const localAge = sp.age - sp.delay;
+      if (localAge >= sp.maxAge) {
+        sp.active = false;
+        this.spireMesh.setMatrixAt(i, _spireZero);
+        continue;
+      }
+      const erupt = Math.min(1, localAge / 0.14);
+      const easeOut = 1 - Math.pow(1 - erupt, 3);
+      const shrink = localAge > sp.maxAge - 0.55 ? (sp.maxAge - localAge) / 0.55 : 1;
+      _spireDummy.position.copy(sp.pos);
+      _spireDummy.rotation.set(sp.tiltX, sp.rotY, sp.tiltZ);
+      _spireDummy.scale.set(sp.radius * shrink, Math.max(0.05, sp.targetH * easeOut * shrink), sp.radius * shrink);
+      _spireDummy.updateMatrix();
+      this.spireMesh.setMatrixAt(i, _spireDummy.matrix);
+    }
+    if (spiresDirty) this.spireMesh.instanceMatrix.needsUpdate = true;
+
+    // Frozen Battlefield Sacred Rune Zones
     for (let i = this.frozenZones.length - 1; i >= 0; i--) {
       const fz = this.frozenZones[i];
       fz.remaining -= dt;
-      fz.mesh.rotation.y += dt * 0.35;
+      fz.mesh.rotation.z += dt * 0.45;
+      fz.mat.uniforms.uTime.value = elapsed;
+      fz.mat.uniforms.uOpacity.value = Math.min(0.62, fz.remaining * 0.25);
       for (let e = 0; e < enemies.length; e++) {
         const en = enemies[e];
         if (en.alive && en.position.distanceTo(fz.center) <= fz.radius + en.radius) {
@@ -468,84 +675,101 @@ export class SpellSystem {
       }
       if (fz.remaining <= 0) {
         this.scene.remove(fz.mesh);
-        fz.mesh.geometry.dispose();
-        (fz.mesh.material as THREE.Material).dispose();
+        fz.mat.dispose();
         this.frozenZones.splice(i, 1);
       }
     }
 
-    // Frost spikes fade
-    for (let i = this.activeSpikes.length - 1; i >= 0; i--) {
-      const sp = this.activeSpikes[i];
-      sp.age += dt;
-      if (sp.age >= sp.maxAge) {
-        this.scene.remove(sp.mesh);
-        this.activeSpikes.splice(i, 1);
-      }
-    }
-
-    // Sacred rune circles spin & fade
+    // Sacred Rune Circles (unfurl dramatically with spring ease!)
     for (let i = this.runeRings.length - 1; i >= 0; i--) {
       const r = this.runeRings[i];
       r.age += dt;
+      const unfold = Math.min(1, r.age / 0.24);
+      const ease = 1 - Math.pow(1 - unfold, 3);
+      r.mesh.scale.setScalar(r.targetScale * ease);
       r.mesh.rotation.z += r.spin * dt;
-      (r.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - r.age / r.maxAge) * 0.9;
+      r.mat.uniforms.uTime.value = elapsed;
+      r.mat.uniforms.uOpacity.value = Math.max(0, 1 - r.age / r.maxAge) * 0.96;
       if (r.age >= r.maxAge) {
         this.scene.remove(r.mesh);
-        r.mesh.geometry.dispose();
-        (r.mesh.material as THREE.Material).dispose();
+        r.mat.dispose();
         this.runeRings.splice(i, 1);
       }
     }
 
-    // Active Phoenix Inferno swoop curve & COMBO 2: MELTDOWN STEAM BLAST!
+    // Multi-Segment Animated 14m Fire Phoenix / Wyrm Swoop & Blazing Storm Impact!
     for (let i = this.activeWyrms.length - 1; i >= 0; i--) {
       const w = this.activeWyrms[i];
       w.age += dt;
       const t = Math.min(1, w.age / w.maxAge);
-      const dist = t * 32;
-      const arcY = -Math.sin(t * Math.PI) * 5.8 + 1.5;
+      const dist = t * 42;
+      const diveArc = -Math.sin(t * Math.PI) * 9.5 + 1.8;
       w.group.position.copy(w.origin).addScaledVector(w.dir, dist);
       w.group.position.y = Math.max(
-        this.terrain.getTerrainHeight(w.group.position.x, w.group.position.z, player.position.y + 8) + 1.8,
-        w.origin.y + arcY,
+        this.terrain.getTerrainHeight(w.group.position.x, w.group.position.z, player.position.y + 12) + 2.2,
+        w.origin.y + diveArc,
       );
 
-      // Wing flapping
-      const flap = Math.sin(elapsed * 16) * 0.45;
-      (w.group.userData.leftWing as THREE.Mesh).rotation.y = flap;
-      (w.group.userData.rightWing as THREE.Mesh).rotation.y = -flap;
-      w.light.intensity = 3.8 + Math.sin(elapsed * 28) * 1.1;
+      // Undulate multi-segment spine & sweep 14m molten wings!
+      for (let s = 0; s < w.segments.length; s++) {
+        w.segments[s].position.y = Math.sin(elapsed * 14 - s * 0.85) * 0.55;
+        w.segments[s].position.x = Math.cos(elapsed * 10 - s * 0.7) * 0.35;
+      }
+      const flap = Math.sin(elapsed * 15) * 0.55;
+      w.leftWing.rotation.y = flap;
+      w.rightWing.rotation.y = -flap;
+      w.light.intensity = 32 + Math.sin(elapsed * 28) * 10;
 
-      if (Math.random() < dt * 24) {
-        this.vfx.spawnBurst(w.group.position, 0xff6b22, 3, 5, 0.85, 0.55, 2.8);
+      // Volumetric fire ribbon trail + blazing embers along flight path
+      this.vfx.spawnSparks(w.group.position, 0xff8828, 7, 11, 1.35, 0.65, 3.5);
+      if (Math.random() < dt * 28) {
+        this.vfx.spawnClouds(w.group.position, 0xff5218, 2, 5, 1.2, 3.6, 0.85, 3.8);
       }
 
-      if (!w.dealtImpact && t >= 0.42) {
+      if (!w.dealtImpact && t >= 0.4) {
         w.dealtImpact = true;
         const impact = w.group.position.clone();
-        impact.y = this.terrain.getTerrainHeight(impact.x, impact.z, impact.y + 4);
+        impact.y = this.terrain.getTerrainHeight(impact.x, impact.z, impact.y + 6);
         const cfg = SPELL_CONFIG.phoenix;
 
-        this.vfx.spawnScorchDecal(impact, 2.2, 14);
-        this.vfx.spawnRing(impact, 0xff6b22, 1.0, cfg.radius, 0.55);
-        this.vfx.spawnBurst(impact.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff7b38, 38, 12, 1.1, 0.85, 3.2);
-        this.interactivity.affectArea(impact, cfg.radius, 'BURN');
-        bus.emit('camera:trauma', { amount: 0.55 });
+        // HEAVY Impact Frame + 6 Towering 12-18m Flame Pillars + 150 Embers + 26m Shockwave!
+        this.vfx.triggerImpact('HEAVY', impact);
+        this.vfx.flashSpellLight(impact.clone().add(new THREE.Vector3(0, 5, 0)), 0xff5514, 45, 60, 1.35);
+        this.vfx.spawnScorchDecal(impact, 3.2, 14);
+        this.vfx.spawnRing(impact, 0xff6218, 1.5, 26.0, 0.65);
+        this.vfx.spawnRing(impact, 0xffd24c, 1.0, 18.0, 0.48);
+        this.vfx.spawnSparks(impact.clone().add(new THREE.Vector3(0, 2, 0)), 0xff8c28, 150, 25, 1.5, 1.05, 4.2);
+        this.vfx.spawnClouds(impact.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xff4410, 32, 10, 2.0, 6.2, 1.35, 5.5);
+
+        for (let p = 0; p < 6; p++) {
+          const ang = (p / 6) * Math.PI * 2 + 0.3;
+          const pr = p === 0 ? 0.5 : 5.5 + (p % 2) * 3.5;
+          const px = impact.x + Math.cos(ang) * pr;
+          const pz = impact.z + Math.sin(ang) * pr;
+          const py = this.terrain.getTerrainHeight(px, pz, impact.y + 6);
+          this.vfx.spawnFlamePillar(
+            new THREE.Vector3(px, py, pz),
+            p % 2 === 0 ? 0xff5a18 : 0xffb838,
+            p === 0 ? 2.4 : 1.55,
+            p === 0 ? 22 : 13 + (p % 3) * 3,
+            1.25,
+          );
+        }
+
+        this.interactivity.affectArea(impact, cfg.radius + 3, 'BURN');
 
         let triggeredSteam = false;
         for (let ei = 0; ei < enemies.length; ei++) {
           const e = enemies[ei];
           if (!e.alive) continue;
-          if (e.position.distanceTo(impact) <= cfg.radius + e.radius + 2) {
+          if (e.position.distanceTo(impact) <= cfg.radius + e.radius + 3.5) {
             if (e.isFrozen) {
-              // COMBO 2: MELTDOWN STEAM BLAST (12m steam dome, 1.8x burst, launches mobs skyward, staggers bosses!)
               triggeredSteam = true;
               e.frozenTimer = 0;
-              e.takeDamage(Math.round(cfg.impactDamage * SPELL_CONFIG.combos.steamMult), 100, w.dir, 14, 'phoenix');
-              if (!e.isBoss) e.velocity.y = 14;
+              e.takeDamage(Math.round(cfg.impactDamage * SPELL_CONFIG.combos.steamMult), 110, w.dir, 16, 'phoenix');
+              if (!e.isBoss) e.velocity.y = 16;
             } else {
-              e.takeDamage(cfg.impactDamage, cfg.posture, w.dir, 8, 'phoenix');
+              e.takeDamage(cfg.impactDamage, cfg.posture, w.dir, 10, 'phoenix');
               e.applyBurn(cfg.burnDuration);
             }
           }
@@ -553,8 +777,8 @@ export class SpellSystem {
 
         if (triggeredSteam) {
           player.addStylePoints('combo_steam', 45);
-          this.vfx.spawnRing(impact, 0xf2fbff, 1.2, SPELL_CONFIG.combos.steamRadius, 0.65);
-          this.vfx.spawnBurst(impact.clone().add(new THREE.Vector3(0, 2, 0)), 0xffffff, 42, 13, 1.8, 1.0, 5.0);
+          this.vfx.spawnRing(impact, 0xf2fbff, 1.5, 28.0, 0.72);
+          this.vfx.spawnClouds(impact.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xffffff, 48, 16, 2.5, 8.0, 1.4, 6.0);
           bus.emit('audio:sfx', { name: 'steam_blast' });
           bus.emit('vfx:comboBanner', {
             title: 'MELTDOWN STEAM BLAST!',

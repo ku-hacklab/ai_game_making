@@ -56,13 +56,22 @@ export class Engine {
   // Post-FX timers
   private impactBlackoutTimer = 0;
   private impactInvertTimer = 0;
+  private impactInvertStrength = 1.0;
+  private impactBlackoutStrength = 0.95;
   private bloomBoost = 0;
   private cleaveSplitTimer = 0;
   private cleaveSplitMaxDur = 0.45;
   private cleaveSplitPeak = 0;
+  private shockTimer = 0;
+  private shockMaxDur = 0.45;
+  private shockPeak = 0;
+  private speedLinesTimer = 0;
+  private speedLinesMaxDur = 0.35;
+  private speedLinesPeak = 0;
   private damageFlash = 0;
   private graceFlash = 0;
   private waterDrops = 0;
+  private readonly _projShock = new THREE.Vector3();
 
   // DRS & telemetry
   private dprStep = 0;
@@ -193,10 +202,36 @@ export class Engine {
     this.sun.position.copy(this.focusPos).add(this.sunOffset);
   }
 
-  triggerImpactFrame(blackoutMs: number, invertMs: number, bloomBoost = 1.1): void {
+  triggerImpactFrame(
+    blackoutMs: number,
+    invertMs: number,
+    bloomBoost = 1.4,
+    blackoutStrength = 0.95,
+    invertStrength = 1.0,
+  ): void {
     this.impactBlackoutTimer = Math.max(this.impactBlackoutTimer, blackoutMs * 0.001);
     this.impactInvertTimer = Math.max(this.impactInvertTimer, (blackoutMs + invertMs) * 0.001);
+    this.impactBlackoutStrength = Math.max(this.impactBlackoutStrength, blackoutStrength);
+    this.impactInvertStrength = Math.max(this.impactInvertStrength, invertStrength);
     this.bloomBoost = Math.max(this.bloomBoost, bloomBoost);
+  }
+
+  /** Fires a screen-space radial shockwave distortion ring expanding from a 3D world impact point! */
+  triggerRadialShockwave(worldPos: THREE.Vector3, strength = 0.9, duration = 0.42): void {
+    this._projShock.copy(worldPos).project(this.camera);
+    const sx = THREE.MathUtils.clamp(this._projShock.x * 0.5 + 0.5, 0.1, 0.9);
+    const sy = THREE.MathUtils.clamp(this._projShock.y * 0.5 + 0.5, 0.1, 0.9);
+    (this.uberPass.uniforms.uShockCenter.value as THREE.Vector2).set(sx, sy);
+    this.shockPeak = strength;
+    this.shockMaxDur = Math.max(0.08, duration);
+    this.shockTimer = this.shockMaxDur;
+  }
+
+  /** Flashes radial anime speed-lines at viewport edges (Aerial Dash Surge & detonation bursts). */
+  triggerSpeedLines(intensity = 0.9, duration = 0.38): void {
+    this.speedLinesPeak = Math.max(this.speedLinesPeak, intensity);
+    this.speedLinesMaxDur = Math.max(0.08, duration);
+    this.speedLinesTimer = Math.max(this.speedLinesTimer, duration);
   }
 
   triggerCleaveSplit(lines: Array<[number, number, number, number]>, amount: number, duration: number): void {
@@ -267,15 +302,35 @@ export class Engine {
 
     if (this.impactBlackoutTimer > 0) {
       this.impactBlackoutTimer = Math.max(0, this.impactBlackoutTimer - unscaledDt);
-      u.uBlackoutDip.value = 0.94;
+      u.uBlackoutDip.value = this.impactBlackoutStrength;
       u.uImpactInvert.value = 0.0;
     } else if (this.impactInvertTimer > 0) {
       this.impactInvertTimer = Math.max(0, this.impactInvertTimer - unscaledDt);
       u.uBlackoutDip.value = 0.0;
-      u.uImpactInvert.value = 1.0;
+      u.uImpactInvert.value = this.impactInvertStrength;
     } else {
       u.uBlackoutDip.value = 0.0;
       u.uImpactInvert.value = 0.0;
+      this.impactBlackoutStrength = 0.95;
+      this.impactInvertStrength = 1.0;
+    }
+
+    if (this.shockTimer > 0) {
+      this.shockTimer = Math.max(0, this.shockTimer - unscaledDt);
+      const prog = 1 - this.shockTimer / this.shockMaxDur;
+      u.uShockRadius.value = prog * 1.15;
+      u.uShockStrength.value = this.shockPeak * (1 - prog);
+    } else {
+      u.uShockStrength.value = 0.0;
+    }
+
+    if (this.speedLinesTimer > 0) {
+      this.speedLinesTimer = Math.max(0, this.speedLinesTimer - unscaledDt);
+      const ratio = this.speedLinesTimer / this.speedLinesMaxDur;
+      u.uSpeedLines.value = this.speedLinesPeak * ratio;
+      if (this.speedLinesTimer <= 0) this.speedLinesPeak = 0;
+    } else {
+      u.uSpeedLines.value = 0.0;
     }
 
     if (this.cleaveSplitTimer > 0) {
@@ -289,9 +344,9 @@ export class Engine {
     }
 
     if (this.bloomBoost > 0) {
-      this.bloomBoost = Math.max(0, this.bloomBoost - unscaledDt * 2.4);
+      this.bloomBoost = Math.max(0, this.bloomBoost - unscaledDt * 4.8);
     }
-    this.bloomPass.strength = 0.42 + this.bloomBoost;
+    this.bloomPass.strength = 0.5 + this.bloomBoost;
     this.bloomPass.enabled = this.quality !== 'SMOOTH' || this.bloomBoost > 0.05;
 
     if (this.damageFlash > 0) {

@@ -4,7 +4,9 @@ import type { TerrainSystem } from '../world/TerrainSystem';
 import type { PlayerController, CombatTarget } from '../combat/PlayerController';
 import type { CameraController } from '../combat/CameraController';
 import type { DualWispGuide } from '../entities/DualWispGuide';
+import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
+import { createSacredRuneMaterial } from '../shaders/SpellShaders';
 import { DIALOGUE } from './DialogueScript';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
@@ -41,6 +43,7 @@ export class StoryDirector {
   private readonly player: PlayerController;
   private readonly camera: CameraController;
   private readonly wisps: DualWispGuide;
+  private readonly vfx: VFXManager;
 
   // Act 0 Village Cast & Props
   readonly villageCastGroup = new THREE.Group();
@@ -66,10 +69,16 @@ export class StoryDirector {
   private screenFadeEl: HTMLElement | null;
   private wardrobeSlatsEl: HTMLElement | null;
 
-  // Rebirth ending state
+  // Rebirth & Eclipse Singularity Finale state
   private rebirthHoldProgress = 0;
+  private rebirthPinchTimer = 0;
+  private rebirthPinchActive = false;
   private rebirthWaveRadius = -10;
   private rebirthBeamMesh: THREE.Mesh | null = null;
+  private eclipseGroup: THREE.Group | null = null;
+  private readonly eclipseRings: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial; spin: number }> = [];
+  private vortexDebris: THREE.InstancedMesh | null = null;
+  private readonly vortexDummy = new THREE.Object3D();
   private readonly endingFeathers: THREE.Mesh[] = [];
   private endingOrbitAngle = 0;
 
@@ -86,6 +95,7 @@ export class StoryDirector {
     player: PlayerController,
     camera: CameraController,
     wisps: DualWispGuide,
+    vfx: VFXManager,
   ) {
     this.scene = scene;
     this.assets = assets;
@@ -93,6 +103,7 @@ export class StoryDirector {
     this.player = player;
     this.camera = camera;
     this.wisps = wisps;
+    this.vfx = vfx;
     this.screenFadeEl = document.getElementById('screen-fade');
     this.wardrobeSlatsEl = document.getElementById('wardrobe-slats');
 
@@ -319,6 +330,8 @@ export class StoryDirector {
     this.stage = 'CLIMAX_TWIST';
     this.stageTimer = 0;
     this.rebirthHoldProgress = 0;
+    this.rebirthPinchActive = false;
+    this.rebirthPinchTimer = 0;
     this.player.controlsLocked = true;
     this.player.flying = false;
     this.player.stamina = 0;
@@ -354,8 +367,13 @@ export class StoryDirector {
     this.rebirthBeamMesh.position.set(arena.x, arena.y + 3.2, arena.z - 1.5);
     this.rebirthBeamMesh.scale.set(1, 1, 1);
 
-    const camPos = new THREE.Vector3(arena.x + 9.5, arena.y + 4.4, arena.z + 23);
-    const camLook = new THREE.Vector3(arena.x, arena.y + 2.6, arena.z + 5);
+    // Unfold 3 Colossal Concentric Celestial Sacred-Geometry Sky Rings (36m, 50m, 64m wide!) + God-Ray Shaft + Temporal Debris Vortex!
+    this.ensureEclipseSpectacle(arena);
+    if (this.eclipseGroup) this.eclipseGroup.visible = true;
+    this.vfx.flashSpellLight(new THREE.Vector3(arena.x, arena.y + 16, arena.z), 0xffd56b, 45, 65, 3.0);
+
+    const camPos = new THREE.Vector3(arena.x + 11.5, arena.y + 5.8, arena.z + 25);
+    const camLook = new THREE.Vector3(arena.x, arena.y + 5.5, arena.z + 2);
     this.camera.setCutscenePose(camPos, camLook, false);
 
     bus.emit('story:letterbox', { active: true });
@@ -364,6 +382,58 @@ export class StoryDirector {
     bus.emit('audio:music', { state: 'ASCENSION_REBIRTH' });
     bus.emit('audio:sfx', { name: 'boss_roar' });
     bus.emit('camera:trauma', { amount: 0.72 });
+  }
+
+  private ensureEclipseSpectacle(arena: THREE.Vector3): void {
+    if (this.eclipseGroup) return;
+    const grp = new THREE.Group();
+    grp.position.set(arena.x, arena.y, arena.z);
+
+    // 3 Colossal Concentric Counter-Rotating Celestial Rings (36m, 50m, 64m) high in the heavens!
+    const ringSpecs = [
+      { size: 36, y: 34, color: 0x52e8ff, spin: 0.65 },
+      { size: 50, y: 38, color: 0xffd56b, spin: -0.45 },
+      { size: 64, y: 42, color: 0xfff0b8, spin: 0.28 },
+    ];
+    const planeGeo = new THREE.PlaneGeometry(1, 1);
+    for (const rs of ringSpecs) {
+      const mat = createSacredRuneMaterial(rs.color);
+      const mesh = new THREE.Mesh(planeGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = rs.y;
+      mesh.scale.setScalar(rs.size);
+      grp.add(mesh);
+      this.eclipseRings.push({ mesh, mat, spin: rs.spin });
+    }
+
+    // Colossal 70m Celestial God-Ray Shaft piercing straight down from the rings!
+    const shaftGeo = new THREE.CylinderGeometry(5.5, 13.5, 70, 18, 1, true);
+    const shaftMat = new THREE.MeshBasicMaterial({
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.2,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+    shaft.position.y = 26;
+    grp.add(shaft);
+
+    // Gravitational / Temporal Vortex: 48 shattered stonework shards spiraling skyward (1 InstancedMesh draw call!)
+    const chunkGeo = new THREE.DodecahedronGeometry(0.65, 0);
+    const chunkMat = new THREE.MeshStandardMaterial({
+      color: 0x3b3540,
+      emissive: 0x38c8ff,
+      emissiveIntensity: 0.85,
+      roughness: 0.7,
+    });
+    this.vortexDebris = new THREE.InstancedMesh(chunkGeo, chunkMat, 48);
+    this.vortexDebris.frustumCulled = false;
+    grp.add(this.vortexDebris);
+
+    this.scene.add(grp);
+    this.eclipseGroup = grp;
   }
 
   private beginChronoRebirth(): void {
@@ -375,9 +445,16 @@ export class StoryDirector {
     WorldMorphUniforms.uRebirthRadius.value = 0;
     if (this.rebirthBeamMesh) this.rebirthBeamMesh.visible = false;
 
-    bus.emit('vfx:impactFrame', { blackoutMs: 65, invertMs: 110, bloomBoost: 1.8 });
+    // ULTIMATE Supernova Detonation (55ms Blackout + 80ms Radiant Impact Frame + Bloom 2.4 + Radial Shockwave + 30Hz Sub-Bass!)
+    this.vfx.triggerImpact('ULTIMATE', arena.clone().add(new THREE.Vector3(0, 5, 0)));
+    this.vfx.flashSpellLight(arena.clone().add(new THREE.Vector3(0, 12, 0)), 0xffe28a, 48, 70, 2.2);
+    this.vfx.spawnFlamePillar(arena, 0xffe28a, 5.5, 75, 2.4);
+    this.vfx.spawnFlamePillar(arena, 0x52e8ff, 3.2, 82, 2.0);
+    this.vfx.spawnRing(arena, 0xffe28a, 2, 42, 1.1);
+    this.vfx.spawnRing(arena, 0x52e8ff, 1.5, 58, 1.45);
+    this.vfx.spawnSparks(arena.clone().add(new THREE.Vector3(0, 4, 0)), 0xffe484, 180, 32, 1.6, 1.4, 2);
+    this.vfx.spawnSparks(arena.clone().add(new THREE.Vector3(0, 4, 0)), 0x52e8ff, 140, 28, 1.5, 1.4, 3);
     bus.emit('audio:sfx', { name: 'rebirth_wave' });
-    bus.emit('camera:trauma', { amount: 0.85 });
     bus.emit('story:prompt', { visible: false });
     bus.emit('story:subtitle', DIALOGUE.rebirthComplete);
   }
@@ -386,6 +463,7 @@ export class StoryDirector {
     this.stage = 'ENDING_ORBIT';
     this.stageTimer = 0;
     this.endingOrbitAngle = 0;
+    if (this.eclipseGroup) this.eclipseGroup.visible = false;
     this.wisps.exitClimaxShield();
     this.wisps.setVisible(false);
     WorldMorphUniforms.uRebirthMorph.value = 0.0;
@@ -554,19 +632,31 @@ export class StoryDirector {
       }
 
       case 'CLIMAX_TWIST': {
+        this.animateEclipseVortex(unscaledDt, 1 + this.rebirthHoldProgress * 2.5);
+        if (this.rebirthPinchActive) {
+          // 0.3s Vacuum Pinch before Supernova Detonation!
+          this.rebirthPinchTimer -= unscaledDt;
+          if (this.rebirthPinchTimer <= 0) {
+            this.rebirthPinchActive = false;
+            this.beginChronoRebirth();
+          }
+          break;
+        }
         if (holdingTimeReverse) {
           this.rebirthHoldProgress = Math.min(1, this.rebirthHoldProgress + unscaledDt * 0.48);
           bus.emit('audio:sfx', { name: 'time_reverse_tick', pitch: 0.8 + this.rebirthHoldProgress * 1.1 });
-          // Reverse the World-Ender Beam straight back into Ignis Rex!
           if (this.rebirthBeamMesh) {
             const scaleZ = Math.max(0.05, 1 - this.rebirthHoldProgress * 0.95);
-            this.rebirthBeamMesh.scale.set(1 + this.rebirthHoldProgress * 0.35, 1 + this.rebirthHoldProgress * 0.35, scaleZ);
+            this.rebirthBeamMesh.scale.set(1 + this.rebirthHoldProgress * 0.4, 1 + this.rebirthHoldProgress * 0.4, scaleZ);
             (this.rebirthBeamMesh.material as THREE.MeshBasicMaterial).color.setHex(
               this.rebirthHoldProgress > 0.5 ? 0x6be8ff : 0xff4228,
             );
           }
           if (this.rebirthHoldProgress >= 1) {
-            this.beginChronoRebirth();
+            this.rebirthPinchActive = true;
+            this.rebirthPinchTimer = 0.3;
+            bus.emit('audio:sfx', { name: 'eclipse_pinch' });
+            bus.emit('camera:fovSurge', { delta: -10, duration: 0.3 });
           }
         } else {
           this.rebirthHoldProgress = Math.max(0, this.rebirthHoldProgress - unscaledDt * 0.4);
@@ -575,6 +665,7 @@ export class StoryDirector {
       }
 
       case 'CHRONO_REBIRTH': {
+        this.animateEclipseVortex(unscaledDt, 4.0);
         // Expanding 0m -> 450m Golden-Blue Spherical Rebirth Wave morphing uRebirthMorph 1.0 -> 0.0!
         this.rebirthWaveRadius += unscaledDt * 125;
         WorldMorphUniforms.uRebirthRadius.value = this.rebirthWaveRadius;
@@ -730,6 +821,28 @@ export class StoryDirector {
   private setWardrobeSlats(active: boolean): void {
     if (!this.wardrobeSlatsEl) return;
     this.wardrobeSlatsEl.style.opacity = active ? '1' : '0';
+  }
+
+  private animateEclipseVortex(dt: number, speedMult: number): void {
+    const t = this.stageTimer;
+    for (let i = 0; i < this.eclipseRings.length; i++) {
+      const r = this.eclipseRings[i];
+      r.mesh.rotation.z += r.spin * dt * speedMult;
+      r.mat.uniforms.uTime.value = t;
+    }
+    if (this.vortexDebris) {
+      for (let i = 0; i < 48; i++) {
+        const ang = i * 0.72 + t * (1.2 + (i % 4) * 0.35) * speedMult;
+        const rad = 7 + (i % 7) * 3.2;
+        const h = ((i * 1.4 + t * 5.2 * speedMult) % 34) + 1.5;
+        this.vortexDummy.position.set(Math.cos(ang) * rad, h, Math.sin(ang) * rad);
+        this.vortexDummy.rotation.set(ang, ang * 1.3, ang * 0.7);
+        this.vortexDummy.scale.setScalar(0.6 + (i % 3) * 0.35);
+        this.vortexDummy.updateMatrix();
+        this.vortexDebris.setMatrixAt(i, this.vortexDummy.matrix);
+      }
+      this.vortexDebris.instanceMatrix.needsUpdate = true;
+    }
   }
 
   getRebirthHoldProgress(): number {

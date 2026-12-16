@@ -41,7 +41,12 @@ export interface EventMap {
       | 'rebirth_wave'
       | 'shrine_rest'
       | 'ui_click'
-      | 'parents_grace';
+      | 'parents_grace'
+      | 'impact_light'
+      | 'impact_heavy'
+      | 'impact_ultimate'
+      | 'sonic_boom'
+      | 'eclipse_pinch';
     intensity?: number;
     pitch?: number;
   };

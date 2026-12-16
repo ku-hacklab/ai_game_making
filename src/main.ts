@@ -30,6 +30,9 @@ import { VFXManager } from './vfx/VFXManager';
 import { HUDManager } from './ui/HUDManager';
 import { Menus } from './ui/Menus';
 import { PerfOverlay } from './ui/PerfOverlay';
+import { Inventory } from './game/Inventory';
+import { InventoryUI } from './ui/InventoryUI';
+import type { MapPoint } from './ui/Minimap';
 import { WorldMorphUniforms } from './shaders/WorldMorphInjector';
 import { WATERFALL_POS, ZONES } from './world/WorldMapConfig';
 
@@ -85,6 +88,8 @@ async function bootstrap(): Promise<void> {
   let bossMantis!: BossMantis;
   let bossPhoenix!: BossPhoenix;
   let bossIgnisRex!: BossIgnisRex;
+  let inventory!: Inventory;
+  let inventoryUI!: InventoryUI;
 
   const allEnemies: EnemyBase[] = [];
   const allBosses: EnemyBase[] = [];
@@ -151,6 +156,9 @@ async function bootstrap(): Promise<void> {
       input.enabled = true;
       input.requestPointerLock();
     },
+    onOpenInventory: () => {
+      inventoryUI?.toggle();
+    },
     onReturnTitle: () => {
       menus.setPaused(false);
       engine.paused = false;
@@ -195,6 +203,7 @@ async function bootstrap(): Promise<void> {
 
   // Build Complete 5-Zone World, Dense Foliage/Clutter, Water, Atmosphere, Interactivity, Mobs, Slicer, Spells, Time Reverse & All 4 Bosses
   vfx = new VFXManager(engine.scene, textures);
+  vfx.bindDirector(engine, audio);
   interactivity = new WorldInteractivity(engine.scene, assets, vfx);
   clutter = new FoliageAndClutter(engine.scene, terrain, textures);
   worldBuilder = new WorldBuilder(engine.scene, assets, terrain, interactivity, clutter, textures);
@@ -226,9 +235,41 @@ async function bootstrap(): Promise<void> {
 
   player = new PlayerController(engine.scene, assets, textures.contactShadow);
   player.difficulty = saved.difficulty;
+
+  // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
+  inventory = new Inventory();
+  if (import.meta.env.DEV) Object.assign(window, { inventory });
+
+  const syncInventoryToPlayer = () => {
+    const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
+      wpn_0_club: 0,
+      wpn_1_frost_club: 1,
+      wpn_2_rift_blade: 2,
+      wpn_3_solar_greatsword: 3,
+    };
+    const wTier = wpnMap[inventory.equippedWeapon ?? 'wpn_0_club'] ?? 0;
+    if (player.weaponTier !== wTier) {
+      player.equipWeapon(wTier);
+    }
+    player.bonusMaxStamina = inventory.has('charm') ? 10 : 0;
+    player.damageMultiplier = inventory.damage > 0 && inventory.equippedWeapon
+      ? inventory.damage / Math.max(1, player.currentWeapon.baseDamage)
+      : 1.0;
+    player.recomputeStats(false);
+    player.flasks = Math.max(player.flasks, inventory.count('flask'));
+  };
+
+  inventoryUI = new InventoryUI(inventory, canvas, (open) => {
+    engine.paused = open;
+    input.enabled = !open;
+    if (!open) input.requestPointerLock();
+  });
+  inventory.onChange(syncInventoryToPlayer);
+  hud.onOpenBagClick = () => inventoryUI.toggle();
+  syncInventoryToPlayer();
   cameraCtrl = new CameraController(engine.camera, terrain);
   wisps = new DualWispGuide(engine.scene, textures);
-  story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps);
+  story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
 
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);
@@ -259,8 +300,11 @@ async function bootstrap(): Promise<void> {
     });
   };
 
-  // Wire Dimension Cleave drag-line UI & execution
-  input.onSliceLinesChanged = (lines, active) => hud.renderSlicePreview(lines, active);
+  // Wire Dimension Cleave drag-line UI + 3D razor laser-plane preview & execution
+  input.onSliceLinesChanged = (lines, active) => {
+    hud.renderSlicePreview(lines, active);
+    spells.updatePreviewLasers(lines, active);
+  };
   input.onSliceRelease = (lines) => {
     hud.renderSlicePreview([], null);
     spells.executeDimensionCleave(lines, player, allEnemies, enemyMgr);
@@ -271,8 +315,11 @@ async function bootstrap(): Promise<void> {
   };
 
   player.onAerialDash = (pos, dir) => {
-    vfx.spawnRing(pos, 0xffe09e, 0.7, 5.2, 0.35, pos.clone().add(dir));
-    vfx.spawnBurst(pos, 0x52e5ff, 14, 7, 0.5, 0.45, 0);
+    vfx.spawnMachCone(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), dir, 0x7ceeff);
+    vfx.spawnRing(pos, 0xffe09e, 1.0, 9.5, 0.38, pos.clone().add(dir));
+    vfx.spawnSparks(pos, 0x52e5ff, 36, 16, 1.25, 0.55, 0);
+    vfx.flashSpellLight(pos, 0x6be8ff, 26, 38, 0.38);
+    engine.triggerSpeedLines(0.95, 0.44);
   };
 
   // [E] Interact / Soul-Steal Execution / Shrine Rest
@@ -283,6 +330,9 @@ async function bootstrap(): Promise<void> {
       bossFrostfang.completeSoulSteal();
       player.bossesDefeated = Math.max(player.bossesDefeated, 1);
       player.unlockedIce = true;
+      inventory.grantBossLoot('frostfang');
+      inventory.equipWeapon('wpn_1_frost_club');
+      inventory.equipOrb(1, 'glacial');
       player.equipWeapon(1);
       player.recomputeStats(true);
       wisps.setObjective(ZONES[2].shrinePos);
@@ -297,6 +347,9 @@ async function bootstrap(): Promise<void> {
       bossMantis.completeSoulSteal();
       player.bossesDefeated = Math.max(player.bossesDefeated, 2);
       player.unlockedCleave = true;
+      inventory.grantBossLoot('mantis');
+      inventory.equipWeapon('wpn_2_rift_blade');
+      inventory.equipOrb(2, 'cleave');
       player.equipWeapon(2);
       player.recomputeStats(true);
       wisps.setObjective(ZONES[3].shrinePos);
@@ -310,6 +363,9 @@ async function bootstrap(): Promise<void> {
     if (bossPhoenix.executable && player.position.distanceTo(bossPhoenix.position) < 10.0) {
       bossPhoenix.completeSoulSteal();
       player.bossesDefeated = Math.max(player.bossesDefeated, 3);
+      inventory.grantBossLoot('phoenix');
+      inventory.equipWeapon('wpn_3_solar_greatsword');
+      inventory.equipOrb(3, 'phoenix');
       player.recomputeStats(true);
       story.triggerWingAwakeningCutscene();
       return;
@@ -324,10 +380,25 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  player.onMeleeHitCallback = (_t, _comboIdx, isHeavy) => {
+  player.onMeleeHitCallback = (target, _comboIdx, isHeavy) => {
+    const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
+    const wpnCol = player.currentWeapon.trailColor;
+    vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
+    // Check frozen crystal shatter on melee strike!
+    if (target instanceof EnemyBase && target.isFrozen) {
+      target.frozenTimer = 0;
+      vfx.spawnCrystalShards(hitPos, 50, 20, 0x9eeeff);
+      vfx.flashSpellLight(hitPos, 0x52e0ff, 34, 46, 0.55);
+      vfx.triggerImpact('HEAVY', hitPos);
+      bus.emit('audio:sfx', { name: 'ice_shatter' });
+    }
     if (isHeavy) {
-      vfx.spawnRing(player.position, 0xffd280, 0.6, 5.2, 0.36);
-      interactivity.affectArea(player.position, 4.8, 'TOPLE', player.position);
+      vfx.triggerImpact('LIGHT', player.position);
+      vfx.spawnRing(player.position, wpnCol, 0.8, 12.5, 0.44);
+      vfx.spawnClouds(player.position, 0xd8c8b0, 14, 8, 1.0, 3.2, 0.75, 1.5);
+      vfx.spawnScorchDecal(player.position, 1.35, 8.0);
+      vfx.flashSpellLight(hitPos, wpnCol, 22, 34, 0.35);
+      interactivity.affectArea(player.position, 5.2, 'TOPLE', player.position);
     }
   };
 
@@ -387,6 +458,9 @@ async function bootstrap(): Promise<void> {
     player.unlockedFlight = zoneId >= 4;
     player.unlockedTimeReverse = zoneId >= 4;
     player.equipWeapon(Math.min(3, Math.max(0, zoneId - 1)) as 0 | 1 | 2 | 3);
+    if (zoneId >= 2) { inventory.grantBossLoot('frostfang'); inventory.equipOrb(1, 'glacial'); }
+    if (zoneId >= 3) { inventory.grantBossLoot('mantis'); inventory.equipOrb(2, 'cleave'); }
+    if (zoneId >= 4) { inventory.grantBossLoot('phoenix'); inventory.equipOrb(3, 'phoenix'); inventory.grantBossLoot('ignis_rex'); inventory.equipOrb(4, 'chrono'); }
     player.recomputeStats(true);
     resetAllBosses(false);
     story.enterJourneyAtZone(zoneId);
@@ -456,8 +530,10 @@ async function bootstrap(): Promise<void> {
   story.enterTitleMode();
 
   const targets: CombatTarget[] = [];
+  const mapPoints: MapPoint[] = [];
 
   engine.onUpdate((dt, unscaledDt, elapsed) => {
+    inventory.advance(dt);
     if (hitStopTimer > 0) {
       hitStopTimer -= unscaledDt;
       if (hitStopTimer <= 0 && !input.cleaveDragMode) engine.timeScale = 1.0;
@@ -562,7 +638,7 @@ async function bootstrap(): Promise<void> {
     }
 
     wisps.update(dt, player.position);
-    vfx.update(dt);
+    vfx.update(dt, unscaledDt, elapsed);
     audio.update(unscaledDt);
 
     cameraCtrl.update(
@@ -578,7 +654,22 @@ async function bootstrap(): Promise<void> {
     );
 
     engine.updateSunFollow(player.position);
-    hud.update(unscaledDt, player, engine.camera, spells.getHudState());
+
+    // Populate medieval Minimap Compass markers (enemies, bosses, next shrine/arena objective)
+    mapPoints.length = 0;
+    const objZone = ZONES[Math.min(ZONES.length - 1, atmosphere.currentZoneId + (atmosphere.currentZoneId === 0 ? 1 : 0))];
+    const objTarget = objZone.arenaCenter ?? objZone.shrinePos;
+    mapPoints.push({ kind: 'objective', x: objTarget.x, z: objTarget.z });
+    for (let i = 0; i < enemyMgr.enemies.length; i++) {
+      const e = enemyMgr.enemies[i];
+      if (e.alive && e.animator.root.visible) mapPoints.push({ kind: 'enemy', x: e.position.x, z: e.position.z });
+    }
+    for (let i = 0; i < allBosses.length; i++) {
+      const b = allBosses[i];
+      if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
+    }
+
+    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
   });
 
   engine.start();

@@ -390,6 +390,34 @@ export class AudioEngine {
         this.playTone(587.33, 'triangle', 0.02, 1.1, 0.32 * vol, this.sfxGain, 5000, 1174.66);
         this.playTone(739.99, 'sine', 0.04, 1.2, 0.26 * vol, this.sfxGain, 5500, 1479.98);
         break;
+      case 'impact_light':
+        this.playTone(92, 'sine', 0.004, 0.28, 0.55 * vol, this.sfxGain, 320, 38);
+        this.playNoise(0.11, 'bandpass', 1800, 1.2, 0.32 * vol);
+        break;
+      case 'impact_heavy':
+        // Layered 36Hz sub-bass shock drop + sharp crack transient
+        this.playTone(110, 'sine', 0.004, 0.52, 0.72 * vol, this.sfxGain, 260, 34);
+        this.playTone(62, 'triangle', 0.006, 0.65, 0.45 * vol, this.sfxGain, 190, 32);
+        this.playNoise(0.24, 'bandpass', 2200, 1.0, 0.48 * vol);
+        break;
+      case 'impact_ultimate':
+        // Colossal 32Hz sub-bass drop + shattering celestial crack + ringing harmonic overtone
+        this.playTone(88, 'sine', 0.004, 0.95, 0.85 * vol, this.sfxGain, 220, 30);
+        this.playTone(48, 'sawtooth', 0.006, 0.85, 0.48 * vol, this.sfxGain, 160, 28);
+        this.playNoise(0.38, 'bandpass', 2800, 0.9, 0.58 * vol);
+        this.playTone(2160, 'sine', 0.005, 0.55, 0.24 * vol, this.sfxGain, 8000, 1280);
+        break;
+      case 'sonic_boom':
+        // Aerodynamic pressure crack + supersonic air-rip boom
+        this.playTone(135, 'sine', 0.003, 0.38, 0.62 * vol, this.sfxGain, 360, 36);
+        this.playNoise(0.32, 'highpass', 1350, 0.85, 0.46 * vol);
+        this.playNoise(0.22, 'lowpass', 520, 0.9, 0.42 * vol);
+        break;
+      case 'eclipse_pinch':
+        // Vacuum implosion pull before supernova
+        this.playTone(440, 'sine', 0.18, 0.15, 0.28 * vol, this.sfxGain, 3000, 62);
+        this.playNoise(0.26, 'bandpass', 900, 2.4, 0.34 * vol);
+        break;
       default:
         this.playTone(680, 'sine', 0.005, 0.08, 0.14 * vol, this.sfxGain, 3200);
         break;

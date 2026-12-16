@@ -3,6 +3,7 @@ import { bus } from '../core/EventBus';
 import { STYLE_RANKS, type StyleRankLetter } from '../combat/CombatConstants';
 import type { PlayerController } from '../combat/PlayerController';
 import type { SliceLineScreen } from '../core/InputManager';
+import { Minimap, type MapPoint } from './Minimap';
 
 const _proj = new THREE.Vector3();
 
@@ -68,8 +69,11 @@ export class HUDManager {
   private readonly comboBannerEl: HTMLDivElement;
   private readonly zoneBannerEl: HTMLDivElement;
   private readonly inspectPill: HTMLButtonElement;
+  private readonly bagBtn: HTMLButtonElement;
+  private readonly minimap: Minimap;
   private readonly sliceSvg: SVGSVGElement;
   onToggleInspectClick?: () => void;
+  onOpenBagClick?: () => void;
 
   private subtitleTimer = 0;
   private comboBannerTimer = 0;
@@ -124,12 +128,34 @@ export class HUDManager {
     this.weaponLabel.style.cssText = 'font-family:var(--font-serif);font-size:11px;color:#e5b968;letter-spacing:0.08em;';
     foot.append(this.flaskText, this.weaponLabel);
     vitals.appendChild(foot);
+
+    // Quick-access [I] Inventory & Equipment button integrated cleanly below vitals
+    this.bagBtn = document.createElement('button');
+    this.bagBtn.className = 'eb-btn secondary';
+    this.bagBtn.style.cssText = 'margin-top:8px;width:100%;padding:5px 10px;font-size:11px;letter-spacing:0.16em;';
+    this.bagBtn.textContent = '[I] INVENTORY & GEAR';
+    this.bagBtn.onclick = () => this.onOpenBagClick?.();
+    vitals.appendChild(this.bagBtn);
     this.combatLayer.appendChild(vitals);
 
-    // --- TOP-RIGHT STYLE RANK ---
+    // --- TOP-RIGHT STYLE RANK & MEDIEVAL COMPASS MINIMAP ---
+    const topRight = document.createElement('div');
+    topRight.style.cssText = 'position:fixed;top:18px;right:18px;display:flex;align-items:flex-start;gap:12px;';
+
+    const compassWrap = document.createElement('div');
+    compassWrap.className = 'eb-panel';
+    compassWrap.style.cssText =
+      'width:126px;height:126px;border-radius:50%;padding:4px;display:grid;place-items:center;' +
+      'background:radial-gradient(circle, rgba(218,195,152,0.92) 0%, rgba(164,132,84,0.88) 78%, rgba(48,32,20,0.96) 100%);' +
+      'border:2px solid rgba(229,185,104,0.68);';
+    const compassCanvas = document.createElement('canvas');
+    compassCanvas.style.cssText = 'width:116px;height:116px;border-radius:50%;display:block;';
+    compassWrap.appendChild(compassCanvas);
+    this.minimap = new Minimap(compassCanvas);
+
     this.styleBadge = document.createElement('div');
     this.styleBadge.className = 'eb-panel';
-    this.styleBadge.style.cssText = 'position:fixed;top:18px;right:18px;padding:12px 18px;text-align:center;min-width:128px;';
+    this.styleBadge.style.cssText = 'padding:12px 18px;text-align:center;min-width:128px;';
     this.styleLetter = document.createElement('div');
     this.styleLetter.style.cssText = 'font-family:var(--font-serif);font-size:38px;font-weight:700;line-height:1;color:#9fb4c7;';
     this.styleLetter.textContent = 'C';
@@ -145,7 +171,8 @@ export class HUDManager {
     this.graceBadge.style.cssText = 'margin-top:7px;font-size:10px;letter-spacing:0.12em;color:#ffe09e;display:none;animation:pulseGold 1.8s infinite;';
     this.graceBadge.textContent = '✦ PARENTS’ GRACE';
     this.styleBadge.append(this.styleLetter, this.styleTitle, sTrack, this.graceBadge);
-    this.combatLayer.appendChild(this.styleBadge);
+    topRight.append(compassWrap, this.styleBadge);
+    this.combatLayer.appendChild(topRight);
 
     // --- TOP-CENTER OBJECTIVE & ZONE BANNER ---
     this.objectiveEl = document.createElement('div');
@@ -413,7 +440,25 @@ export class HUDManager {
     this.sliceSvg.innerHTML = html;
   }
 
-  update(unscaledDt: number, player: PlayerController, camera: THREE.Camera, spellState: SpellHudState): void {
+  update(
+    unscaledDt: number,
+    player: PlayerController,
+    camera: THREE.Camera,
+    spellState: SpellHudState,
+    camYaw = 0,
+    mapPoints: readonly MapPoint[] = [],
+  ): void {
+    // Update teammate's 20Hz Medieval Compass Minimap
+    this.minimap.draw(
+      {
+        x: player.position.x,
+        z: player.position.z,
+        yaw: camYaw,
+        facing: player.yaw,
+        points: mapPoints,
+      },
+      performance.now(),
+    );
     // Vitals
     this.hpFill.style.width = `${Math.max(0, Math.min(100, (player.hp / Math.max(1, player.maxHp)) * 100))}%`;
     this.hpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
