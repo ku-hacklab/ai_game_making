@@ -12,7 +12,7 @@ export class PerfOverlay {
     this.el = document.createElement('div');
     this.el.className = 'eb-panel';
     this.el.style.cssText =
-      'position:fixed;top:16px;left:16px;padding:10px 14px;display:none;z-index:60;' +
+      'position:fixed;bottom:16px;left:16px;padding:10px 14px;display:none;z-index:60;' +
       'pointer-events:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#ffe09e;min-width:215px;';
 
     this.textEl = document.createElement('pre');

@@ -28,9 +28,7 @@ import { StoryDirector } from './narrative/StoryDirector';
 import { DIALOGUE } from './narrative/DialogueScript';
 import { AudioEngine } from './audio/AudioEngine';
 import { VFXManager } from './vfx/VFXManager';
-import { StoryOverlay } from './ui/StoryOverlay';
-import { Hud } from './ui/Hud';
-import { HudBridge } from './ui/HudBridge';
+import { HUDManager } from './ui/HUDManager';
 import { Menus } from './ui/Menus';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { Inventory } from './game/Inventory';
@@ -69,8 +67,7 @@ async function bootstrap(): Promise<void> {
   const terrain = new TerrainSystem(textures);
   engine.scene.add(terrain.mesh);
 
-  const overlay = new StoryOverlay(uiRoot);
-  let hudBridge!: HudBridge;
+  const hud = new HUDManager(uiRoot);
   const perf = new PerfOverlay(uiRoot);
   engine.onStatsUpdate = (s) => perf.update(s);
 
@@ -132,7 +129,7 @@ async function bootstrap(): Promise<void> {
       resetAllBosses(true);
       input.enabled = true;
       input.requestPointerLock();
-      overlay.setInspectButtonVisible(true);
+      hud.setInspectButtonVisible(true);
       story.startAct0Morning();
     },
     onContinue: () => {
@@ -150,32 +147,29 @@ async function bootstrap(): Promise<void> {
       player.recomputeStats(true);
       input.enabled = true;
       input.requestPointerLock();
-      overlay.setInspectButtonVisible(true);
+      hud.setInspectButtonVisible(true);
       if (s.act === 0) story.startAct0Morning();
       else story.enterJourneyAtZone(s.shrineZone);
     },
     onResume: () => {
       menus.setPaused(false);
-      hudBridge.setPaused(false);
       engine.paused = false;
       input.clear();
       input.enabled = true;
       input.requestPointerLock();
     },
     onOpenInventory: () => {
-      hudBridge.setPaused(true);
       inventoryUI?.toggle();
     },
     onReturnTitle: () => {
       menus.setPaused(false);
-      hudBridge.setPaused(false);
       engine.paused = false;
       input.clear();
       input.enabled = false;
       input.releasePointerLock();
       player.inspectMode = false;
-      overlay.setInspectModeActive(false);
-      overlay.setInspectButtonVisible(false);
+      hud.setInspectModeActive(false);
+      hud.setInspectButtonVisible(false);
       menus.showTitle(true);
       story.enterTitleMode();
     },
@@ -271,16 +265,14 @@ async function bootstrap(): Promise<void> {
     player.flasks = Math.max(player.flasks, inventory.count('flask'));
   };
 
-  const hud = new Hud(canvas, () => inventoryUI.toggle());
-  hudBridge = new HudBridge(hud, inventory);
   inventoryUI = new InventoryUI(inventory, canvas, (open) => {
-    hudBridge.setPaused(open);
     engine.paused = open;
     input.clear();
     input.enabled = !open;
     if (!open) input.requestPointerLock();
   });
   inventory.onChange(syncInventoryToPlayer);
+  hud.onOpenBagClick = () => inventoryUI.toggle();
   syncInventoryToPlayer();
   cameraCtrl = new CameraController(engine.camera, terrain);
   wisps = new DualWispGuide(engine.scene, textures);
@@ -290,7 +282,7 @@ async function bootstrap(): Promise<void> {
     story.triggerParentsSacrificeClimax(ignisPos);
   };
 
-  story.onHudVisibleChange = (v) => hudBridge.setVisible(v);
+  story.onHudVisibleChange = (v) => hud.setCombatHudVisible(v);
   story.onShowCredits = (v) => menus.showCredits(v);
   story.onStoryMorphTarget = (morph) => {
     atmosphere.storyMorphOverride = morph;
@@ -317,11 +309,11 @@ async function bootstrap(): Promise<void> {
 
   // Wire Dimension Cleave drag-line UI + 3D razor laser-plane preview & execution
   input.onSliceLinesChanged = (lines, active) => {
-    overlay.renderSlicePreview(lines, active);
+    hud.renderSlicePreview(lines, active);
     spells.updatePreviewLasers(lines, active);
   };
   input.onSliceRelease = (lines) => {
-    overlay.renderSlicePreview([], null);
+    hud.renderSlicePreview([], null);
     spells.executeDimensionCleave(lines, player, allEnemies, enemyMgr);
   };
 
@@ -395,8 +387,7 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  player.onMeleeHitCallback = (target, _comboIdx, isHeavy, damage) => {
-    hudBridge.meleeHit(damage);
+  player.onMeleeHitCallback = (target, _comboIdx, isHeavy) => {
     const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
     const wpnCol = player.currentWeapon.trailColor;
     vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
@@ -465,7 +456,7 @@ async function bootstrap(): Promise<void> {
     engine.paused = false;
     input.enabled = true;
     input.requestPointerLock();
-    overlay.setInspectButtonVisible(true);
+    hud.setInspectButtonVisible(true);
 
     player.bossesDefeated = Math.max(0, zoneId - 1);
     player.unlockedIce = zoneId >= 2;
@@ -509,7 +500,7 @@ async function bootstrap(): Promise<void> {
   const toggleWorldInspect = () => {
     if (story.stage === 'TITLE') return;
     player.inspectMode = !player.inspectMode;
-    overlay.setInspectModeActive(player.inspectMode);
+    hud.setInspectModeActive(player.inspectMode);
     if (player.inspectMode) {
       player.controlsLocked = false;
       cameraCtrl.setGameplayMode(player.position);
@@ -530,7 +521,7 @@ async function bootstrap(): Promise<void> {
     }
   };
   input.onToggleWorldInspect = toggleWorldInspect;
-  overlay.onToggleInspectClick = toggleWorldInspect;
+  hud.onToggleInspectClick = toggleWorldInspect;
 
   input.onToggleF3 = () => perf.toggle();
   input.onToggleInfoModal = () => menus.toggleInfoModal();
@@ -538,7 +529,6 @@ async function bootstrap(): Promise<void> {
     if (story.stage === 'TITLE') return;
     const next = !menus.isPaused;
     menus.setPaused(next);
-    hudBridge.setPaused(next);
     engine.paused = next;
     input.clear();
     input.enabled = !next;
@@ -690,9 +680,7 @@ async function bootstrap(): Promise<void> {
       if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
     }
 
-    hudBridge.setZone(ZONES[atmosphere.currentZoneId].name);
-    hudBridge.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
-    overlay.update(unscaledDt);
+    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
   });
 
   engine.start();
