@@ -246,8 +246,9 @@ export class BossFrostfang extends EnemyBase {
       });
     }
 
-    if (this.state === 'STAGGERED' || this.frozenTimer > 0) {
-      if (this.frozenTimer > 0) this.frozenTimer = Math.max(0, this.frozenTimer - dt);
+    const frozen = this.tickFreeze(dt);
+    if (this.state === 'STAGGERED' || frozen) {
+      if (frozen) { /* held in the ice prison */ }
       else {
         this.stateTimer -= dt;
         if (this.stateTimer <= 0) this.state = 'CHASE';

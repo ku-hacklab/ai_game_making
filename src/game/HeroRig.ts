@@ -476,27 +476,35 @@ export class HeroRig {
   fly(weight: number, fwd: number, vy: number, dash: number, dt: number) {
     if (!(weight > 0.001)) return;
     if (!Number.isFinite(vy)) vy = 0;
+    if (!Number.isFinite(fwd)) fwd = 0;
+    // Hover: upright, legs dangling, arms out for balance, body bobbing with each wingbeat.
+    // Cruise: "superman" glide — pelvis pitched near-horizontal, chest arched, head up to look ahead,
+    // legs trailing long behind, arms swept back along the body. Climb tucks the knees; dive stretches.
     const climb = smoothstep(vy, 2, 10), dive = smoothstep(-vy, 3, 12);
-    const hover = Math.sin(this.time * 3.2) * (1 - fwd);
-    const body = 0.1 + fwd * 0.45 + dive * 0.3 - climb * 0.25 + dash * 0.2;
-    const arch = 0.08 + fwd * 0.14 + dash * 0.06;
-    this.blend(this.hips, weight, body * 0.6, 0, 0);
-    this.blend(this.chest, weight, body * 0.4 - arch, 0, Math.sin(this.time * 1.3) * 0.02 * (1 - dash));
-    this.blend(this.head, weight, -body * 0.85 + arch * 0.5, 0, 0);
+    const cruise = Math.max(smoothstep(fwd, 0.08, 0.7), dash);
+    const beat = Math.sin(this.time * 5.2);
+    const hipPitch = 0.12 + cruise * 0.95 + dive * 0.3 - climb * 0.35 + dash * 0.15 + beat * 0.03 * (1 - cruise);
+    this.blend(this.hips, weight, hipPitch, 0, 0);
+    this.blend(this.chest, weight, -0.16 * cruise - 0.08 * dash + climb * 0.12 + beat * 0.04, 0, Math.sin(this.time * 1.3) * 0.025 * (1 - dash));
+    this.blend(this.head, weight, -0.1 - hipPitch * 0.55 + 0.16 * cruise, 0, 0);
     for (const l of this.limbs) {
-      const sway = Math.sin(this.time * 2.6 + l.side) * 0.08 * (1 - dash);
-      this.blend(l.thigh, weight, 0.12 + fwd * 0.16 - climb * 0.5 + sway + (l.side > 0 ? -0.1 : 0.06), 0,
-        l.side * 0.04, 'ZXY');
-      this.blend(l.knee, weight, 0.3 + climb * 0.7 + hover * 0.05 - dash * 0.15 + (l.side > 0 ? 0.12 : 0), 0, 0);
-      this.blend(l.ankle, weight, 0.65 + dash * 0.2, -l.side * 0.32, 0);
-      const back = dash * 0.9 + dive * 0.5 + fwd * 0.3;
-      this.blend(l.arm, weight, 0.12 + back * 0.6 + sway * 0.4, 0,
-        -l.side * (1.0 - fwd * 0.25 + dash * 0.2 - hover * 0.06));
-      this.blend(l.elbow, weight, 0.5, -l.side * (0.4 - dash * 0.22), 0, 'YXZ');
-      this.blend(l.wrist, weight, 0.83, l.side * 0.18, l.side * 0.1, 'YZX');
+      const flutter = Math.sin(this.time * 2.4 + (l.side > 0 ? 0 : 1.9)) * 0.07 * (1 - dash);
+      const lead = l.side > 0;
+      // Thighs: hover = slightly forward & dangling; cruise = trailing along the body line; climb = tucked
+      this.blend(l.thigh, weight, lerp(-0.14, 0.16, cruise) - climb * 0.5 + flutter + (lead ? -0.06 : 0.04), 0, l.side * 0.05, 'ZXY');
+      this.blend(l.knee, weight, lerp(0.42, 0.16, cruise) + climb * 0.75 + (lead ? 0.2 : 0.04) * (1 - dash) - dash * 0.1, 0, 0);
+      this.blend(l.ankle, weight, lerp(0.32, 0.78, cruise), -l.side * 0.28, 0);
+      // Arms: out to the sides while hovering, swept back alongside the body while gliding
+      const sweep = Math.max(cruise, dive * 0.8);
+      this.blend(l.arm, weight, lerp(0.02, 0.92, sweep) + flutter * 0.4, 0, -l.side * lerp(0.92, 1.32, sweep));
+      this.blend(l.elbow, weight, 0.55, -l.side * lerp(0.42, 0.12, sweep), 0, 'YXZ');
+      this.blend(l.wrist, weight, 0.83, l.side * 0.18, l.side * lerp(0.1, 0.35, sweep), 'YZX');
     }
     void dt;
   }
+
+  /** Upper-body bone the seraphic wings ride on (so they bend with the spine). */
+  get chestBone(): T.Bone { return this.chest; }
 
   /**
    * Reunion embrace (Outro Beat 6): arms lift out of the rest pose, reach forward and, as the

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import { cottageTextures, Paint, ShapeBatch, type Surface } from './CottageKit';
+import { getPlantMaterial, plantGeometry, potGeometry } from '../world/Botanical';
+
+const SOIL = new Paint(0x2b1d13);
 
 const RUIN_ASH_COUNT = 64;
 const SMOKE_COUNT = 12;
@@ -93,7 +96,7 @@ export class PrologueHouse {
     const yard = groundY - this.floorY; // yard level in house-local space
 
     // Key world anchors. The GLB's front door is at x = 0, the room's door at x = 1.5 (swapped behind a fade).
-    this.bedPos.set(cx - 2.35, this.floorY + 0.46, cz + 1.45);
+    this.bedPos.set(cx - 2.57, this.floorY + 0.42, cz + 1.45);
     this.bedStandPos.set(cx - 1.15, this.floorY, cz + 1.35);
     this.windowLookPos.set(cx - 2.45, this.floorY, cz - 2.75);
     this.tablePos.set(cx + 0.7, this.floorY, cz + 0.35);
@@ -107,7 +110,7 @@ export class PrologueHouse {
       maxZ: cz + 2.95,
       floorY: this.floorY,
       blocks: [
-        { minX: cx - 3.45, maxX: cx - 1.4, minZ: cz + 0.15, maxZ: cz + 3 }, // bed + nightstand
+        { minX: cx - 3.65, maxX: cx - 1.64, minZ: cz + 0.15, maxZ: cz + 3 }, // bed + nightstand
         { minX: cx - 0.35, maxX: cx + 1.75, minZ: cz - 0.45, maxZ: cz + 1.15 }, // table
         { minX: cx + 2.55, maxX: cx + 3.6, minZ: cz - 1.35, maxZ: cz + 0.85 }, // hearth
         { minX: cx + 1.9, maxX: cx + 3.6, minZ: cz + 1.45, maxZ: cz + 3 }, // wardrobe
@@ -210,20 +213,20 @@ export class PrologueHouse {
 
     // ------------------------------------------------------------- FURNITURE
     const f = new ShapeBatch(painted);
-    // Bed
-    for (const [x, z, h] of [[-3.08, 2.66, 1.35], [-1.62, 2.66, 1.35], [-3.08, 0.46, 0.78], [-1.62, 0.46, 0.78]]) {
+    // Bed (shifted -0.22m in X and lowered 0.06m so hero sits cleanly on the edge without quilt clipping)
+    for (const [x, z, h] of [[-3.30, 2.66, 1.35], [-1.84, 2.66, 1.35], [-3.30, 0.46, 0.72], [-1.84, 0.46, 0.72]]) {
       f.box(beamWood, [0.12, h, 0.12], [x, h / 2, z], [0, 0, 0], 0.03);
       f.ball(beamWood, 0.085, [x, h + 0.04, z]);
     }
-    f.box(wood, [1.4, 0.62, 0.07], [-2.35, 0.86, 2.66], [0, 0, 0], 0.03);
-    f.box(wood, [1.4, 0.34, 0.07], [-2.35, 0.46, 0.46], [0, 0, 0], 0.03);
-    f.box(wood, [0.08, 0.2, 2.1], [-3.07, 0.32, 1.56]);
-    f.box(wood, [0.08, 0.2, 2.1], [-1.63, 0.32, 1.56]);
-    f.box(linen, [1.36, 0.24, 2.1], [-2.35, 0.43, 1.56], [0, 0, 0], 0.09);
-    f.box(quilt, [1.5, 0.12, 1.3], [-2.35, 0.53, 1.14], [0, 0, 0], 0.055, -0.75);
-    f.box(quilt, [0.05, 0.34, 1.28], [-1.6, 0.4, 1.14], [0, 0, 0.06], 0.02, -0.75);
-    f.box(linen, [1.48, 0.07, 0.24], [-2.35, 0.59, 1.76], [0, 0, 0], 0.03);
-    f.box(linen, [0.86, 0.2, 0.46], [-2.35, 0.6, 2.28], [-0.12, 0, 0], 0.095);
+    f.box(wood, [1.4, 0.62, 0.07], [-2.57, 0.82, 2.66], [0, 0, 0], 0.03);
+    f.box(wood, [1.4, 0.34, 0.07], [-2.57, 0.41, 0.46], [0, 0, 0], 0.03);
+    f.box(wood, [0.08, 0.2, 2.1], [-3.29, 0.27, 1.56]);
+    f.box(wood, [0.08, 0.2, 2.1], [-1.85, 0.27, 1.56]);
+    f.box(linen, [1.36, 0.24, 2.1], [-2.57, 0.37, 1.56], [0, 0, 0], 0.09);
+    f.box(quilt, [1.5, 0.12, 1.3], [-2.57, 0.47, 1.14], [0, 0, 0], 0.055, -0.75);
+    f.box(quilt, [0.05, 0.34, 1.28], [-1.82, 0.34, 1.14], [0, 0, 0.06], 0.02, -0.75);
+    f.box(linen, [1.48, 0.07, 0.24], [-2.57, 0.53, 1.76], [0, 0, 0], 0.03);
+    f.box(linen, [0.86, 0.2, 0.46], [-2.57, 0.54, 2.28], [-0.12, 0, 0], 0.095);
     // Nightstand with candle and books
     f.box(wood, [0.42, 0.05, 0.42], [-3.5, 0.62, 2.9], [0, 0, 0], 0.015);
     f.box(beamWood, [0.36, 0.58, 0.36], [-3.5, 0.3, 2.9], [0, 0, 0], 0.015);
@@ -303,12 +306,12 @@ export class PrologueHouse {
     f.cyl(wood, 0.016, 0.016, 1.35, [0.1, 0.78, -3.17], [0.08, 0, 0.08], 7);
     f.cyl(bread, 0.05, 0.13, 0.34, [0.15, 0.18, -3.12], [0.08, 0, 0.08], 10);
     // Flower pots on the sill
-    for (const [x, s] of [[-2.5, 1], [-0.68, 0.85]]) {
-      f.cyl(clay, 0.1 * s, 0.07 * s, 0.16 * s, [x, 1.14 + 0.08 * s, -3.24], [0, 0, 0], 14);
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4, r = 0.03 + (i % 3) * 0.035;
-        f.ball(i % 3 ? green : petal, (i % 3 ? 0.045 : 0.035) * s, [x + Math.cos(a) * r, 1.36 + (i % 4) * 0.035, -3.24 + Math.sin(a) * r]);
-      }
+    // Sculpted terracotta sill pots with arching alpha-card leaves + blossoms (no spheres)
+    for (const [x, s, seed] of [[-2.5, 1, 3], [-0.68, 0.85, 7]]) {
+      const { pot, soil } = potGeometry(0.1 * s, 0.17 * s);
+      f.add(clay, pot, [x, 1.14, -3.24]);
+      f.add(SOIL, soil, [x, 1.14, -3.24]);
+      f.add(getPlantMaterial(), plantGeometry(0.26 * s, seed, { leaves: 7, blossoms: 3, bloom: 0 }), [x, 1.14 + 0.15 * s, -3.24]);
     }
     // Curtains on a rod
     f.cyl(iron, 0.018, 0.018, 3.0, [-1.6, 2.78, -3.12], [0, 0, Math.PI / 2], 8);
@@ -325,7 +328,8 @@ export class PrologueHouse {
       f.cyl(i % 2 ? green : petal, 0.035, 0.012, 0.2, [x, WALL_H - 0.58, -0.8], [0, i, 0], 6);
     }
     f.cyl(wood, 0.2, 0.17, 0.2, [-3.45, 0.1, -2.8], [0, 0, 0], 12);
-    for (let i = 0; i < 6; i++) f.ball(i % 3 ? clay : petal, 0.055, [-3.45 + Math.cos(i * 1.1) * 0.09, 0.22 + (i % 2) * 0.04, -2.8 + Math.sin(i * 1.1) * 0.09]);
+    f.add(SOIL, new THREE.CircleGeometry(0.17, 14).rotateX(-Math.PI / 2), [-3.45, 0.19, -2.8]);
+    f.add(getPlantMaterial(), plantGeometry(0.42, 11, { leaves: 6, ferns: 3, blossoms: 2, bloom: 1 }), [-3.45, 0.19, -2.8]);
     for (const dz of [0, 0.16]) {
       f.box(soot, [0.11, 0.2, 0.1], [-1.4, 0.1, 0.25 + dz], [0, 0.15, 0], 0.03);
       f.box(soot, [0.11, 0.05, 0.24], [-1.4, 0.025, 0.18 + dz], [0, 0.15, 0], 0.02);
@@ -353,7 +357,8 @@ export class PrologueHouse {
     // Drying herbs on the beams
     for (const [x, z] of [[2.1, 0.8], [2.4, 0.8], [2.7, 0.8], [-0.2, 2.4], [0.1, 2.4]]) {
       up.cyl(green, 0.02, 0.1, 0.34, [x, WALL_H - 0.4, z], [0, 0, 0.06], 7);
-      up.ball(petal, 0.05, [x, WALL_H - 0.58, z]);
+      // Bundle of dried blossoms hanging head-down (cards, not balls)
+      up.add(getPlantMaterial(), plantGeometry(0.16, Math.round(x * 10 + z), { leaves: 3, blossoms: 2, bloom: 0 }).rotateX(Math.PI), [x, WALL_H - 0.5, z]);
     }
     up.build(this.intactGroup, true);
 
@@ -527,11 +532,10 @@ export class PrologueHouse {
     }
     // Flower tubs either side of the door
     for (const x of [-1.25, 1.2]) {
-      garden.cyl(m.clay, 0.24, 0.18, 0.36, [x, 0.04, -3.6], [0, 0, 0], 16);
-      for (let i = 0; i < 16; i++) {
-        const a = i * 2.4, r = 0.05 + (i % 4) * 0.055;
-        garden.ball(i % 3 ? m.green : m.petal, i % 3 ? 0.09 : 0.06, [x + Math.cos(a) * r, 0.3 + ((i * 7) % 5) * 0.045, -3.6 + Math.sin(a) * r]);
-      }
+      const { pot, soil } = potGeometry(0.25, 0.4);
+      garden.add(m.clay, pot, [x, -0.14, -3.6]);
+      garden.add(SOIL, soil, [x, -0.14, -3.6]);
+      garden.add(getPlantMaterial(), plantGeometry(0.62, x > 0 ? 5 : 9, { leaves: 9, ferns: 3, blossoms: 5, bloom: x > 0 ? 2 : 0 }), [x, 0.22, -3.6]);
     }
     garden.build(this.exteriorGarden, true);
     this.exteriorGroup.add(this.exteriorGarden);

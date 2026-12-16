@@ -8,6 +8,9 @@ import { bakeVFXTextures } from './shaders/VFXTextureBaker';
 import { AssetManager } from './core/AssetManager';
 import { TerrainSystem } from './world/TerrainSystem';
 import { WorldBuilder } from './world/WorldBuilder';
+import { CitadelDressing } from './world/CitadelDressing';
+import { RoadsideDressing } from './world/RoadsideDressing';
+import { tickBotanical } from './world/Botanical';
 import { WorldInteractivity } from './world/WorldInteractivity';
 import { FoliageAndClutter } from './world/FoliageAndClutter';
 import { RiverWater } from './world/RiverWater';
@@ -98,6 +101,8 @@ async function bootstrap(): Promise<void> {
   let interactivity!: WorldInteractivity;
   let clutter!: FoliageAndClutter;
   let worldBuilder!: WorldBuilder;
+  let citadelDressing: CitadelDressing | null = null;
+  let roadsideDressing: RoadsideDressing | null = null;
   let river!: RiverWater;
   let atmosphere!: AtmosphereSystem;
   let enemyMgr!: EnemyManager;
@@ -292,6 +297,12 @@ async function bootstrap(): Promise<void> {
   interactivity = new WorldInteractivity(engine.scene, assets, vfx);
   clutter = new FoliageAndClutter(engine.scene, terrain, textures);
   worldBuilder = new WorldBuilder(engine.scene, assets, terrain, interactivity, clutter, textures);
+  // Zone 4 Gothic sky-cathedral + Chrono Relic sanctuary dressing (visual only, streams with Zone 4)
+  citadelDressing = new CitadelDressing(textures, assets);
+  worldBuilder.addToZone(4, citadelDressing.group);
+  // Roadside + Zones 1–3 dressing (visual only, one group per zone)
+  roadsideDressing = new RoadsideDressing(terrain, textures, assets);
+  roadsideDressing.zoneGroups.forEach((g, i) => worldBuilder.addToZone(i, g));
   river = new RiverWater(engine.scene, terrain, textures);
   atmosphere = new AtmosphereSystem(engine.scene, textures);
   enemyMgr = new EnemyManager(engine.scene, assets, terrain, vfx);
@@ -449,12 +460,9 @@ async function bootstrap(): Promise<void> {
     spells.castSlot(slot, player, allEnemies, enemyMgr);
   };
 
-  player.onAerialDash = (pos, dir) => {
-    vfx.spawnMachCone(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), dir, 0x7ceeff);
-    vfx.spawnRing(pos, 0xffe09e, 1.0, 9.5, 0.38, pos.clone().add(dir));
-    vfx.spawnSparks(pos, 0x52e5ff, 36, 16, 1.25, 0.55, 0);
-    vfx.flashSpellLight(pos, 0x6be8ff, 26, 38, 0.38);
-    engine.triggerSpeedLines(0.95, 0.44);
+  // Aerial dash: the white mach-cone / ring / spark burst was removed by request — only subtle speed lines
+  player.onAerialDash = () => {
+    engine.triggerSpeedLines(0.7, 0.35);
   };
 
   // [E] Interact / Chest Open / Soul-Steal Execution / Shrine Rest
@@ -813,6 +821,9 @@ async function bootstrap(): Promise<void> {
       }
       const activeZone = atmosphere.currentZoneId;
 
+      citadelDressing?.update(elapsed);
+      roadsideDressing?.update(elapsed);
+      tickBotanical(elapsed);
       worldBuilder.update(dt, elapsed, activeZone, player.position, player.velocity, (shrineZone) => {
         player.restAtShrine();
         inventory.refillFlasks(player.maxFlasks);

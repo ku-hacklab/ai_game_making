@@ -143,6 +143,8 @@ export class SpellSystem {
   private readonly chargeSpears: THREE.Mesh[] = [];
   private readonly _chargeDir = new THREE.Vector3();
   private readonly _chargeTarget = new THREE.Vector3();
+  private readonly _aimFwd = new THREE.Vector3();
+  private readonly _aimPt = new THREE.Vector3();
   private readonly _chargeParticlePos = new THREE.Vector3();
 
   onSliceConstructs?: (center: THREE.Vector3, radius: number) => number;
@@ -346,6 +348,30 @@ export class SpellSystem {
     player.channelProgress = 0;
   }
 
+  /** Ice aim: where the camera crosshair ray hits the ground (mouse-aimed), clamped to 4..22m from the hero. */
+  private computeIceAim(player: PlayerLike, out: THREE.Vector3): THREE.Vector3 {
+    const cam = this.engine.camera;
+    cam.getWorldDirection(this._aimFwd);
+    const o = cam.position;
+    let hit = false;
+    for (let d = 1.5; d <= 48; d += 0.75) {
+      const x = o.x + this._aimFwd.x * d, y = o.y + this._aimFwd.y * d, z = o.z + this._aimFwd.z * d;
+      const gy = this.terrain.getTerrainHeight(x, z, y + 2);
+      if (y <= gy) { out.set(x, gy, z); hit = true; break; }
+    }
+    if (!hit) {
+      const h = Math.hypot(this._aimFwd.x, this._aimFwd.z) || 1;
+      out.set(player.position.x + (this._aimFwd.x / h) * 22, 0, player.position.z + (this._aimFwd.z / h) * 22);
+    }
+    let dx = out.x - player.position.x, dz = out.z - player.position.z;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.01) { dx = Math.sin(player.yaw); dz = Math.cos(player.yaw); dist = 1; out.set(player.position.x + dx, 0, player.position.z + dz); }
+    const cl = Math.min(22, Math.max(4, dist));
+    out.set(player.position.x + (dx / dist) * cl, 0, player.position.z + (dz / dist) * cl);
+    out.y = this.terrain.getTerrainHeight(out.x, out.z, player.position.y + 6);
+    return out;
+  }
+
   // ===========================================================================
   // [1] GLACIAL SOVEREIGN — Hold-to-Charge Ritual + 16-28 Towering Ice Spires!
   // ===========================================================================
@@ -356,14 +382,19 @@ export class SpellSystem {
     bus.emit('audio:sfx', { name: 'ice_cast', pitch: overcharged ? 1.15 : 1.0 });
 
     const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    let targetPos: THREE.Vector3;
     if (player.lockedTarget && player.lockedTarget.alive) {
       dir.subVectors(player.lockedTarget.position, player.position);
       dir.y = 0;
       if (dir.lengthSq() > 0.01) dir.normalize();
+      targetPos = player.position.clone().addScaledVector(dir, 14.5 * Math.min(1.25, chargeMult));
+      targetPos.y = this.terrain.getTerrainHeight(targetPos.x, targetPos.z, player.position.y + 6);
+    } else {
+      // Mouse-aimed: land exactly where the crosshair points (same spot the targeting sigil showed).
+      targetPos = this.computeIceAim(player, new THREE.Vector3());
+      dir.set(targetPos.x - player.position.x, 0, targetPos.z - player.position.z);
+      if (dir.lengthSq() > 0.01) dir.normalize();
     }
-
-    const targetPos = player.position.clone().addScaledVector(dir, 14.5 * Math.min(1.25, chargeMult));
-    targetPos.y = this.terrain.getTerrainHeight(targetPos.x, targetPos.z, player.position.y + 6);
 
     // Expanding counter-rotating sacred frost-rune circles scaled by charge tier!
     this.spawnRuneCircle(player.position, 0x4be0ff, 8.0 * chargeMult, 2.2, 2.4, false);
@@ -781,8 +812,14 @@ export class SpellSystem {
 
         if (isIce) {
           // Projected Frost Targeting Sigil (4m -> 14m) + 6 floating refractive ice spears pointing at target!
-          this._chargeTarget.copy(player.position).addScaledVector(this._chargeDir, 14.5);
-          this._chargeTarget.y = this.terrain.getTerrainHeight(this._chargeTarget.x, this._chargeTarget.z, player.position.y + 6);
+          if (player.lockedTarget && player.lockedTarget.alive) {
+            this._chargeTarget.copy(player.position).addScaledVector(this._chargeDir, 14.5);
+            this._chargeTarget.y = this.terrain.getTerrainHeight(this._chargeTarget.x, this._chargeTarget.z, player.position.y + 6);
+          } else {
+            this._chargeTarget.copy(this.computeIceAim(player, this._aimPt));
+            this._chargeDir.set(this._chargeTarget.x - player.position.x, 0, this._chargeTarget.z - player.position.z);
+            if (this._chargeDir.lengthSq() > 0.01) this._chargeDir.normalize();
+          }
           this.coreRuneMain.position.set(this._chargeTarget.x, this._chargeTarget.y + 0.2, this._chargeTarget.z);
           this.coreRuneMain.scale.setScalar(4.0 + prog * 10.0);
           this.coreRuneMain.rotation.z -= unscaledDt * spinSpd * 0.9;

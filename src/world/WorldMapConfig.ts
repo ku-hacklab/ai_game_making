@@ -138,13 +138,17 @@ export const RIVER_CONTROL_POINTS: readonly THREE.Vector2[] = [
 
 export const WATERFALL_POS = new THREE.Vector3(-155, 0, 82);
 export const GOTHIC_BRIDGE_POS = new THREE.Vector3(-62, 0.2, 68);
+/** Aligned straight along the road approach (-52, 82) -> (-62, 68) -> (-70, 54) across the river. */
+export const GOTHIC_BRIDGE_ROT_Y = Math.atan2(-28, 18);
 
 /** Connecting cobblestone road path Zone 0 -> Bridge -> Zone 1 -> Zone 2 -> Zone 3. */
 export const ROAD_CONTROL_POINTS: readonly THREE.Vector2[] = [
   new THREE.Vector2(0, 140),
   new THREE.Vector2(0, 102),
   new THREE.Vector2(-28, 88),
+  new THREE.Vector2(-52, 82),
   new THREE.Vector2(-62, 68),
+  new THREE.Vector2(-70, 54),
   new THREE.Vector2(-88, 52),
   new THREE.Vector2(-105, 15),
   new THREE.Vector2(-90, -30),

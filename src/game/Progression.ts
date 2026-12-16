@@ -125,7 +125,6 @@ export class Progression {
     bus.emit('player:xp', { gained, level: this.level, xp: this.xp, nextLevelXp: this.nextLevelXp });
     if (leveledUp) {
       bus.emit('player:levelUp', { level: this.level });
-      bus.emit('audio:sfx', { name: 'ui_rank_up', intensity: 1.0 });
     }
     this.onStateChanged?.(this.level, this.xp, leveledUp);
     return gained;

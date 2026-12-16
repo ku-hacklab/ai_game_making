@@ -236,6 +236,8 @@ export class InputManager {
     this.shiftHeld = false;
     this.draggingSlice = false;
     this.currentSlice = null;
+    this.pendingSlices.length = 0;
+    this.onSliceLinesChanged?.([], null); // never leave stale cut lines on screen
   }
 
   setCleaveDragMode(active: boolean): void {
@@ -243,6 +245,8 @@ export class InputManager {
     this.draggingSlice = false;
     this.currentSlice = null;
     this.pendingSlices.length = 0;
+    // Entering/leaving Dimension Cleave (release, 3.2s timeout, cancel) always wipes the 2D lines + 3D lasers
+    this.onSliceLinesChanged?.([], null);
     if (active) {
       this.releasePointerLock();
       this.canvas.style.cursor = 'crosshair';

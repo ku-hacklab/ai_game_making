@@ -250,12 +250,9 @@ export class DualWispGuide {
     this.objectivePos.copy(pos);
   }
 
-  triggerParentsGraceDome(heroPos: THREE.Vector3): void {
-    this.graceTimer = 1.6;
-    this.graceDome.position.copy(heroPos);
-    this.graceDome.position.y += 1.2;
-    this.graceDome.visible = true;
-    this.graceDome.scale.setScalar(0.3);
+  triggerParentsGraceDome(_heroPos: THREE.Vector3): void {
+    this.graceTimer = 0;
+    this.graceDome.visible = false;
   }
 
   /** Outro Beat 2: the flame streaks to `pos` and becomes the barrier between hero and beam. */

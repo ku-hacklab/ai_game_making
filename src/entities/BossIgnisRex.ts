@@ -241,6 +241,12 @@ export class BossIgnisRex extends EnemyBase {
     }
 
     if (this.climaxTriggered) {
+      this.frozenTimer = 0;
+      this.tickFreeze(dt); // clears any leftover ice before the Outro
+      this.animator.update(dt, 0, 0);
+      return;
+    }
+    if (this.tickFreeze(dt)) {
       this.animator.update(dt, 0, 0);
       return;
     }

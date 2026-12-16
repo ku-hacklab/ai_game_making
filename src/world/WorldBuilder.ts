@@ -7,6 +7,7 @@ import type { BakedTextures } from '../shaders/TextureBaker';
 import {
   FLOATING_ROCK_STEPPING_STONES,
   GOTHIC_BRIDGE_POS,
+  GOTHIC_BRIDGE_ROT_Y,
   ZONES,
 } from './WorldMapConfig';
 import { bus } from '../core/EventBus';
@@ -167,9 +168,10 @@ export class WorldBuilder {
     // ZONE 1: FROSTFANG RIVER VALLEY (-95, 35)
     // =========================================================================
     const bridge = assets.instantiate('env_gothic_bridge').root;
-    // Rotate perpendicular across the E-W river channel & sink piers firmly into the riverbed!
-    bridge.position.set(GOTHIC_BRIDGE_POS.x, -0.45, GOTHIC_BRIDGE_POS.z);
-    bridge.rotation.y = Math.PI * 0.5 - 0.14;
+    // Align straight along the cobblestone road across the river, spanning bank-to-bank with top deck at y = 2.64m
+    bridge.position.set(GOTHIC_BRIDGE_POS.x, -2.30, GOTHIC_BRIDGE_POS.z);
+    bridge.rotation.y = GOTHIC_BRIDGE_ROT_Y;
+    bridge.scale.set(1.25, 0.34, 1.15);
     this.zoneStaticGroups[1].add(bridge);
 
     const pineCoords: Array<[number, number]> = [
@@ -418,6 +420,11 @@ export class WorldBuilder {
     new OpenWorldDressing(scene, assets, terrain, clutter, textures);
 
     clutter.finalizeContactShadows();
+  }
+
+  /** Attach extra static dressing to a zone's streamed group (inherits zone visibility culling). */
+  addToZone(zoneId: number, obj: THREE.Object3D): void {
+    this.zoneStaticGroups[zoneId]?.add(obj);
   }
 
   setCitadelShattered(shattered: boolean): void {

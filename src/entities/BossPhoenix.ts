@@ -295,6 +295,10 @@ export class BossPhoenix extends EnemyBase {
 
   updateBoss(dt: number, player: PlayerLike, terrain: TerrainSystem): void {
     if (this.defeated) return;
+    if (this.tickFreeze(dt)) {
+      this.animator.update(dt, 0, 0);
+      return;
+    }
     const arena = ZONES[3].arenaCenter!;
 
     if (!this.engaged) {

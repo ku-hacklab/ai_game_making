@@ -165,6 +165,6 @@ export class NpcAnimator {
     }
     if (hero && this.stance !== 'sparring') this.character.face(hero, dt);
     else this.character.update(dt, 0, 0, true);
-    this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain, dt);
+    this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain); // no damping: keeps authored club swings crisp
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   GOTHIC_BRIDGE_POS,
+  GOTHIC_BRIDGE_ROT_Y,
   RIVER_CONTROL_POINTS,
   ROAD_CONTROL_POINTS,
   WORLD_SIZE,
@@ -173,8 +174,8 @@ export class TerrainSystem {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.updateMatrix();
 
-    // Register Gothic Bridge walkable deck aligned perpendicular across river channel (connecting N/S banks!)
-    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 9.5, 3.2, 2.85, Math.PI * 0.5 - 0.14);
+    // Register Gothic Bridge walkable deck aligned straight along the road crossing the river (exact top surface y = 2.64m)
+    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 11.8, 3.3, 2.64, GOTHIC_BRIDGE_ROT_Y);
   }
 
   registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0): void {
@@ -301,13 +302,13 @@ export class TerrainSystem {
       const r = this.elevatedRects[i];
       const lx = x - r.cx;
       const lz = z - r.cz;
-      const c = Math.cos(-r.rotY);
-      const s = Math.sin(-r.rotY);
+      // Inverse of Three.js rotateY(r.rotY): world->local
+      const c = Math.cos(r.rotY);
+      const s = Math.sin(r.rotY);
       const rx = lx * c - lz * s;
       const rz = lx * s + lz * c;
-      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= r.y - 2.8) {
-        const arch = r.hx > 8 && r.y < 10 ? Math.cos((rx / r.hx) * Math.PI * 0.5) * 0.65 : 0;
-        h = Math.max(h, r.y + arch);
+      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= r.y - 3.2) {
+        h = Math.max(h, r.y);
       }
     }
 

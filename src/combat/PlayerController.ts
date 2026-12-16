@@ -155,7 +155,6 @@ export class PlayerController implements StoryPlayer {
   private lastStyleAction = '';
   private repeatCount = 0;
   parentsGraceUsedThisAttempt = false;
-  private graceAuraMesh: THREE.Mesh;
   private contactShadowMesh: THREE.Mesh;
 
   // Lock-On
@@ -219,21 +218,6 @@ export class PlayerController implements StoryPlayer {
     this.slashArcMesh.position.y = 1.12;
     this.animator.root.add(this.slashArcMesh);
 
-    // Parents' Grace golden-blue aura ring beneath hero
-    const auraGeo = new THREE.RingGeometry(0.65, 1.15, 28);
-    auraGeo.rotateX(-Math.PI / 2);
-    const auraMat = new THREE.MeshBasicMaterial({
-      color: 0xffda7a,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.graceAuraMesh = new THREE.Mesh(auraGeo, auraMat);
-    this.graceAuraMesh.position.y = 0.08;
-    this.animator.root.add(this.graceAuraMesh);
-
     // Soft radial grounded contact shadow beneath hero (fades smoothly when airborne)
     this.contactShadowMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(1.75, 1.75),
@@ -265,7 +249,7 @@ export class PlayerController implements StoryPlayer {
   }
 
   get parentsGraceReady(): boolean {
-    return STYLE_RANKS[this.styleRankIdx].parentsGrace && !this.parentsGraceUsedThisAttempt;
+    return false;
   }
 
   equipWeapon(tier: 0 | 1 | 2 | 3): void {
@@ -327,6 +311,12 @@ export class PlayerController implements StoryPlayer {
     this.wingGroup = this.wings.group;
     this.wingGroup.visible = false;
     this.animator.attachWings(this.wingGroup);
+    // Re-parent onto the skeleton's chest bone (keeping the current world placement) so the wings
+    // stay rooted between the shoulder blades through every lean, flight arch and swing.
+    if (this.heroRig) {
+      this.animator.root.updateMatrixWorld(true);
+      this.heroRig.chestBone.attach(this.wingGroup);
+    }
   }
 
   recomputeStats(refill = false): void {
@@ -693,6 +683,7 @@ export class PlayerController implements StoryPlayer {
       if (this.heroRig) {
         if (this.cutscenePose !== 'none' && this.cutscenePose !== 'standing') {
           this.heroRig.cutscenePose(this.cutscenePose, this.cutscenePoseProgress, dt);
+          this.heroRig.finish(0); // authored keyframes play exactly (dt 0 = snap + re-prime, no lag)
         } else {
           // Cutscene flight (Judgment rise, ending descent) must not be IK-pinned to the ground far below
           const airborne = this.flying;
@@ -858,6 +849,12 @@ export class PlayerController implements StoryPlayer {
     if (this.heroRig) {
       // Drive teammate's skeletal HeroRig: planted-foot IK, idle/walk/run/jump, forearm/wrist & 3-hit combo!
       this.heroRig.update(hSpeed, this.velocity.y, this.grounded && !this.flying, dt);
+      // Flight pose goes UNDER the combat layers, so aerial slashes / guards override the glide
+      this.flyBlend += ((this.flying ? 1 : 0) - this.flyBlend) * Math.min(1, dt * 7);
+      if (this.flyBlend > 0.01) {
+        const attackDuck = this.attackPhase !== 'NONE' ? 0.55 : 1;
+        this.heroRig.fly(this.flyBlend * attackDuck, Math.min(1, hSpeed / 20), this.velocity.y, this.aerialDashTimer > 0 ? 1 : 0, dt);
+      }
       if (this.attackPhase !== 'NONE') {
         const frame = MELEE_COMBO[this.activeSwingStage - 1];
         const total = frame.windup + frame.active + frame.recovery;
@@ -866,10 +863,6 @@ export class PlayerController implements StoryPlayer {
       }
       if (this.dodgeTimer > 0) {
         this.heroRig.quickstep(this.dodgeLocalX, this.dodgeLocalZ, 1 - this.dodgeTimer / PLAYER_PHYSICS.dodgeDuration);
-      }
-      this.flyBlend += ((this.flying ? 1 : 0) - this.flyBlend) * Math.min(1, dt * 7);
-      if (this.flyBlend > 0.01) {
-        this.heroRig.fly(this.flyBlend, Math.min(1, hSpeed / 20), this.velocity.y, this.aerialDashTimer > 0 ? 1 : 0, dt);
       }
       const wantChannel = this.channelingSpell !== 0 ? 1 : 0;
       this.channelBlend += (wantChannel - this.channelBlend) * Math.min(1, dt * 14);
@@ -1181,7 +1174,8 @@ export class PlayerController implements StoryPlayer {
     // Aerodynamic body roll (±28°) + nose pitch into climbs/dives.
     const bankTarget = -axes.x * 0.49;
     const hSpd = Math.hypot(this.velocity.x, this.velocity.z);
-    const noseTarget = THREE.MathUtils.clamp(-Math.atan2(this.velocity.y, Math.max(4, hSpd)) * 0.55 + Math.min(0.35, hSpd * 0.012), -0.6, 0.6);
+    // The skeleton's flight pose now carries the body pitch; the root only adds a light nose into climbs/dives
+    const noseTarget = THREE.MathUtils.clamp(-Math.atan2(this.velocity.y, Math.max(4, hSpd)) * 0.22, -0.25, 0.25);
     this.flightBank += (bankTarget - this.flightBank) * Math.min(1, dt * 6);
     this.flightNose += (noseTarget - this.flightNose) * Math.min(1, dt * 5);
 
@@ -1260,15 +1254,6 @@ export class PlayerController implements StoryPlayer {
       this.slashArcMat.uniforms.uOpacity.value = 0;
     }
 
-    // Parents' Grace golden-blue aura when Rank >= A
-    const auraMat = this.graceAuraMesh.material as THREE.MeshBasicMaterial;
-    const auraTarget = this.parentsGraceReady ? 0.48 : 0;
-    auraMat.opacity += (auraTarget - auraMat.opacity) * Math.min(1, dt * 6);
-    if (auraMat.opacity > 0.01) {
-      this.graceAuraMesh.rotation.z += dt * 1.4;
-      auraMat.color.setHex(Math.sin(performance.now() * 0.005) > 0 ? 0xffd56b : 0x5ae2ff);
-    }
-
     // Fade hero contact shadow smoothly when airborne or in free-fly
     const csMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
     csMat.opacity = this.grounded && !this.inspectMode ? 0.56 : 0.0;
@@ -1280,11 +1265,11 @@ export class PlayerController implements StoryPlayer {
         const dash = Math.max(this.cutsceneWingFlare, this.aerialDashTimer > 0 ? this.aerialDashTimer / PLAYER_PHYSICS.aerialDashDuration : 0);
         const hs = Math.hypot(this.velocity.x, this.velocity.z);
         this.wings.update(dt, { flying: this.flying, speed: Math.min(1, hs / 24), vy: this.velocity.y, dash });
-        if (this.flying && (dash > 0.05 || hs > 20) && this.fx) {
+        if (this.flying && dash <= 0.05 && hs > 20 && this.fx) {
           for (const tip of this.wings.tips) {
             _slashP.copy(tip);
             this.wingGroup.localToWorld(_slashP);
-            this.fx.trail(_slashP, dash > 0.05 ? 'HOLY' : 'ARC', dt, { rate: 70, size: 0.3, life: 0.35, jitter: 0.04, smoke: false });
+            this.fx.trail(_slashP, 'ARC', dt, { rate: 40, size: 0.22, life: 0.3, jitter: 0.04, smoke: false });
           }
         }
       }

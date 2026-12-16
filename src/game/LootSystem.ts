@@ -200,7 +200,6 @@ export class LootSystem {
     if (d.itemId === 'soul_orb') {
       this.progression.grantXp(25);
       this.vfx.spawnSparks(player.position, 0x52e5ff, 14, 8, 0.8, 0.4, 2);
-      bus.emit('audio:sfx', { name: 'ui_confirm', intensity: 0.8 });
       bus.emit('loot:picked', { itemId: 'soul_orb', amount: 25 });
       return;
     }
@@ -208,11 +207,9 @@ export class LootSystem {
     // Flask or Whetstone — if bag stack is full (5), convert to +15 XP!
     const added = this.inventory.add(d.itemId, 1);
     if (added) {
-      bus.emit('audio:sfx', { name: 'ui_confirm', intensity: 0.8 });
       bus.emit('loot:picked', { itemId: d.itemId, amount: 1 });
     } else {
       this.progression.grantXp(15);
-      bus.emit('audio:sfx', { name: 'ui_confirm', intensity: 0.65 });
       bus.emit('loot:picked', { itemId: 'soul_orb', amount: 15 });
     }
   }

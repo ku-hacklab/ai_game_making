@@ -85,12 +85,7 @@ export class Menus {
     newBtn.textContent = 'New Game';
     newBtn.onclick = () => cb.onNewGame();
 
-    const infoBtn = document.createElement('button');
-    infoBtn.className = 'eb-btn secondary';
-    infoBtn.textContent = '[P] AI Pipeline & Controls';
-    infoBtn.onclick = () => this.toggleInfoModal();
-
-    btnCol.append(this.continueBtn, newBtn, infoBtn);
+    btnCol.append(this.continueBtn, newBtn);
 
     // Difficulty & Quality selector row
     const opts = document.createElement('div');
@@ -155,6 +150,7 @@ export class Menus {
       ['Boss 3 · Phoenix', () => bus.emit('system:warp', { zoneId: 3 })],
       ['Final · Ignis Rex', () => bus.emit('system:warp', { zoneId: 4 })],
       ['Finale · Rewind', () => bus.emit('system:triggerClimax', {})],
+      ['[P] AI Pipeline & Controls', () => this.toggleInfoModal()],
     ];
     for (const [label, go] of jumps) {
       const b = document.createElement('button');

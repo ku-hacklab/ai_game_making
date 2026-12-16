@@ -5,6 +5,7 @@ import type { CombatTarget, PlayerLike } from '../game/PlayerLike';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
+import { createIcePrison } from '../vfx/IcePrison';
 import { BossRig } from './BossRig';
 import { MobAnimator, isMobKind, type EnemyAnimator } from './MobAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
@@ -113,6 +114,9 @@ export class EnemyBase implements CombatTarget {
   protected readonly telegraphRing: THREE.Mesh;
   protected readonly castOrbMesh: THREE.Mesh;
   protected readonly icePrisonMesh: THREE.Mesh;
+  private readonly icePrisonMat: THREE.ShaderMaterial;
+  private iceGrow = 0;
+  private iceMelt = 0;
   protected readonly hpBarBg: THREE.Mesh;
   protected readonly hpBarFill: THREE.Mesh;
   protected activeTelegraph: TelegraphColor = 'GOLD';
@@ -226,20 +230,10 @@ export class EnemyBase implements CombatTarget {
     this.castOrbMesh.visible = false;
     this.animator.root.add(this.castOrbMesh);
 
-    // Translucent Crystalline 3D Ice Prison (FROZEN)
-    const iceGeo = new THREE.OctahedronGeometry(Math.max(this.radius, this.height * 0.55) * 1.15, 0);
-    this.icePrisonMesh = new THREE.Mesh(
-      iceGeo,
-      new THREE.MeshPhysicalMaterial({
-        color: 0x8be2ff,
-        emissive: 0x1e6ea8,
-        emissiveIntensity: 0.65,
-        roughness: 0.12,
-        transparent: true,
-        opacity: 0.62,
-      }),
-    );
-    this.icePrisonMesh.position.y = this.height * 0.5;
+    // Crystalline ice prison: jagged faceted shard cluster with a dedicated ice shader (FROZEN)
+    const prison = createIcePrison(this.radius, this.height, Math.floor(Math.random() * 1000) + 1);
+    this.icePrisonMesh = prison.mesh;
+    this.icePrisonMat = prison.mat;
     this.icePrisonMesh.visible = false;
     this.animator.root.add(this.icePrisonMesh);
 
@@ -329,10 +323,49 @@ export class EnemyBase implements CombatTarget {
     if (!this.alive) return;
     this.frozenTimer = Math.max(this.frozenTimer, this.isBoss ? duration * 0.55 : duration);
     this.state = 'FROZEN';
+    if (!this.icePrisonMesh.visible || this.iceMelt > 0) { this.iceGrow = 0; this.iceMelt = 0; }
     this.icePrisonMesh.visible = true;
     this.animator.setFrozen(true);
     this.telegraphRing.visible = false;
     this.castOrbMesh.visible = false;
+  }
+
+  /**
+   * Freeze bookkeeping shared by mobs AND bosses (bosses run their own update loops): counts the
+   * freeze down, grows the ice in, and when time is up ALWAYS cracks it apart and removes it.
+   * Returns true while the enemy is still frozen. Call once per frame.
+   */
+  protected tickFreeze(dt: number): boolean {
+    const mat = this.icePrisonMat;
+    if (this.frozenTimer > 0) {
+      this.frozenTimer = Math.max(0, this.frozenTimer - dt);
+      this.iceGrow = Math.min(1, this.iceGrow + dt / 0.28);
+      mat.uniforms.uGrow.value = this.iceGrow;
+      mat.uniforms.uMelt.value = 0;
+      mat.uniforms.uTime.value += dt;
+      if (this.frozenTimer > 0) return true;
+      // Thaw: crack apart with a burst of ice shards
+      this.iceMelt = 0.0001;
+      this.animator.setFrozen(false);
+      if (this.state === 'FROZEN') this.state = 'CHASE';
+      if (this.alive) {
+        const c = this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0));
+        this.vfx.spawnBurst(c, 0xbfeeff, 22, 7, 0.35, 0.6, -14);
+        bus.emit('audio:sfx', { name: 'ice_shatter', pitch: this.isBoss ? 0.8 : 1.1 });
+      }
+    }
+    if (this.iceMelt > 0) {
+      this.iceMelt = Math.min(1, this.iceMelt + dt / 0.4);
+      mat.uniforms.uMelt.value = this.iceMelt;
+      mat.uniforms.uTime.value += dt;
+      if (this.iceMelt >= 1) { this.iceMelt = 0; this.icePrisonMesh.visible = false; }
+    } else if (this.icePrisonMesh.visible) {
+      // Safety net: never leave a stale prison on an enemy that is no longer frozen
+      this.icePrisonMesh.visible = false;
+      this.animator.setFrozen(false);
+      if (this.state === 'FROZEN') this.state = 'CHASE';
+    }
+    return false;
   }
 
   applyBurn(duration: number): void {
@@ -549,13 +582,7 @@ export class EnemyBase implements CombatTarget {
     }
 
     // Frozen state
-    if (this.frozenTimer > 0) {
-      this.frozenTimer -= dt;
-      if (this.frozenTimer <= 0) {
-        this.icePrisonMesh.visible = false;
-        this.animator.setFrozen(false);
-        this.state = 'CHASE';
-      }
+    if (this.tickFreeze(dt)) {
       this.animator.update(dt, 0, 0);
       return;
     }

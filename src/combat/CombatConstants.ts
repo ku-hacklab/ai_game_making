@@ -223,9 +223,9 @@ export interface StyleRankTier {
 export const STYLE_RANKS: readonly StyleRankTier[] = [
   { letter: 'C', title: 'SPARK', minPoints: 0, decayPerSec: 4, color: '#9fb4c7', moveSpeedBonus: 0, attackSpeedBonus: 0, parentsGrace: false },
   { letter: 'B', title: 'EMBER', minPoints: 35, decayPerSec: 6.5, color: '#f0b86e', moveSpeedBonus: 0.04, attackSpeedBonus: 0.03, parentsGrace: false },
-  { letter: 'A', title: 'BLAZE', minPoints: 80, decayPerSec: 9.0, color: '#ff8a3d', moveSpeedBonus: 0.12, attackSpeedBonus: 0.1, parentsGrace: true },
-  { letter: 'S', title: 'SERAPH', minPoints: 135, decayPerSec: 12.0, color: '#ff4f5e', moveSpeedBonus: 0.12, attackSpeedBonus: 0.1, parentsGrace: true },
-  { letter: 'SSS', title: 'ECLIPSE', minPoints: 200, decayPerSec: 16.0, color: '#ffd966', moveSpeedBonus: 0.15, attackSpeedBonus: 0.12, parentsGrace: true },
+  { letter: 'A', title: 'BLAZE', minPoints: 80, decayPerSec: 9.0, color: '#ff8a3d', moveSpeedBonus: 0.12, attackSpeedBonus: 0.1, parentsGrace: false },
+  { letter: 'S', title: 'SERAPH', minPoints: 135, decayPerSec: 12.0, color: '#ff4f5e', moveSpeedBonus: 0.12, attackSpeedBonus: 0.1, parentsGrace: false },
+  { letter: 'SSS', title: 'ECLIPSE', minPoints: 200, decayPerSec: 16.0, color: '#ffd966', moveSpeedBonus: 0.15, attackSpeedBonus: 0.12, parentsGrace: false },
 ] as const;
 
 export const ENEMY_STATS = {

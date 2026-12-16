@@ -30,6 +30,9 @@ export class StoryOverlay {
   private readonly act0MarkerBadge = document.createElement('div');
   private readonly act0MarkerDist = document.createElement('div');
   private readonly act0ObjEl = document.createElement('div');
+  /** Act 0 hides the combat HUD, so its [E] interaction prompts are mirrored here. */
+  private readonly act0PromptEl = document.createElement('div');
+  private act0PromptText = '';
   private act0Active = false;
   private act0Kind: 'NPC' | 'WAYPOINT' = 'NPC';
   private readonly act0WorldPos = new THREE.Vector3();
@@ -90,7 +93,7 @@ export class StoryOverlay {
     // Act 0 Floating Golden ! / Waypoint Marker (pointer-events: none, hidden outside Act 0!)
     this.act0MarkerEl.style.cssText =
       'position:fixed;left:0;top:0;transform:translate(-50%,-100%);display:none;flex-direction:column;align-items:center;' +
-      'gap:3px;pointer-events:none;z-index:38;';
+      'gap:3px;pointer-events:none;z-index:38;opacity:1;translate:none;';
     this.act0MarkerBadge.style.cssText =
       'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
       'background:radial-gradient(circle, rgba(255,224,132,0.96), rgba(212,146,42,0.92));' +
@@ -105,14 +108,24 @@ export class StoryOverlay {
 
     // Act 0 Minimal 1-Line Objective Whisper (top-left, hidden outside Act 0!)
     this.act0ObjEl.style.cssText =
-      'position:fixed;top:20px;left:22px;display:none;padding:7px 14px;border-radius:4px;' +
+      'position:fixed;top:20px;left:22px;display:none;padding:9px 16px;border-radius:4px;opacity:1;translate:none;text-align:left;' +
       'background:rgba(10,8,14,0.74);border-left:2px solid #f0c264;' +
-      'font-family:var(--font-serif);font-size:13px;letter-spacing:0.1em;color:#ffe6b0;' +
+      'font-family:var(--font-serif);font-size:15px;letter-spacing:0.1em;color:#ffe6b0;' +
       'text-shadow:0 2px 10px rgba(0,0,0,0.9);pointer-events:none;z-index:38;';
     this.layer.appendChild(this.act0ObjEl);
+    this.act0PromptEl.style.cssText =
+      'position:fixed;left:50%;bottom:29vh;translate:-50%;display:none;opacity:1;padding:9px 20px;border-radius:6px;' +
+      'background:rgba(12,9,6,0.82);border:1px solid #e5b968;box-shadow:0 0 18px rgba(255,200,90,0.35);' +
+      'font-family:var(--font-serif);font-size:16px;letter-spacing:0.08em;color:#ffe9b8;white-space:nowrap;pointer-events:none;z-index:39;';
+    this.layer.appendChild(this.act0PromptEl);
+    bus.on('story:prompt', ({ visible, key, text }) => {
+      this.act0PromptText = visible && text ? `[${key ?? 'E'}]  ${text}` : '';
+      this.syncAct0Prompt();
+    });
 
     bus.on('story:act0Marker', ({ visible, kind, worldPos, label, objective }) => {
       this.act0Active = visible;
+      this.syncAct0Prompt();
       if (!visible) {
         this.act0MarkerEl.style.display = 'none';
         this.act0ObjEl.style.display = 'none';
@@ -312,6 +325,12 @@ export class StoryOverlay {
       html += `<line ${c} stroke="#38e8ff" stroke-width="5" stroke-opacity="0.7"/><line ${c} stroke="#fff" stroke-width="1.8"/>`;
     }
     this.slice.innerHTML = html;
+  }
+
+  private syncAct0Prompt(): void {
+    const show = this.act0Active && this.act0PromptText !== '';
+    this.act0PromptEl.style.display = show ? 'block' : 'none';
+    if (show) this.act0PromptEl.textContent = this.act0PromptText;
   }
 
   update(dt: number, camera?: THREE.Camera, heroPos?: THREE.Vector3): void {

@@ -185,12 +185,7 @@ export class BossMantis extends EnemyBase {
       });
     }
 
-    if (this.frozenTimer > 0) {
-      this.frozenTimer = Math.max(0, this.frozenTimer - dt);
-      if (this.frozenTimer <= 0) {
-        this.icePrisonMesh.visible = false;
-        this.animator.setFrozen(false);
-      }
+    if (this.tickFreeze(dt)) {
       this.animator.update(dt, 0, 0);
       return;
     }

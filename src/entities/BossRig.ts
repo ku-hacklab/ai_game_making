@@ -299,13 +299,11 @@ function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']>
         float dgH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          vec3 q = vDragonLocal * vec3(38.0, 44.0, 36.0);
-          float crack = abs(sin(q.x + sin(q.y * 0.7 + q.z * 0.5) * 2.2) * sin(q.z * 0.8 + sin(q.x * 0.6) * 1.8));
-          float chest = smoothstep(0.2, 0.0, abs(vDragonLocal.x)) * smoothstep(0.05, 0.3, vDragonLocal.z) * smoothstep(0.2, 0.42, vDragonLocal.y);
-          float flick = 0.7 + 0.3 * sin(uTime * 6.0 + q.x * 0.3) * sin(uTime * 3.7 + q.z * 0.2);
-          float rage = max(uRage, uCoreOverload);
-          float fiss = pow(1.0 - crack, max(10.0 - rage * 4.0, 5.0));
-          totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * fiss * flick * (0.35 + rage * 1.8 + chest * (0.6 + rage * 2.0 + uCoreOverload * 4.0));
+          // Subtle chest-core warmth ONLY during exposed core overload (preserves real Tripo dragon PBR texture)
+          if (uCoreOverload > 0.01) {
+            float chest = smoothstep(0.18, 0.0, abs(vDragonLocal.x)) * smoothstep(0.08, 0.30, vDragonLocal.z) * smoothstep(0.22, 0.42, vDragonLocal.y);
+            totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * chest * uCoreOverload * 1.1;
+          }
           // Golden disintegration: cells burn away from the edges with a hot gold rim
           if (uDissolve > 0.001) {
             float n = dgH(floor(vDragonLocal * 55.0)) * 0.7 + (vDragonLocal.y * 0.6 + 0.2) * 0.3;

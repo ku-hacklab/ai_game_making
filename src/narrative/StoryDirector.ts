@@ -490,9 +490,9 @@ export class StoryDirector {
       kind: 'WAYPOINT',
       worldPos: this._markerPos,
       label: 'Go Outside',
-      objective: 'Objective: Walk outside to Father',
+      objective: 'Objective: Walk outside to Father, then press [E] to talk',
     });
-    bus.emit('story:objective', { text: 'Go outside to Father' });
+    bus.emit('story:objective', { text: 'Go outside, then press [E] to talk to Father' });
     bus.emit('story:prompt', { visible: false });
   }
 
@@ -516,12 +516,17 @@ export class StoryDirector {
     this.house.setInteriorMode(false);
     this.house.setDoorHighlight(false);
     this.setIndoors(false);
-    this.player.position.copy(this.house.doorOutsidePos);
+    const yardZ = this.house.doorOutsidePos.z - 5.6;
+    this.player.position.set(
+      this.house.doorOutsidePos.x,
+      this.terrain.getTerrainHeight(this.house.doorOutsidePos.x, yardZ),
+      yardZ,
+    );
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = Math.PI;
     this.player.controlsLocked = false;
     this.camera.yaw = Math.PI;
-    this.camera.pitch = 0.2;
+    this.camera.pitch = 0.24;
     this.camera.setGameplayMode(this.player.position);
 
     bus.emit('story:objective', { text: 'Go outside to Father (Press [E] to talk)' });
@@ -1474,7 +1479,12 @@ export class StoryDirector {
           if (this.doorTransitionTimer >= half * 2) {
             this.setScreenFade(0, '#060508');
             this.stage = 'PROLOGUE_YARD_TALK';
+            this.stageTimer = 0;
             this.player.controlsLocked = false;
+            // Make the next step unmistakable: Father calls the hero over and waves
+            bus.emit('story:subtitle', { speaker: 'Father', text: 'Over here, son! Come — press [E] when you reach me.', duration: 4.5, color: '#ffe29a' });
+            bus.emit('story:objective', { text: 'Walk to Father (gold marker) and press [E] to talk' });
+            this.fatherAnim?.setGesture('wave');
           }
         }
         break;
@@ -1499,6 +1509,7 @@ export class StoryDirector {
         } else {
           bus.emit('story:prompt', { visible: false });
         }
+        if (this.stageTimer > 4.5 && this.stageTimer - dt <= 4.5) this.fatherAnim?.setGesture('idle');
         break;
       }
 
