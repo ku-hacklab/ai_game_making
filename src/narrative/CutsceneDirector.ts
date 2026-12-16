@@ -191,6 +191,7 @@ export class CutsceneDirector {
     if (!this.timeline) return;
     const tl = this.timeline;
     this.fireEventsUpTo(tl.duration + 0.001, true);
+    bus.emit('story:subtitle', { text: '', duration: 0 }); // don't leave the last line over gameplay
     this.evaluateTracks(tl.duration, true);
     this.finish();
   }

@@ -10,7 +10,7 @@ import { createSacredRuneMaterial } from '../shaders/SpellShaders';
 import { DIALOGUE } from './DialogueScript';
 import { CutsceneDirector } from './CutsceneDirector';
 import { PrologueHouse, TrainingDummy } from './PrologueHouse';
-import { buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
+import { PARENT_PATHS, buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 import { ZONES } from '../world/WorldMapConfig';
@@ -48,6 +48,11 @@ const _titleOrbitCenter = new THREE.Vector3(0, 6.2, 140);
  * - Scene 4: Ruined Village Awakening (~12s) -> Half-ruined house, ash, wide morning-angle vista, Dual Wisps -> Journey ("Follow the Wisps")
  * - Plus Boss Climax, Wing Awakening, Parents' Sacrifice Twist, Chrono Rebirth & Ending Orbit.
  */
+function lerpYaw(a: number, b: number, k: number): number {
+  const d = b - a;
+  return a + Math.atan2(Math.sin(d), Math.cos(d)) * k;
+}
+
 export class StoryDirector {
   stage: StoryStage = 'TITLE';
 
@@ -240,13 +245,28 @@ export class StoryDirector {
     }
   }
 
+  /** True while a scripted scene owns the camera and the hero. */
+  get inCutscene(): boolean {
+    return this.cutscene.active || this.stage.endsWith('_CS') || this.stage === 'PROLOGUE_DOOR_TRANSITION' ||
+      this.stage === 'CLIMAX_TWIST' || this.stage === 'CHRONO_REBIRTH' || this.stage === 'ENDING_ORBIT';
+  }
+
+  /** Confines the gameplay camera to the room while the hero is inside the house. */
+  private setIndoors(inside: boolean): void {
+    const b = this.house.getInteriorBounds();
+    this.player.interiorBounds = inside ? b : null;
+    this.camera.setRoom(inside
+      ? { minX: b.minX - 0.1, maxX: b.maxX - 0.05, minY: b.floorY + 0.5, maxY: b.floorY + 2.75, minZ: b.minZ - 0.05, maxZ: b.maxZ + 0.05 }
+      : null);
+  }
+
   enterTitleMode(): void {
     this.cutscene.stop();
     this.stage = 'TITLE';
     this.resetPrologueProps(false);
     this.house.setInteriorMode(false);
     this.villageCastGroup.visible = true;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.controlsLocked = true;
     this.setScreenFade(0);
     this.setWardrobeSlats(false);
@@ -282,7 +302,7 @@ export class StoryDirector {
 
     this.player.flying = false;
     this.player.controlsLocked = true;
-    this.player.interiorBounds = this.house.getInteriorBounds();
+    this.setIndoors(true);
     this.player.setWeaponVisible(false);
     this.player.hp = this.player.maxHp;
     this.player.stamina = this.player.maxStamina;
@@ -331,7 +351,7 @@ export class StoryDirector {
     this.player.position.copy(this.house.bedStandPos);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = Math.PI * 0.85;
-    this.player.interiorBounds = this.house.getInteriorBounds();
+    this.setIndoors(true);
     this.player.controlsLocked = false;
     this.house.setDoorHighlight(true);
 
@@ -362,7 +382,7 @@ export class StoryDirector {
     this.stageTimer = 0;
     this.house.setInteriorMode(false);
     this.house.setDoorHighlight(false);
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.copy(this.house.doorOutsidePos);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = Math.PI;
@@ -459,7 +479,7 @@ export class StoryDirector {
     this.stage = 'PROLOGUE_DRAGON_CS';
     this.stageTimer = 0;
     this.house.setDoorHighlight(false);
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.controlsLocked = true;
     this.player.setWeaponVisible(false);
 
@@ -501,7 +521,7 @@ export class StoryDirector {
 
     this.player.cutscenePose = 'none';
     this.player.cutsceneWalkSpeed = 0;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.set(this.house.doorOutsidePos.x, this.house.doorOutsidePos.y, this.house.doorOutsidePos.z - 2.5);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = -Math.PI * 0.72;
@@ -553,35 +573,26 @@ export class StoryDirector {
         this.villageCastGroup.visible = true;
         if (this.motherAnim) {
           this.motherAnim.root.visible = true;
-          this.motherAnim.root.position.set(this.house.tablePos.x + 1.15, this.house.floorY, this.house.tablePos.z - 0.1);
-          this.motherAnim.root.rotation.y = -Math.PI * 0.5;
         }
         if (this.fatherAnim) {
           this.fatherAnim.root.visible = true;
-          this.fatherAnim.root.position.set(this.house.doorInsidePos.x, this.house.floorY, this.house.doorInsidePos.z + 0.8);
-          this.fatherAnim.root.rotation.y = Math.PI;
         }
+        this.poseParents(0);
+        break;
+
+      case 'showVillageMorning':
+        this.house.setRuined(false);
+        this.house.setInteriorMode(false);
+        this.villageCastGroup.visible = true;
+        break;
+
+      case 'tremor':
+        this.house.shake(1);
         break;
 
       case 'windowRedShift':
         this.house.setWindowLight(0xff2a12, 5.2, 0.28);
         if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 4.2;
-        break;
-
-      case 'showParentsAtDoor':
-        // Mother & Father stand bravely side-by-side blocking the front of the house
-        if (this.motherAnim) {
-          this.motherAnim.root.visible = true;
-          const my = this.terrain.getTerrainHeight(this.house.origin.x - 1.1, this.house.origin.z - 6.8);
-          this.motherAnim.root.position.set(this.house.origin.x - 1.1, my, this.house.origin.z - 6.8);
-          this.motherAnim.root.rotation.y = Math.PI;
-        }
-        if (this.fatherAnim) {
-          this.fatherAnim.root.visible = true;
-          const fy = this.terrain.getTerrainHeight(this.house.origin.x + 0.6, this.house.origin.z - 6.8);
-          this.fatherAnim.root.position.set(this.house.origin.x + 0.6, fy, this.house.origin.z - 6.8);
-          this.fatherAnim.root.rotation.y = Math.PI;
-        }
         break;
 
       case 'dragonPass':
@@ -665,7 +676,7 @@ export class StoryDirector {
     const sy = z.id === 4 ? z.shrinePos.y : this.terrain.getTerrainHeight(z.shrinePos.x, z.shrinePos.z);
     this.player.cutscenePose = 'none';
     this.player.cutsceneWalkSpeed = 0;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.set(z.shrinePos.x, sy, z.shrinePos.z + 3.5);
     this.player.velocity.set(0, 0, 0);
     this.player.flying = false;
@@ -760,7 +771,7 @@ export class StoryDirector {
     this.rebirthPinchTimer = 0;
     this.player.controlsLocked = true;
     this.player.flying = false;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.stamina = 0;
     this.player.aether = 0;
     this.player.unlockedTimeReverse = true;
@@ -958,11 +969,18 @@ export class StoryDirector {
     this.house.update(dt, this.elapsed);
 
     if (this.villageCastGroup.visible) {
-      const hero = this.player.position;
-      this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
-      this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
-      this.motherAnim?.update(dt, hero);
-      this.fatherAnim?.update(dt, hero);
+      if (this.stage === 'PROLOGUE_DRAGON_CS') {
+        // Scripted: their place, heading and gestures come from PARENT_PATHS
+        this.poseParents(this.cutscene.time);
+        this.motherAnim?.update(dt);
+        this.fatherAnim?.update(dt);
+      } else {
+        const hero = this.player.position;
+        this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
+        this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
+        this.motherAnim?.update(dt, hero);
+        this.fatherAnim?.update(dt, hero);
+      }
       this.dummy.update(dt);
     }
 
@@ -1128,6 +1146,41 @@ export class StoryDirector {
 
       default:
         break;
+    }
+  }
+
+  /** Scene 3: Mother and Father run from the table, through the door and out to face the dragon. */
+  private poseParents(t: number): void {
+    const o = this.house.origin;
+    for (const who of ['mother', 'father'] as const) {
+      const npc = who === 'mother' ? this.motherAnim : this.fatherAnim;
+      if (!npc) continue;
+      const keys = PARENT_PATHS[who];
+      let i = 0;
+      while (i < keys.length - 2 && keys[i + 1].t <= t) i++;
+      const a = keys[i];
+      const b = keys[i + 1];
+      const k = THREE.MathUtils.smoothstep(t, a.t, b.t);
+      const x = o.x + THREE.MathUtils.lerp(a.x, b.x, k);
+      const z = o.z + THREE.MathUtils.lerp(a.z, b.z, k);
+      // Step down from the raised floor to the yard across the threshold
+      const out = THREE.MathUtils.smoothstep(o.z - z, 3.3, 4.6);
+      const run = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.sin(Math.PI * k) : 0;
+      const stride = t * 10.5 + (who === 'mother' ? 1.3 : 0);
+      npc.root.position.set(
+        x,
+        THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out) + Math.abs(Math.sin(stride)) * 0.05 * run,
+        z,
+      );
+      // Turn into the run, then into the pose held at the next key
+      const travel = Math.atan2(b.x - a.x, b.z - a.z);
+      let yaw = lerpYaw(a.yaw, b.yaw, THREE.MathUtils.smoothstep(t, a.t, a.t + 0.55));
+      if (run > 0 || k > 0.999 && b.t - t > 0) {
+        yaw = lerpYaw(lerpYaw(a.yaw, travel, THREE.MathUtils.smoothstep(k, 0, 0.12)), b.yaw, THREE.MathUtils.smoothstep(k, 0.86, 1));
+      }
+      if (t >= b.t) yaw = b.yaw;
+      npc.root.rotation.set(0.13 * run, yaw, Math.sin(stride) * 0.045 * run, 'YXZ');
+      npc.setGesture(a.talk && t < b.t ? 'talk' : 'idle');
     }
   }
 

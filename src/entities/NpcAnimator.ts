@@ -67,6 +67,14 @@ export class NpcAnimator {
     this.character.play(next === 'idle' ? undefined : next);
   }
 
+  /** Cutscene gesture. Unlike setGreeting it ignores how close the hero is. */
+  setGesture(next: 'idle' | 'talk' | 'wave'): void {
+    if (next === this.stance) return;
+    this.stance = next;
+    this.oneShot = 0;
+    this.character.play(next === 'idle' ? undefined : next);
+  }
+
   triggerHitFlash(_color?: number, _duration?: number): void {}
 
   update(dt: number, hero?: THREE.Vector3): void {

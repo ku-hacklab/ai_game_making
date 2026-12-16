@@ -536,6 +536,8 @@ async function bootstrap(): Promise<void> {
 
   const toggleWorldInspect = () => {
     if (story.stage === 'TITLE') return;
+    // Free-fly unlocks the hero and the camera, which breaks a running cutscene
+    if (story.inCutscene && !player.inspectMode) return;
     player.inspectMode = !player.inspectMode;
     overlay.setInspectModeActive(player.inspectMode);
     if (player.inspectMode) {

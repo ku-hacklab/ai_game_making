@@ -3,6 +3,9 @@ import type { TerrainSystem } from '../world/TerrainSystem';
 
 export type CameraMode = 'TITLE_ORBIT' | 'GAMEPLAY' | 'WARDROBE_POV' | 'CUTSCENE';
 
+/** Box the gameplay camera must stay inside while the hero is indoors (world space). */
+export interface CameraRoom { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number }
+
 const _targetPos = new THREE.Vector3();
 const _desiredPos = new THREE.Vector3();
 const _lookAtPos = new THREE.Vector3();
@@ -46,6 +49,7 @@ export class CameraController {
   private cutsceneFov: number | null = null;
   private readonly orbitCenter = new THREE.Vector3(0, 6.5, 140);
   private orbitAngle = 0;
+  private room: CameraRoom | null = null;
 
   constructor(camera: THREE.PerspectiveCamera, terrain: TerrainSystem) {
     this.camera = camera;
@@ -60,6 +64,12 @@ export class CameraController {
     this.fovSurge = delta;
     this.fovSurgeTimer = duration;
     this.fovSurgeMax = Math.max(0.05, duration);
+  }
+
+  /** Keeps the gameplay camera inside a room instead of behind its walls. Null = outdoors. */
+  setRoom(room: CameraRoom | null): void {
+    this.room = room;
+    if (room) this.distance = Math.min(this.distance, 3.4);
   }
 
   setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false, roll = 0, fov: number | null = null): void {
@@ -101,6 +111,7 @@ export class CameraController {
         snapTarget.y + 2.6,
         snapTarget.z - Math.cos(this.yaw) * this.distance,
       );
+      if (this.room) this.fitRoom(this.curLook, this.curPos);
     }
   }
 
@@ -179,7 +190,8 @@ export class CameraController {
     if (!Number.isFinite(this.pitch)) this.pitch = 0.24;
     const safeMouseX = Number.isFinite(mouseDeltaX) ? THREE.MathUtils.clamp(mouseDeltaX, -220, 220) : 0;
     const safeMouseY = Number.isFinite(mouseDeltaY) ? THREE.MathUtils.clamp(mouseDeltaY, -220, 220) : 0;
-    this.targetDistance = isFlying ? 7.8 : lockOnTarget ? 6.8 : 5.8;
+    if (this.room) this.targetDistance = 3.4;
+    else this.targetDistance = isFlying ? 7.8 : lockOnTarget ? 6.8 : 5.8;
     this.distance += (this.targetDistance - this.distance) * Math.min(1, unscaledDt * 6);
 
     if (lockOnTarget) {
@@ -218,6 +230,8 @@ export class CameraController {
       _desiredPos.y = groundAtCam + 0.65;
     }
 
+    if (this.room) this.fitRoom(_targetPos, _desiredPos);
+
     const posLerp = Math.min(1, unscaledDt * (isFlying ? 9.5 : 13.5));
     if (!Number.isFinite(this.curPos.x) || !Number.isFinite(this.curPos.y) || !Number.isFinite(this.curPos.z)) {
       this.curPos.copy(_desiredPos);
@@ -240,6 +254,22 @@ export class CameraController {
     this.camera.position.copy(this.curPos);
     this.camera.lookAt(this.curLook);
     this.applyTraumaShake();
+  }
+
+  /** Pulls `pos` towards `target` until it is inside the room. */
+  private fitRoom(target: THREE.Vector3, pos: THREE.Vector3): void {
+    const r = this.room!;
+    let k = 1;
+    const limit = (from: number, to: number, min: number, max: number) => {
+      if (to > max) k = Math.min(k, Math.max(0, (max - from) / (to - from)));
+      else if (to < min) k = Math.min(k, Math.max(0, (min - from) / (to - from)));
+    };
+    limit(target.x, pos.x, r.minX, r.maxX);
+    limit(target.z, pos.z, r.minZ, r.maxZ);
+    pos.x = target.x + (pos.x - target.x) * k;
+    pos.z = target.z + (pos.z - target.z) * k;
+    // Backed against a wall: rise instead of sitting inside the hero's head
+    pos.y = THREE.MathUtils.clamp(pos.y + (1 - k) * 0.5, r.minY, r.maxY);
   }
 
   private applyTraumaShake(): void {

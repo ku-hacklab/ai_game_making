@@ -156,3 +156,6 @@
 .so-skip kbd { color: #ffdf94; font-weight: bold }
 .so-skip i { display: block; height: 4px; margin-top: 6px; background: #14100c; border-radius: 2px; overflow: hidden }
 .so-skip em { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#c8a24a,#ffe8a8) }
+/* Cutscenes: keep the skip hint above the letterbox bar, hide the free-fly button */
+body.cinematic .story-overlay > .so-skip { bottom: calc(10vh + 14px) }
+body.cinematic .so-inspect { display: none }
