@@ -154,6 +154,11 @@ export class Inventory {
     return this.changed();
   }
 
+  revive() {
+    this.health = this.maxHP;
+    this.changed();
+  }
+
   takeDamage(amount: number) {
     if (!Number.isFinite(amount) || amount <= 0) return false;
     this.health = Math.max(0, this.health - amount);
@@ -162,7 +167,7 @@ export class Inventory {
 
   useItem(id: string) {
     if (!this.has(id)) return false;
-    if (id === 'flask' && this.health < this.maxHP) {
+    if (id === 'flask' && this.health > 0 && this.health < this.maxHP) {
       this.health = Math.min(this.maxHP, this.health + this.maxHP * 0.65);
     } else if (id === 'whetstone') this.buff = 60;
     else return false;

@@ -3,6 +3,7 @@ export class Input {
   yaw = 0;
   pitch = 0.29;
   jump = false;
+  dodge = false;
   reset = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -17,6 +18,7 @@ export class Input {
     addEventListener('keydown', e => {
       if (e.repeat) return;
       this.keys.add(e.code);
+      if (e.code === 'KeyC') this.dodge = true;
       if (e.code === 'Space') this.jump = true;
       if (e.code === 'KeyR') this.reset = true;
     });
@@ -26,7 +28,7 @@ export class Input {
 
   clear() {
     this.keys.clear();
-    this.jump = this.reset = false;
+    this.dodge = this.jump = this.reset = false;
   }
 
   get x() { return +this.keys.has('KeyD') - +this.keys.has('KeyA'); }

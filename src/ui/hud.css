@@ -114,3 +114,12 @@
 @media (prefers-reduced-motion: reduce) {
   #hud *, #hud *::after { transition: none !important; animation: none !important }
 }
+#anim-preview {
+  position: fixed; left: 18px; top: 38%; background: #2b1d12ed; color: #f2daa8;
+  border: 3px double #c8a24a; padding: 10px; font: 14px Georgia,serif; z-index: 3;
+}
+#anim-preview select, #anim-preview button {
+  font: inherit; background: #d9c7a0; border: 1px solid #c8a24a; padding: 4px; color: #2b1d12;
+}
+#anim-preview select { display: block; width: 100%; margin: 7px 0 }
+#anim-preview button { cursor: pointer }

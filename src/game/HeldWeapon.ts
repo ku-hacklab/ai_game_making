@@ -9,7 +9,10 @@ const sizes: Record<string, [number, number]> = {
 };
 
 export function bindWeapon(root: T.Group, inventory: Inventory) {
-  const hand = root.getObjectByName('wrist.R');
+  let hand = root.getObjectByName('wrist.R');
+  root.traverse(node => {
+    if (!hand && node instanceof T.Bone && /rightHand$/i.test(node.name)) hand = node;
+  });
   if (!hand) return;
   const grip = new T.Group();
   grip.position.set(-0.044, 0, 0.014);

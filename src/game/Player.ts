@@ -1,6 +1,5 @@
-import { HeroRig } from './HeroRig';
+import { CharacterAnimator } from './CharacterAnimator';
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Input } from './Input';
 import type { Block } from './TestScene';
 
@@ -9,34 +8,25 @@ const up = new T.Vector3(0, 1, 0);
 
 export class Player {
   readonly root = new T.Group();
-  private body = new T.Group();
+  readonly animator: CharacterAnimator;
+  private dodge = 0;
   private velocity = new T.Vector3();
   private desired = new T.Vector3();
   private grounded = true;
   private grace = 0;
   private buffer = 0;
-  private rig?: HeroRig;
+
 
   constructor(private blocks: Block[]) {
-    this.root.add(this.body);
-    this.reset();
+    this.animator = new CharacterAnimator('hero_boy', this.root, blocks);
+    this.root.position.set(0, 0, 7);
+    this.root.rotation.y = Math.PI;
   }
 
-  async load() {
-    const { scene } = await new GLTFLoader().loadAsync(
-      import.meta.env.BASE_URL + 'models/hero_boy.glb'
-    );
-    // Static Tripo mesh, toes along +Z. Rotate the parent for movement.
-    const bounds = new T.Box3().setFromObject(scene);
-    const scale = 1.7 / (bounds.max.y - bounds.min.y);
-    scene.scale.multiplyScalar(scale);
-    bounds.getCenter(scene.position).setY(bounds.min.y).multiplyScalar(-scale);
-    const hero = scene.getObjectByProperty('isMesh', true);
-    if (!(hero instanceof T.Mesh)) throw new Error('Missing hero mesh');
-    if (hero.material instanceof T.MeshStandardMaterial) hero.material.normalMap = null;
-    this.rig = new HeroRig(hero, this.root, this.blocks, scale);
-    this.body.add(scene);
-  }
+  load() { return this.animator.load(); }
+
+  get evading() { return this.dodge > 0.58; }
+  react() { this.animator.react('hit'); }
 
   reset() {
     this.root.position.set(0, 0, 7);
@@ -44,7 +34,8 @@ export class Player {
     this.velocity.setScalar(0);
     this.grounded = true;
     this.grace = this.buffer = 0;
-    this.rig?.reset();
+    this.dodge = 0;
+    this.animator.reset();
   }
 
   // Highest support beneath the square footprint, including the uphill edge.
@@ -101,11 +92,17 @@ export class Player {
       const delta = Math.atan2(v.x, v.z) - this.root.rotation.y;
       this.root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-16 * dt));
     }
-    this.rig?.update(speed, v.y, this.grounded, dt);
+    this.dodge = Math.max(0, this.dodge - dt);
+    if (input.dodge && !this.dodge && this.grounded) {
+      this.dodge = 0.88;
+      this.animator.react('dodge');
+    }
+    input.dodge = false;
   }
 
-  animateAttack(stage: number, phase: number) {
-    if (stage) this.rig?.attack(stage, phase);
+  animate(dt: number, stage = 0, phase = 0, dead = false) {
+    const v = this.velocity;
+    this.animator.update(dt, Math.hypot(v.x, v.z), v.y, this.grounded, stage, phase, dead);
   }
 
   debug() {

@@ -1,3 +1,6 @@
+import { CharacterAnimator } from './CharacterAnimator';
+import { animationPanel } from '../ui/AnimationPanel';
+import { Frostfang } from './Frostfang';
 import { Hud } from '../ui/Hud';
 import { Combo, PracticeTarget } from './Combo';
 import { Inventory, catalog } from './Inventory';
@@ -56,10 +59,18 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   block(0, -10, 15, 0.6, 5, 0x858585);
 
   const player = new Player(blocks);
-  await player.load();
+  const inventory = new Inventory();
+  const boss = new Frostfang(inventory);
+  const father = new CharacterAnimator('npc_father', new T.Group(), blocks);
+  const mother = new CharacterAnimator('npc_mother', new T.Group(), blocks);
+  father.root.position.set(-2.25, 0, 5.1);
+  mother.root.position.set(3.25, 0, 6.18);
+  await Promise.all([player.load(), boss.load(), father.load(), mother.load()]);
+  engine.scene.add(father.root, mother.root);
+  animationPanel([player.animator, father, mother], canvas);
+  engine.scene.add(boss.root);
   engine.scene.add(player.root);
   const input = new Input(canvas);
-  const inventory = new Inventory();
   bindWeapon(player.root, inventory);
   const target = new PracticeTarget();
   engine.scene.add(target.root);
@@ -85,14 +96,18 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   sync();
   const dummy = target.root.position;
   const projected = new T.Vector3();
-  hud.setState({ zone: 'Training Grounds', objective: 'Strike the practice target.',
-    points: [{ kind: 'objective', x: dummy.x, z: dummy.z }] });
+  const training = [{ kind: 'objective' as const, x: dummy.x, z: dummy.z }];
+  const nearby = [...training, boss.marker];
+  const arena = [boss.marker];
+  const lockPoint = new T.Vector3();
+  hud.setState({ bossName: 'Frostfang', bossMax: boss.maxHP, notches: [55] });
   const frame = {
+    points: nearby, zone: '', objective: '', boss: false, bossHP: 0, posture: 0,
     x: 0, z: 0, yaw: 0, facing: 0, time: 0, stamina: 0, aether: 0, hits: 0,
     damage: 0, rank: '', lock: false, targetX: 0, targetY: 0, prompt: '',
   };
   canvas.addEventListener('mousedown', e => {
-    if (e.button === 0 && !engine.paused && inventory.equippedWeapon) combo.click();
+    if (e.button === 0 && !engine.paused && inventory.hp && inventory.equippedWeapon) combo.click();
   });
   const rig = new CameraRig(engine.camera, surfaces);
   engine.debugInfo = () => player.debug();
@@ -101,6 +116,8 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   engine.onUpdate((dt, time) => {
     inventory.advance(dt);
     if (input.reset) {
+      boss.reset();
+      if (!inventory.hp) inventory.revive();
       player.reset();
       combo.reset(inventory.maxStamina);
       target.hp = 300;
@@ -113,20 +130,43 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
     const p = player.root.position;
     remaining += dt;
     while (remaining >= step) {
+      if (!inventory.hp) {
+        player.animate(step, 0, 0, true);
+        frame.lock = false;
+        remaining -= step;
+        continue;
+      }
       player.step(input, step);
+      if (boss.step(step, p, player.evading)) player.react();
       const dx = dummy.x - p.x, dz = dummy.z - p.z;
       const dist = Math.hypot(dx, dz);
       const facing = player.root.rotation.y;
       const inReach = dist < 1.72 && p.y < 1.15 &&
         dx * Math.sin(facing) + dz * Math.cos(facing) > dist * 0.35;
-      const hit = combo.step(step, inventory.maxStamina, inventory.damage, inReach);
-      target.update(step, hit ? combo.damage : 0);
-      player.animateAttack(combo.stage, combo.phase);
-      frame.lock = inReach;
+      const bx = boss.root.position.x - p.x, bz = boss.root.position.z - p.z;
+      const range = Math.hypot(bx, bz);
+      const bossReach = boss.engaged && range < 2.9 && p.y < 1.5 &&
+        bx * Math.sin(facing) + bz * Math.cos(facing) >= range * 0.25;
+      const hit = combo.step(step, inventory.maxStamina, inventory.damage,
+        inventory.hp > 0 && (inReach || bossReach));
+      if (hit && bossReach) boss.hit(combo.damage);
+      target.update(step, hit && inReach ? combo.damage : 0);
+      player.animate(step, combo.stage, combo.phase);
+      frame.lock = inReach || bossReach;
+      if (frame.lock) lockPoint.copy(bossReach ? boss.root.position : dummy);
       remaining -= step;
     }
+    father.face(p, dt);
+    mother.face(p, dt);
     engine.followSun(player.root.position);
     rig.update(player.root.position, input, dt);
+    frame.boss = boss.engaged && inventory.hp > 0;
+    frame.bossHP = boss.hp;
+    frame.posture = boss.posture;
+    frame.points = !boss.hp ? training : boss.engaged ? arena : nearby;
+    frame.zone = boss.engaged ? 'Frozen Vale' : 'Training Grounds';
+    frame.objective = !boss.hp ? 'Frost Club and Glacial Sovereign acquired.' :
+      boss.engaged ? 'Defeat Frostfang.' : 'Find Frostfang west of the ramp.';
     frame.x = p.x;
     frame.z = p.z;
     frame.facing = player.root.rotation.y;
@@ -139,12 +179,13 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
     frame.rank = combo.hits >= 3 ? 'A' : combo.hits === 2 ? 'B' : 'C';
     if (frame.lock) {
       engine.camera.updateMatrixWorld();
-      projected.copy(dummy).setY(1.2).project(engine.camera);
+      projected.copy(lockPoint).setY(1.2).project(engine.camera);
       frame.targetX = Math.round((1 + projected.x) * 500) / 10;
       frame.targetY = Math.round((1 - projected.y) * 500) / 10;
       frame.lock = projected.z < 1 && projected.z > -1 && Math.abs(projected.x) < 0.95 && Math.abs(projected.y) < 0.95;
     }
-    frame.prompt = frame.lock ? '[LMB] Strike' : '';
+    frame.prompt = !inventory.hp ? 'Defeated · R to retry' :
+      boss.warningText || (frame.lock ? '[LMB] Strike' : '');
     hud.setState(frame);
   });
 }

@@ -30,3 +30,8 @@
 - Left-click up to three times facing the practice target diagonally ahead to the right. Inventory damage × 1 / 1.15 / 1.75, 40 ms strike freeze on contact. Training tuning uses 10 stamina per swing, 34/s regeneration and 10 Aether per hit. The practice target resets after 300 damage.
 - Replaced the inventory belt with a typed HUD, inline rune glyphs and a 20 Hz 2D compass. H toggles the HUD, +/- zoom, F2 previews vitals, boss, markers and cooldown without saving. Boss fights and spell casts are not implemented. No new dependencies or external assets.
 - Strict build and Chrome checks at 1280×720 and 390×844 passed. F3 at spawn, five samples before and after: 60 FPS at DPR 1.00, 28 to 40 draws including the target. This is a capped local observation.
+
+### 16 Dec • Frostfang and human animation
+- Head west past the ramp for Frostfang (650 HP). C dodges in place, Space avoids the frost slam, R resets the fight and revives a defeated hero. The existing inventory reward hook grants Frost Club and Glacial Sovereign.
+- F4 previews the hero and parents. The current three human GLBs are static, each 1 unit high. Shared procedural rig with model-specific joints and weights, plus SkeletonUtils.clone and AnimationMixer support for embedded clips. Parent meshes reduced at load with MeshoptSimplifier bundled in three.js. Existing boss_frostfang, npc_father and npc_mother models only. No new dependencies.
+- Chrome fixed-step tests covered all 20 motions, damage, dodge, defeat, retry and both rewards including equip/reload. Paired 1280×720 F3 run reported 30 FPS for both builds. Uncapped medians were 344 and 300 FPS respectively (about 0.43 ms added per frame). Original NPC downloads remain about 94 MB total.

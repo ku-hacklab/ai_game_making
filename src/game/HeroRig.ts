@@ -4,16 +4,25 @@ import type { Block } from './TestScene';
 const { smoothstep, lerp, damp } = T.MathUtils;
 const tau = Math.PI * 2;
 
-// Joint coordinates are in hero_boy.glb's one-unit, +Z-facing bind pose.
+export type Human = 'hero_boy' | 'npc_father' | 'npc_mother';
+const proportions = {
+  hero_boy: { neck: 0.825, upper: [0.127,0.751,0], elbow: [0.27,0.74,0], hand: [0.38,0.738,0] },
+  npc_father: { neck: 0.84, upper: [0.15,0.765,-0.04], elbow: [0.27,0.66,-0.04], hand: [0.38,0.61,0.01] },
+  npc_mother: { neck: 0.81, upper: [0.107,0.75,0], elbow: [0.207,0.606,0.01], hand: [0.293,0.545,0.047] },
+} as const;
+
+// Coordinates are in the Tripo exports' one-unit, +Z-facing bind space.
 export class HeroRig {
-  private bones: T.Bone[] = [];
+  readonly bones: T.Bone[] = [];
   private hips = this.joint('hips', null, 0, 0.47, -0.01);
   private chest = this.joint('chest', this.hips, 0, 0.56, 0);
-  private head = this.joint('head', this.chest, 0, 0.825, 0);
-  private limbs = [-1, 1].map(side => {
-    const arm = this.joint('arm', this.chest, side * 0.127, 0.751, 0);
-    const elbow = this.joint('elbow', arm, side * 0.27, 0.74, 0);
-    const wrist = this.joint('wrist', elbow, side * 0.38, 0.738, 0);
+  private head: T.Bone;
+  private limbs: ReturnType<HeroRig['limb']>[];
+  private limb(side: number) {
+    const { upper: a, elbow: b, hand: c } = proportions[this.model];
+    const arm = this.joint('arm', this.chest, side * a[0], a[1], a[2]);
+    const elbow = this.joint('elbow', arm, side * b[0], b[1], b[2]);
+    const wrist = this.joint('wrist', elbow, side * c[0], c[1], c[2]);
     const thigh = this.joint('thigh', this.hips, side * 0.055, 0.47, -0.01);
     const knee = this.joint('knee', thigh, side * 0.08, 0.265, -0.01);
     const ankle = this.joint('ankle', knee, side * 0.108, 0.06, -0.01);
@@ -21,7 +30,7 @@ export class HeroRig {
       side, arm, elbow, wrist, thigh, knee, ankle, z: 0, lift: 0, floor: 0, slope: 0,
       anchor: new T.Vector3(), planted: false, heading: 0, yaw: 0, x: 0, correction: 0,
     };
-  });
+  }
 
   private previousYaw = 0;
   private stopped = 1;
@@ -49,7 +58,15 @@ export class HeroRig {
   private angles = new T.Euler();
   private pelvisY = 0;
 
-  constructor(source: T.Mesh, private root: T.Group, private blocks: Block[], private scale: number) {
+  constructor(source: T.Mesh | null, private root: T.Group, private blocks: Block[], private scale: number,
+    private model: Human) {
+    const profile = proportions[model];
+    this.head = this.joint('head', this.chest, 0, profile.neck, 0);
+    this.limbs = [this.limb(-1), this.limb(1)];
+    for (const bone of this.bones) this.rest.set(bone, bone.quaternion.clone());
+    if (!source) return;
+    const hero = model === 'hero_boy';
+    const mother = model === 'npc_mother';
     const geometry = source.geometry;
     const p = geometry.attributes.position;
     const indices = new Uint16Array(p.count * 4);
@@ -63,12 +80,15 @@ export class HeroRig {
         indices[slot] = this.bones.indexOf(bone);
         weights[slot++] = weight;
       };
-      if (y > 0.64) {
-        const arm = smoothstep(x, 0.085, 0.16) * smoothstep(y, 0.64, 0.70);
-        const elbow = smoothstep(x, 0.235, 0.30);
-        const head = smoothstep(y, 0.812, 0.858) * (1 - arm);
+      if (y > (hero ? 0.64 : 0.46)) {
+        // The parents have lowered sleeves. Separate them from the waist and skirt.
+        const edge = mother ? 0.135 - 0.072 * smoothstep(y, 0.54, 0.78) : 0.142;
+        const arm = hero ? smoothstep(x, 0.085, 0.16) * smoothstep(y, 0.64, 0.70) :
+          smoothstep(x, edge, edge + 0.055) * smoothstep(y, 0.46, 0.55);
+        const elbow = smoothstep(x, profile.elbow[0] - 0.035, profile.elbow[0] + 0.03);
+        const head = smoothstep(y, profile.neck - 0.013, profile.neck + 0.033) * (1 - arm);
         // Only four influences per vertex. The wrist is well outside the torso.
-        const hand = smoothstep(x, 0.345, 0.405);
+        const hand = smoothstep(x, profile.hand[0] - 0.035, profile.hand[0] + 0.025);
         if (hand > 0) {
           add(limb.elbow, 1 - hand);
           add(limb.wrist, hand);
@@ -78,6 +98,8 @@ export class HeroRig {
         add(this.chest, 1 - arm - head);
         add(limb.arm, arm * (1 - elbow));
         add(limb.elbow, arm * elbow);
+      } else if (!hero) {
+        add(this.hips, 1);
       } else if (y >= 0.49) {
         const spine = smoothstep(y, 0.49, 0.62);
         add(this.hips, 1 - spine);
@@ -104,7 +126,6 @@ export class HeroRig {
     for (const { knee, ankle } of this.limbs) {
       knee.position.x = ankle.position.x = 0;
     }
-    for (const bone of this.bones) this.rest.set(bone, bone.quaternion.clone());
     source.parent!.add(mesh);
     source.removeFromParent();
     this.reset();
@@ -125,7 +146,8 @@ export class HeroRig {
       leg.correction = leg.x = leg.yaw = 0;
     }
     this.pelvisY = this.root.position.y;
-    this.update(0, 0, true, 0);
+    if (this.model === 'hero_boy') this.update(0, 0, true, 0);
+    else this.social('idle', 0, 0);
   }
 
   // Store a world-space ankle target at touchdown. Convert it back to the
@@ -196,7 +218,7 @@ export class HeroRig {
     leg.slope = dt ? damp(leg.slope, slope, 36, dt) : slope;
   }
 
-  update(speed: number, vy: number, grounded: boolean, dt: number) {
+  update(speed: number, vy: number, grounded: boolean, dt: number, preview = false) {
     if (grounded && !this.wasGrounded) this.landing = 1;
     this.wasGrounded = grounded;
     this.landing = damp(this.landing, 0, 12, dt);
@@ -235,7 +257,7 @@ export class HeroRig {
       const anticipation = T.MathUtils.clamp(turnRate / 3, -1, 1) *
         smoothstep(recovery, 0.45, 0.9) * stride;
       const stance = grounded && phase < contact;
-      this.plant(leg, stance && this.stopped < 0.08 && pivot === 0, anticipation, dt);
+      this.plant(leg, !preview && stance && this.stopped < 0.08 && pivot === 0, anticipation, dt);
       if (stance) {
         leg.lift += 0.28 * pivot;
         // Let the other foot settle first, then recover the last support foot.
@@ -318,5 +340,42 @@ export class HeroRig {
   private blend(bone: T.Bone, weight: number, x: number, y: number, z: number, order: T.EulerOrder = 'XYZ') {
     this.offset.setFromEuler(this.angles.set(x, y, z, order)).premultiply(this.rest.get(bone)!);
     bone.quaternion.slerp(this.offset, weight);
+  }
+
+  social(state: string, t: number, gaze: number) {
+    const mom = this.model === 'npc_mother';
+    const talk = state === 'talk' ? 1 : 0;
+    const guard = state === 'sparring' ? 1 : 0;
+    const sway = Math.sin(t * 1.65);
+    const breath = Math.sin(t * 2.4);
+    this.pose(this.chest, 0.02 * breath + 0.14 * guard, -0.32 * guard, sway * 0.027);
+    this.pose(this.head, 0.04 * breath + talk * 0.11 * Math.sin(t * 5), gaze + guard * 0.24, -0.03 * sway);
+    for (const { arm, elbow, wrist, side } of this.limbs) {
+      const wave = state === 'wave' && side > 0;
+      const gesture = talk * (0.5 + 0.5 * Math.sin(t * 3 + side));
+      const rest = mom ? 0.37 : 0.74;
+      this.pose(arm, -0.06 + 0.04 * breath - gesture * 0.42 - guard * 0.82,
+        side * 0.06, wave ? 0.98 : -side * (rest - 0.16 * gesture - 0.19 * guard));
+      this.pose(elbow, 0.12, -side * (0.16 + gesture * 0.46 + guard * 0.78),
+        wave ? 1.26 + 0.24 * Math.sin(t * 7) : 0, 'YXZ');
+      this.pose(wrist, 0, -side * gesture * 0.22, wave ? 0.4 * Math.sin(t * 7 - 0.45) : 0);
+    }
+  }
+
+  reaction(state: string, t: number) {
+    const weight = Math.sin(Math.PI * t);
+    if (state === 'hit') {
+      this.blend(this.chest, weight, -0.46, -0.26, 0.15);
+      this.blend(this.head, weight, 0.38, 0.25, 0);
+    } else if (state === 'dodge' || state === 'death' || state === 'land') {
+      const dodge = state === 'dodge';
+      this.blend(this.chest, weight, 0.65, dodge ? 0.65 : 0, dodge ? -0.46 : 0);
+      this.hips.position.y -= weight * 0.102;
+      for (const leg of this.limbs) {
+        this.blend(leg.thigh, weight, -0.74, 0, 0);
+        this.blend(leg.knee, weight, 1.48, 0, 0);
+        this.blend(leg.ankle, weight, -0.74, -0.32 * leg.side, 0);
+      }
+    }
   }
 }
