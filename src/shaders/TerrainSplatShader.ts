@@ -219,7 +219,8 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
       float crack = smoothstep(0.982, 0.997, ridgeC) * smoothstep(0.25, 0.6, rn2) + smoothstep(0.988, 0.998, ridgeC2) * 0.35;
       crack *= (1.0 - clamp(roadMask, 0.0, 1.0));
       float heat = 0.75 + 0.25 * sin(uTime * 1.3 + vWorldPos.x * 0.07 + vWorldPos.z * 0.05);
-      totalEmissiveRadiance += vec3(1.5, 0.38, 0.07) * crack * heat * flatE * smoothstep(0.45, 0.85, bwE.w);
+      float spireNear = 1.0 - smoothstep(70.0, 105.0, length(vWorldPos.xz - vec2(60.0, -115.0)));
+      totalEmissiveRadiance += vec3(1.5, 0.38, 0.07) * crack * heat * flatE * smoothstep(0.7, 0.95, bwE.w) * spireNear;
       // Snow sparkle (Zone 1): sparse view-dependent glints
       vec3 vdir = normalize(cameraPosition - vWorldPos);
       float glint = texture2D(uNoiseTex, vWorldPos.xz * 1.9 + vdir.xz * 0.35).g * texture2D(uNoiseTex, vWorldPos.zx * 2.3 - vdir.xz * 0.27).b;

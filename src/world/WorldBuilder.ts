@@ -12,6 +12,7 @@ import {
 } from './WorldMapConfig';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
+import { OpenWorldDressing } from './OpenWorldDressing';
 
 export interface ShrineNode {
   zoneId: number;
@@ -396,6 +397,9 @@ export class WorldBuilder {
     }
 
     // Finalize ALL contact shadows across all 5 zones into 1 single draw call!
+    // Open-world wilds: rock fields, ruin POIs, landmark silhouettes and biome forests between the zones
+    new OpenWorldDressing(scene, assets, terrain, clutter, textures);
+
     clutter.finalizeContactShadows();
   }
 
