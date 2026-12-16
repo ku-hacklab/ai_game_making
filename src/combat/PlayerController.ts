@@ -20,6 +20,9 @@ import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
 export type { CombatTarget } from '../game/PlayerLike';
+import type { ParticleFX, FxPalette } from '../vfx/ParticleFX';
+
+const _slashP = new THREE.Vector3();
 import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
 
 const _fwd = new THREE.Vector3();
@@ -49,6 +52,8 @@ export class PlayerController implements StoryPlayer {
   // Resources
   difficulty: Difficulty = 'EMBERBOUND';
   bossesDefeated = 0;
+  level = 1;
+  levelDamageMult = 1.0;
   maxHp = 120;
   hp = 120;
   maxStamina = 100;
@@ -76,12 +81,17 @@ export class PlayerController implements StoryPlayer {
   private slashArcMesh: THREE.Mesh;
   private slashArcMat: THREE.ShaderMaterial;
   private slashArcTimer = 0;
+  /** Set from main.ts: soft particle layer for slash trails. */
+  fx: ParticleFX | null = null;
+  private slashPalette: FxPalette = 'FIRE';
 
   // Dodge / Aerial Dash
   private dodgeTimer = 0;
   private dodgeCooldown = 0;
   private readonly dodgeDir = new THREE.Vector3();
   iFrameTimer = 0;
+  /** Post-hit grace so overlapping hazards/breath ticks can't chain-kill. */
+  private hurtGraceTimer = 0;
   private aerialDashTimer = 0;
   private readonly aerialDashDir = new THREE.Vector3();
 
@@ -127,6 +137,7 @@ export class PlayerController implements StoryPlayer {
   onMeleeHitCallback?: (target: CombatTarget, comboIndex: number, isHeavy: boolean, damage: number) => void;
   onCastSpell?: (slot: 1 | 2 | 3) => void;
   onInteractPressed?: () => void;
+  onConsumeFlask?: () => boolean;
   onAerialDash?: (pos: THREE.Vector3, dir: THREE.Vector3) => void;
   onWaterStep?: (pos: THREE.Vector3, isFlyingWake: boolean) => void;
 
@@ -260,6 +271,7 @@ export class PlayerController implements StoryPlayer {
     }
     const ribbonHex = tier === 0 ? 0xff9a38 : tier === 1 ? 0x52e0ff : tier === 2 ? 0xb852ff : 0xffd24c;
     (this.slashArcMat.uniforms.uColor.value as THREE.Color).setHex(ribbonHex);
+    this.slashPalette = tier === 0 ? 'FIRE' : tier === 1 ? 'FROST' : tier === 2 ? 'RIFT' : 'SOLAR';
   }
 
   setWeaponVisible(visible: boolean): void {
@@ -312,18 +324,16 @@ export class PlayerController implements StoryPlayer {
 
   recomputeStats(refill = false): void {
     const cfg = DIFFICULTY_TABLE[this.difficulty];
-    this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss;
-    this.maxFlasks = cfg.baseFlasks + this.bossesDefeated;
+    this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss + 10 * (this.level - 1);
+    this.maxFlasks = Math.min(5, cfg.baseFlasks + this.bossesDefeated);
     this.maxStamina = cfg.maxStamina + this.bonusMaxStamina;
     this.maxAether = cfg.maxAether;
     if (refill) {
       this.hp = this.maxHp;
-      this.flasks = this.maxFlasks;
       this.stamina = this.maxStamina;
       this.aether = Math.max(this.aether, 50);
     } else {
       this.hp = Math.min(this.hp, this.maxHp);
-      this.flasks = Math.min(this.flasks, this.maxFlasks);
     }
   }
 
@@ -375,6 +385,7 @@ export class PlayerController implements StoryPlayer {
     attackerPos: THREE.Vector3,
     isProjectile = false,
   ): 'DODGED' | 'PERFECT_PARRY' | 'BLOCKED' | 'PARENTS_GRACE' | 'HIT' {
+    if (this.hurtGraceTimer > 0 && damage > 0) return 'DODGED';
     if (this.inspectMode || this.iFrameTimer > 0) {
       if (!this.inspectMode) this.addStylePoints('perfect_dodge', 12);
       return 'DODGED';
@@ -432,6 +443,7 @@ export class PlayerController implements StoryPlayer {
     }
 
     this.hp = Math.max(0, this.hp - finalDmg);
+    this.hurtGraceTimer = 0.75;
     this.animator.triggerHitFlash(0xff3344, 0.22);
     this.animator.setPose('stagger', 0.28);
 
@@ -521,6 +533,7 @@ export class PlayerController implements StoryPlayer {
 
     // Timers
     if (this.iFrameTimer > 0) this.iFrameTimer = Math.max(0, this.iFrameTimer - dt);
+    if (this.hurtGraceTimer > 0) this.hurtGraceTimer = Math.max(0, this.hurtGraceTimer - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (this.parryWindowTimer > 0) this.parryWindowTimer = Math.max(0, this.parryWindowTimer - dt);
     if (this.comboResetTimer > 0) {
@@ -607,12 +620,14 @@ export class PlayerController implements StoryPlayer {
       this.onInteractPressed?.();
     }
 
-    // Handle Ember Flask [Q]
-    if (input.consumeBuffer('flask') && this.flasks > 0 && this.hp < this.maxHp) {
-      this.flasks--;
-      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * cfg.flaskHealRatio));
-      this.animator.triggerHitFlash(0xffb44c, 0.25);
-      bus.emit('audio:sfx', { name: 'flask' });
+    // Handle Ember Flask [Q] (single source of truth via Inventory when wired!)
+    if (input.consumeBuffer('flask') && this.hp < this.maxHp) {
+      const consumed = this.onConsumeFlask ? this.onConsumeFlask() : (this.flasks > 0 ? (--this.flasks, true) : false);
+      if (consumed) {
+        this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * cfg.flaskHealRatio));
+        this.animator.triggerHitFlash(0xffb44c, 0.25);
+        bus.emit('audio:sfx', { name: 'flask' });
+      }
     }
 
     // Handle Spells [1][2][3]
@@ -780,7 +795,7 @@ export class PlayerController implements StoryPlayer {
           if (dot < Math.cos(wpn.arcRad * 0.55) && dist > t.radius + 0.8) continue;
         }
         this.hitThisSwing.add(t.id);
-        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier);
+        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier * this.levelDamageMult);
         t.takeDamage(dmg, frame.postureDamage, _toEnemy, frame.knockback, 'melee');
         const cfg = DIFFICULTY_TABLE[this.difficulty];
         this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerHit);
@@ -1014,6 +1029,17 @@ export class PlayerController implements StoryPlayer {
       this.slashArcMesh.rotation.y += dt * (this.activeSwingStage === 2 ? -18 : 18);
       this.slashArcMesh.rotation.z = this.activeSwingStage === 1 ? 0.32 : this.activeSwingStage === 2 ? -0.32 : 0.05;
       this.slashArcMesh.scale.setScalar(this.activeSwingStage === 3 ? 1.32 : 1.05);
+      if (this.fx && prog < 0.85) {
+        // Particle edge along the crescent: the blade's wake, brightest at the leading tip
+        this.slashArcMesh.updateMatrixWorld();
+        for (let k = 0; k < 5; k++) {
+          const th = (-0.5 + k / 4) * Math.PI * 0.9;
+          const r = 2.4 + (k % 2) * 0.6;
+          _slashP.set(Math.cos(th) * r, 0, -Math.sin(th) * r);
+          this.slashArcMesh.localToWorld(_slashP);
+          this.fx.trail(_slashP, this.slashPalette, dt, { rate: 45, size: 0.55, life: 0.28, jitter: 0.25, smoke: false });
+        }
+      }
     } else {
       this.slashArcMat.uniforms.uOpacity.value = 0;
     }

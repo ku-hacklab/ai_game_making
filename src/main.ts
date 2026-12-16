@@ -34,6 +34,10 @@ import { HudBridge } from './ui/HudBridge';
 import { Menus } from './ui/Menus';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { Inventory } from './game/Inventory';
+import { Progression } from './game/Progression';
+import { LootSystem } from './game/LootSystem';
+import { ChestSystem } from './game/ChestSystem';
+import { RoamerSpawner } from './entities/RoamerSpawner';
 import { InventoryUI } from './ui/InventoryUI';
 import type { MapPoint } from './ui/Minimap';
 import { WorldMorphUniforms } from './shaders/WorldMorphInjector';
@@ -105,9 +109,43 @@ async function bootstrap(): Promise<void> {
   let bossIgnisRex!: BossIgnisRex;
   let inventory!: Inventory;
   let inventoryUI!: InventoryUI;
+  let progression!: Progression;
+  let lootSystem!: LootSystem;
+  let chestSystem!: ChestSystem;
+  let roamerSpawner!: RoamerSpawner;
 
   const allEnemies: EnemyBase[] = [];
   const allBosses: EnemyBase[] = [];
+
+  const countDefeatedBosses = () => {
+    let n = 0;
+    if (bossFrostfang.defeated) n++;
+    if (bossMantis.defeated) n++;
+    if (bossPhoenix.defeated) n++;
+    if (bossIgnisRex.defeated) n++;
+    return n;
+  };
+
+  const applySavedDefeatedBosses = (defeatedIds: readonly string[]) => {
+    const set = new Set(defeatedIds);
+    const apply = (boss: BossFrostfang | BossMantis | BossPhoenix | BossIgnisRex, id: string) => {
+      if (set.has(id)) {
+        boss.defeated = true;
+        boss.alive = false;
+        boss.animator.root.visible = false;
+      } else {
+        boss.defeated = false;
+      }
+    };
+    apply(bossFrostfang, 'boss_frostfang');
+    apply(bossMantis, 'boss_mantis');
+    apply(bossPhoenix, 'boss_phoenix');
+    apply(bossIgnisRex, 'boss_ignis_rex');
+    bossFrostfang.resetFight();
+    bossMantis.resetFight();
+    bossPhoenix.resetFight();
+    bossIgnisRex.resetFight(worldBuilder);
+  };
 
   const resetAllBosses = (clearDefeated = false) => {
     if (clearDefeated) {
@@ -133,6 +171,8 @@ async function bootstrap(): Promise<void> {
       overlay.setInspectModeActive(false);
       player.difficulty = saveSystem.current.difficulty;
       player.bossesDefeated = 0;
+      player.level = 1;
+      player.levelDamageMult = 1.0;
       player.unlockedIce = false;
       player.unlockedCleave = false;
       player.unlockedPhoenix = false;
@@ -141,9 +181,15 @@ async function bootstrap(): Promise<void> {
       player.cutscenePose = 'none';
       player.cutsceneWalkSpeed = 0;
       player.interiorBounds = null;
+      inventory.reset();
+      progression.reset();
+      chestSystem.reset();
+      lootSystem.clearAll();
+      roamerSpawner.despawnAll();
       player.equipWeapon(0);
       player.setWeaponVisible(false);
       player.recomputeStats(true);
+      player.flasks = inventory.count('flask');
       interactivity.restoreAll();
       terrain.restoreGashes();
       slicer.clearAll();
@@ -159,8 +205,13 @@ async function bootstrap(): Promise<void> {
       audio.unlock();
       menus.showTitle(false);
       const s = saveSystem.current;
+      applySavedDefeatedBosses(s.defeatedBosses);
+      progression.setState(s.level, s.xp);
+      chestSystem.loadOpened(s.openedChests);
       player.difficulty = s.difficulty;
-      player.bossesDefeated = s.defeatedBosses.length;
+      player.bossesDefeated = countDefeatedBosses();
+      player.level = progression.level;
+      player.levelDamageMult = progression.damageMult;
       player.unlockedIce = s.unlockedIce;
       player.unlockedCleave = s.unlockedCleave;
       player.unlockedPhoenix = s.unlockedPhoenix;
@@ -168,6 +219,7 @@ async function bootstrap(): Promise<void> {
       player.unlockedTimeReverse = s.unlockedTimeReverse;
       player.equipWeapon(s.weaponTier);
       player.recomputeStats(true);
+      player.flasks = inventory.count('flask');
       input.enabled = true;
       input.requestPointerLock();
       overlay.setInspectButtonVisible(true);
@@ -255,8 +307,9 @@ async function bootstrap(): Promise<void> {
   bossPhoenix.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
   bossIgnisRex.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
 
+  roamerSpawner = new RoamerSpawner(engine.scene, assets, vfx, (p) => enemyMgr.addExternalProjectile(p));
   allBosses.push(bossFrostfang, bossMantis, bossPhoenix, bossIgnisRex);
-  allEnemies.push(...enemyMgr.enemies, ...allBosses);
+  allEnemies.push(...enemyMgr.enemies, ...roamerSpawner.pool, ...allBosses);
   timeReverse = new TimeReverseSystem(allBosses.length);
 
   spells.onSliceConstructs = (center, radius) => {
@@ -267,6 +320,7 @@ async function bootstrap(): Promise<void> {
   };
 
   player = new PlayerController(engine.scene, assets, textures.contactShadow, vfxTextures);
+  player.fx = vfx.fx;
   player.difficulty = saved.difficulty;
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
@@ -289,8 +343,31 @@ async function bootstrap(): Promise<void> {
       ? inventory.damage / Math.max(1, player.currentWeapon.baseDamage)
       : 1.0;
     player.recomputeStats(false);
-    player.flasks = Math.max(player.flasks, inventory.count('flask'));
+    // Single source of truth for Ember Flask count (Inventory)
+    player.flasks = inventory.count('flask');
   };
+
+  player.onConsumeFlask = () => inventory.remove('flask', 1);
+
+  progression = new Progression(saved.level, saved.xp);
+  progression.onStateChanged = (level, xp, leveledUp) => {
+    player.level = level;
+    player.levelDamageMult = progression.damageMult;
+    player.recomputeStats(leveledUp);
+    if (leveledUp) {
+      vfx.spawnRing(player.position, 0xffe09e, 0.8, 8.5, 0.55);
+      vfx.flashSpellLight(player.position, 0xffe09e, 24, 30, 0.45);
+    }
+    saveSystem.save({ level, xp, hasPlayed: true });
+  };
+  player.level = progression.level;
+  player.levelDamageMult = progression.damageMult;
+
+  lootSystem = new LootSystem(engine.scene, inventory, progression, vfx);
+  chestSystem = new ChestSystem(engine.scene, terrain, inventory, progression, vfx, saved.openedChests);
+  bus.on('chest:opened', () => {
+    saveSystem.save({ openedChests: chestSystem.getOpenedIds(), hasPlayed: true });
+  });
 
   const hud = new Hud(canvas, () => inventoryUI.toggle());
   hudBridge = new HudBridge(hud, inventory);
@@ -313,7 +390,10 @@ async function bootstrap(): Promise<void> {
     story.triggerParentsSacrificeClimax(ignisPos);
   };
 
-  story.onHudVisibleChange = (v) => hudBridge.setVisible(v);
+  story.onHudVisibleChange = (v) => {
+    hudBridge.setVisible(v);
+    overlay.setXpBarVisible(v);
+  };
   story.onShowCredits = (v) => menus.showCredits(v);
   story.onStoryMorphTarget = (morph) => {
     atmosphere.storyMorphOverride = morph;
@@ -334,6 +414,9 @@ async function bootstrap(): Promise<void> {
       shrineZone: atmosphere.currentZoneId,
       defeatedBosses: defeated,
       weaponTier: player.weaponTier,
+      level: progression.level,
+      xp: progression.xp,
+      openedChests: chestSystem.getOpenedIds(),
       unlockedIce: player.unlockedIce,
       unlockedCleave: player.unlockedCleave,
       unlockedPhoenix: player.unlockedPhoenix,
@@ -365,19 +448,20 @@ async function bootstrap(): Promise<void> {
     engine.triggerSpeedLines(0.95, 0.44);
   };
 
-  // [E] Interact / Soul-Steal Execution / Shrine Rest
+  // [E] Interact / Chest Open / Soul-Steal Execution / Shrine Rest
   player.onInteractPressed = () => {
     if (story.handleInteract()) return;
+    if ((story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM') && chestSystem.tryOpenNear(player.position)) return;
 
     if (bossFrostfang.executable && player.position.distanceTo(bossFrostfang.position) < 9.0) {
       bossFrostfang.completeSoulSteal();
-      player.bossesDefeated = Math.max(player.bossesDefeated, 1);
+      player.bossesDefeated = countDefeatedBosses();
       player.unlockedIce = true;
       inventory.grantBossLoot('frostfang');
-      inventory.equipWeapon('wpn_1_frost_club');
+      inventory.equipWeaponIfStronger('wpn_1_frost_club');
       inventory.equipOrb(1, 'glacial');
-      player.equipWeapon(1);
       player.recomputeStats(true);
+      inventory.refillFlasks(player.maxFlasks);
       wisps.setObjective(ZONES[2].shrinePos);
       bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 1 });
       bus.emit('story:subtitle', DIALOGUE.afterBoss1);
@@ -388,13 +472,13 @@ async function bootstrap(): Promise<void> {
 
     if (bossMantis.executable && player.position.distanceTo(bossMantis.position) < 9.0) {
       bossMantis.completeSoulSteal();
-      player.bossesDefeated = Math.max(player.bossesDefeated, 2);
+      player.bossesDefeated = countDefeatedBosses();
       player.unlockedCleave = true;
       inventory.grantBossLoot('mantis');
-      inventory.equipWeapon('wpn_2_rift_blade');
+      inventory.equipWeaponIfStronger('wpn_2_rift_blade');
       inventory.equipOrb(2, 'cleave');
-      player.equipWeapon(2);
       player.recomputeStats(true);
+      inventory.refillFlasks(player.maxFlasks);
       wisps.setObjective(ZONES[3].shrinePos);
       bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 2 });
       bus.emit('story:subtitle', DIALOGUE.afterBoss2);
@@ -405,11 +489,12 @@ async function bootstrap(): Promise<void> {
 
     if (bossPhoenix.executable && player.position.distanceTo(bossPhoenix.position) < 10.0) {
       bossPhoenix.completeSoulSteal();
-      player.bossesDefeated = Math.max(player.bossesDefeated, 3);
+      player.bossesDefeated = countDefeatedBosses();
       inventory.grantBossLoot('phoenix');
-      inventory.equipWeapon('wpn_3_solar_greatsword');
+      inventory.equipWeaponIfStronger('wpn_3_solar_greatsword');
       inventory.equipOrb(3, 'phoenix');
       player.recomputeStats(true);
+      inventory.refillFlasks(player.maxFlasks);
       story.triggerWingAwakeningCutscene();
       return;
     }
@@ -417,6 +502,8 @@ async function bootstrap(): Promise<void> {
     for (const s of worldBuilder.shrines) {
       if (player.position.distanceTo(s.position) < 5.5) {
         player.restAtShrine();
+        inventory.refillFlasks(player.maxFlasks);
+        bus.emit('shrine:rested', { zoneId: s.zoneId, position: s.position });
         saveSystem.save({ shrineZone: s.zoneId, hasPlayed: true });
         return;
       }
@@ -510,12 +597,15 @@ async function bootstrap(): Promise<void> {
     inventory.equipWeapon(wpnIds[tier]);
     player.equipWeapon(tier);
     player.recomputeStats(true);
-    resetAllBosses(false);
+    // Revive ONLY the target zone's boss for demo showcase and DO NOT overwrite real SaveData!
+    if (zoneId === 1) { bossFrostfang.defeated = false; bossFrostfang.resetFight(); }
+    else if (zoneId === 2) { bossMantis.defeated = false; bossMantis.resetFight(); }
+    else if (zoneId === 3) { bossPhoenix.defeated = false; bossPhoenix.resetFight(); }
+    else if (zoneId === 4) { bossIgnisRex.defeated = false; bossIgnisRex.resetFight(worldBuilder); }
     story.enterJourneyAtZone(zoneId);
     const targetZone = ZONES[zoneId];
     wisps.setObjective(targetZone.arenaCenter ?? targetZone.shrinePos);
     bus.emit('story:objective', { text: `SHOWCASE WARP — ${targetZone.name}` });
-    saveSystem.save({ shrineZone: zoneId, hasPlayed: true });
   }));
 
   // F9 Judge Showcase: Trigger Ignis Rex Parents' Sacrifice Twist & HOLD [T] Chrono Rebirth Ending!
@@ -640,6 +730,8 @@ async function bootstrap(): Promise<void> {
     if (!timeReverse.isRewinding) {
       targets.length = 0;
       if (story.sparringTarget?.alive) targets.push(story.sparringTarget);
+      const obeliskTargets = bossPhoenix.getObeliskTargets();
+      for (let i = 0; i < obeliskTargets.length; i++) targets.push(obeliskTargets[i]);
       for (let i = 0; i < allEnemies.length; i++) {
         const e = allEnemies[i];
         if (e.alive && (e.animator.root.visible || (e === bossPhoenix && bossPhoenix.eggActive))) {
@@ -653,6 +745,7 @@ async function bootstrap(): Promise<void> {
       if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
         overlay.transition('Hearthfire Shrine', 'Rise again, Emberbound.', () => {
           player.restAtShrine();
+          inventory.refillFlasks(player.maxFlasks);
           resetAllBosses(false);
           story.enterJourneyAtZone(saveSystem.current.shrineZone);
         bus.emit('story:subtitle', {
@@ -671,13 +764,32 @@ async function bootstrap(): Promise<void> {
 
       worldBuilder.update(dt, elapsed, activeZone, player.position, player.velocity, (shrineZone) => {
         player.restAtShrine();
+        inventory.refillFlasks(player.maxFlasks);
+        bus.emit('shrine:rested', { zoneId: shrineZone, position: player.position });
         saveSystem.save({ shrineZone, hasPlayed: true });
       });
       interactivity.updateStreaming(activeZone);
       interactivity.update(dt, targets);
 
       if (!player.inspectMode && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
-        enemyMgr.update(dt, activeZone, player, terrain, engine.camera.position);
+        const anyBossEngaged =
+          (bossFrostfang.engaged && !bossFrostfang.defeated) ||
+          (bossMantis.engaged && !bossMantis.defeated) ||
+          (bossPhoenix.engaged && !bossPhoenix.defeated) ||
+          (bossIgnisRex.engaged && !bossIgnisRex.defeated);
+        enemyMgr.update(dt, activeZone, player, terrain, engine.camera.position, progression.level);
+        roamerSpawner.update(
+          dt,
+          activeZone,
+          player,
+          terrain,
+          engine.camera.position,
+          _camFwd,
+          progression.level,
+          !anyBossEngaged,
+        );
+        lootSystem.update(dt, player);
+        chestSystem.update(dt, player.position, !anyBossEngaged);
         bossFrostfang.updateBoss(dt, player, terrain, interactivity);
         bossMantis.updateBoss(dt, player, terrain);
         bossPhoenix.updateBoss(dt, player, terrain);

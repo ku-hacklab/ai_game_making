@@ -132,6 +132,40 @@ export class Inventory {
     return this.changed();
   }
 
+  /** Only auto-equips a newly awarded weapon if its base damage exceeds the currently equipped weapon. */
+  equipWeaponIfStronger(id: string) {
+    if (!this.has(id) || defs.get(id)?.category !== 'weapons') return false;
+    const newDmg = defs.get(id)?.damage ?? 0;
+    const curDmg = defs.get(this.weapon ?? '')?.damage ?? 0;
+    if (newDmg > curDmg) {
+      this.weapon = id;
+      return this.changed();
+    }
+    return false;
+  }
+
+  /** Refills Ember Flasks up to targetCount (used when resting at a Hearthfire Shrine). */
+  refillFlasks(targetCount: number) {
+    const def = defs.get('flask');
+    if (!def) return false;
+    const desired = Math.min(def.maxStack, Math.max(this.count('flask'), targetCount));
+    if (desired === this.count('flask')) return false;
+    this.counts.set('flask', desired);
+    if (!this.quick) this.quick = 'flask';
+    return this.changed();
+  }
+
+  /** Cleanly resets inventory to New Game starter state (Oak Club + 3 Ember Flasks, no orbs/charms). */
+  reset() {
+    this.counts = new Map([['wpn_0_club', 1], ['flask', 3]]);
+    this.weapon = 'wpn_0_club';
+    this.quick = 'flask';
+    this.slots = [null, null, null, null];
+    this.health = this.maxHP;
+    this.buff = 0;
+    this.changed();
+  }
+
   // Public slot numbers match the 1–4 key bindings.
   equipOrb(slot: number, id: string) {
     if (!validSlot(slot) || !this.has(id) || defs.get(id)?.category !== 'orbs') return false;

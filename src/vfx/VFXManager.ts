@@ -12,6 +12,8 @@ import {
   createVoidRiftTearMaterial,
 } from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
+import { ParticleFX } from './ParticleFX';
+export type { FxPalette } from './ParticleFX';
 
 export type ImpactTier = 'LIGHT' | 'HEAVY' | 'ULTIMATE';
 
@@ -141,6 +143,8 @@ export class VFXManager {
   private readonly pillars: ObjectPool<PooledPillar>;
   private readonly decals: ObjectPool<PooledDecal>;
   readonly vfxTex: VFXTextures;
+  /** Soft volumetric particles (fire/frost/energy) used for breath, projectiles, spells and impacts. */
+  readonly fx: ParticleFX;
 
   // Pool of 4 bright dynamic non-shadow PointLights for spell illumination
   private readonly spellLights: SpellLightSlot[] = [];
@@ -158,6 +162,7 @@ export class VFXManager {
 
   constructor(scene: THREE.Scene, textures: BakedTextures, vfxTex: VFXTextures) {
     this.vfxTex = vfxTex;
+    this.fx = new ParticleFX(scene);
 
     // 1. InstancedMesh Crossed Alpha-Textured Spark Streak Needles (ZERO cones! 1 draw call for 400 streaks!)
     const sPlane1 = new THREE.PlaneGeometry(1.15, 0.24);
@@ -685,9 +690,11 @@ export class VFXManager {
     this.pillars.releaseAll();
     this.decals.releaseAll();
     this.activeFireWalls.length = 0;
+    this.fx.clear();
   }
 
   update(dt: number, unscaledDt = dt, elapsed = 0): void {
+    this.fx.update(dt, this.engine ? this.engine.renderer.domElement.height : window.innerHeight);
     // Beat 2 & Beat 3 delayed detonation whip right after millisecond blackout!
     if (this.pendingWhipTimer > 0) {
       this.pendingWhipTimer -= unscaledDt;

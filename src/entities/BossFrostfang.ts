@@ -7,6 +7,9 @@ import type { PlayerLike } from '../game/PlayerLike';
 import type { WorldInteractivity } from '../world/WorldInteractivity';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
+
+const _breathO = new THREE.Vector3();
+const _breathD = new THREE.Vector3();
 import { bus } from '../core/EventBus';
 
 /**
@@ -79,7 +82,7 @@ export class BossFrostfang extends EnemyBase {
       new THREE.MeshBasicMaterial({
         color: 0x7fd4ff,
         transparent: true,
-        opacity: 0.52,
+        opacity: 0.06,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -232,6 +235,7 @@ export class BossFrostfang extends EnemyBase {
       this.armorParryHits = 0;
       this.armorMesh.visible = true;
       this.vfx.spawnRing(this.position, 0x8be2ff, 1.0, 14, 0.7);
+      this.vfx.fx.groundRing(this.position, 'FROST', 6.3, { count: 67, size: 1.38 });
       bus.emit('audio:music', { state: 'BOSS_PHASE_2_SSS' });
       bus.emit('audio:sfx', { name: 'boss_roar' });
       bus.emit('story:subtitle', {
@@ -298,6 +302,9 @@ export class BossFrostfang extends EnemyBase {
       } else if (this.moveKind === 'BREATH') {
         this.yaw += dt * 1.35; // 120° sweeping glacial beam
         this.breathTick += dt;
+        _breathO.set(this.position.x + Math.sin(this.yaw) * 1.6, this.position.y + 1.8, this.position.z + Math.cos(this.yaw) * 1.6);
+        _breathD.set(Math.sin(this.yaw), -0.07, Math.cos(this.yaw)).normalize();
+        this.vfx.fx.stream(_breathO, _breathD, 'FROST', dt, { rate: 320, speed: 20, spread: 0.2, size: 1.3, life: 0.62 });
         if (this.breathTick >= 0.25) {
           this.breathTick = 0;
           const fwdX = Math.sin(this.yaw);
@@ -389,6 +396,7 @@ export class BossFrostfang extends EnemyBase {
     } else if (this.moveKind === 'TAIL') {
       this.moveTimer = 0.34;
       this.vfx.spawnRing(this.position, 0xffd24c, 1.0, 7.2, 0.35);
+      this.vfx.fx.groundRing(this.position, 'FROST', 3.2, { count: 49, size: 1.19 });
       if (dist < 7.2) {
         const res = player.receiveAttack(28, 'GOLD', this.position);
         if (res === 'PERFECT_PARRY') this.onParried();
@@ -404,6 +412,7 @@ export class BossFrostfang extends EnemyBase {
     } else if (this.moveKind === 'SPIKE_SLAM') {
       this.moveTimer = 0.4;
       this.vfx.spawnRing(this.position, 0x8be2ff, 1.0, 12.0, 0.55);
+      this.vfx.fx.groundRing(this.position, 'FROST', 5.4, { count: 62, size: 1.32 });
       this.vfx.spawnBurst(this.position, 0x8be2ff, 28, 12, 0.8, 0.7, -14);
       bus.emit('camera:trauma', { amount: 0.5 });
       if (dist < 11.5) player.receiveAttack(26, 'CRIMSON', this.position);

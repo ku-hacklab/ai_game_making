@@ -3,7 +3,9 @@ import type { AssetKey } from '../core/AssetManifest';
 import type { AssetManager } from '../core/AssetManager';
 import { ObjectPool } from '../core/ObjectPool';
 import type { TerrainSystem } from '../world/TerrainSystem';
-import type { VFXManager } from '../vfx/VFXManager';
+import type { VFXManager, FxPalette } from '../vfx/VFXManager';
+
+const KIND_PALETTE: Record<ProjectileKind, FxPalette> = { FIREBALL: 'FIRE', ICE: 'FROST', DARK_MAGIC: 'DARK', ENERGY_BEAM: 'ARC' };
 import type { PlayerLike } from '../game/PlayerLike';
 import type { EnemyBase } from '../entities/EnemyBase';
 import { bus, type TelegraphColor } from '../core/EventBus';
@@ -231,6 +233,8 @@ export class ProjectileSystem {
     });
 
     visualPivot.add(inst.root);
+    // Body is drawn by ParticleFX (soft core + trail); keep only the ice shard mesh as a solid crystal.
+    visualPivot.visible = kind === 'ICE';
     root.add(visualPivot);
     this.scene.add(root);
 
@@ -407,12 +411,15 @@ export class ProjectileSystem {
         p.root.scale.setScalar(p.baseScale * pulse);
       }
 
-      // Throttled elemental particle trail
+      // Volumetric particle body + trail
+      const pal: FxPalette = p.reflected ? 'SOLAR' : p.telegraph === 'CYAN' ? 'ARC' : KIND_PALETTE[p.kind];
+      const sz = p.baseScale * (p.kind === 'ICE' ? 0.6 : 1.0);
+      this.vfx.fx.core(p.pos, pal, dt, sz * 1.1);
+      this.vfx.fx.trail(p.pos, pal, dt, { rate: p.reflected ? 160 : 110, size: sz * 0.85, life: 0.4, jitter: 0.18 * sz });
       p.trailAcc += dt;
-      if (p.trailAcc >= (p.reflected ? 0.025 : 0.048)) {
+      if (p.trailAcc >= 0.07) {
         p.trailAcc = 0;
-        const trailCol = p.reflected ? 0xffd24c : p.telegraph === 'CYAN' ? 0x26f7ff : spec.trailColor;
-        this.vfx.spawnSparks(p.pos, trailCol, p.reflected ? 4 : 2, p.reflected ? 7 : 3.5, p.reflected ? 1.15 : 0.7, 0.28, 0);
+        this.vfx.spawnSparks(p.pos, p.reflected ? 0xffd24c : spec.trailColor, 1, 3.5, 0.6, 0.28, 0);
       }
 
       let remove = p.age >= p.maxAge;
@@ -499,6 +506,8 @@ export class ProjectileSystem {
   }
 
   private spawnImpactVfx(p: PooledProjectile, hitPlayer: boolean): void {
+    const pal: FxPalette = p.reflected ? 'SOLAR' : p.telegraph === 'CYAN' ? 'ARC' : KIND_PALETTE[p.kind];
+    this.vfx.fx.burst(p.pos, pal, { count: 46, speed: 7, size: 0.9 * p.baseScale, life: 0.5 });
     if (p.kind === 'ICE') {
       this.vfx.spawnCrystalShards(p.pos, 26, 14, 0x9eeeff);
       this.vfx.spawnRing(p.pos, 0x7fe8ff, 0.5, 5.2, 0.32);

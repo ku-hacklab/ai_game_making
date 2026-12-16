@@ -12,6 +12,9 @@ export interface SaveData {
   unlockedFlight: boolean;
   unlockedTimeReverse: boolean;
   weaponTier: 0 | 1 | 2 | 3;
+  level: number;
+  xp: number;
+  openedChests: string[];
   difficulty: Difficulty;
   quality: Quality;
   mouseSensitivity: number;
@@ -36,6 +39,9 @@ export function createDefaultSave(): SaveData {
     unlockedFlight: false,
     unlockedTimeReverse: false,
     weaponTier: 0,
+    level: 1,
+    xp: 0,
+    openedChests: [],
     difficulty: 'EMBERBOUND',
     quality: 'HIGH',
     mouseSensitivity: 1.0,
@@ -81,6 +87,9 @@ function sanitizeSave(raw: unknown): SaveData {
     unlockedFlight: Boolean(p.unlockedFlight),
     unlockedTimeReverse: Boolean(p.unlockedTimeReverse),
     weaponTier,
+    level: typeof p.level === 'number' && Number.isInteger(p.level) && p.level >= 1 && p.level <= 10 ? p.level : 1,
+    xp: typeof p.xp === 'number' && Number.isFinite(p.xp) && p.xp >= 0 ? Math.floor(p.xp) : 0,
+    openedChests: Array.isArray(p.openedChests) ? p.openedChests.filter((x): x is string => typeof x === 'string') : [],
     difficulty,
     quality,
     mouseSensitivity,

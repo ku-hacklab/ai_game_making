@@ -174,6 +174,7 @@ export class BossMantis extends EnemyBase {
     if (this.phase === 1 && this.hp <= this.maxHp * 0.5) {
       this.phase = 2;
       this.vfx.spawnRing(this.position, 0xa366ff, 1.0, 15, 0.7);
+      this.vfx.fx.groundRing(this.position, 'ARC', 6.8, { count: 70, size: 1.41 });
       bus.emit('audio:music', { state: 'BOSS_PHASE_2_SSS' });
       bus.emit('audio:sfx', { name: 'boss_roar', pitch: 1.4 });
       bus.emit('story:subtitle', {
