@@ -108,7 +108,7 @@ export class FoliageAndClutter {
       metalness: 0.0,
       envMapIntensity: 0.65,
     });
-    mat.customProgramCacheKey = () => `wind_grass_75m_${baseTint}`;
+    mat.customProgramCacheKey = () => `wind_grass_75m_v2_${baseTint}`;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = WorldMorphUniforms.uTime;
       shader.uniforms.uPlayerPos = WorldMorphUniforms.uPlayerPos;
@@ -125,6 +125,17 @@ export class FoliageAndClutter {
         uniform vec3 uPlayerVel;
         varying float vTipMask;
         varying vec3 vGrassWp;`,
+      );
+
+      // Terrain-matched lighting: every blade uses the ground's up-normal, so cards never go black side-on
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
+        'vec3 objectNormal = vec3(0.0, 1.0, 0.0);',
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+        normal = normalize(vNormal);`,
       );
 
       shader.vertexShader = shader.vertexShader.replace(
@@ -205,7 +216,7 @@ export class FoliageAndClutter {
     // - Zone 2 (Cursed Ancient Forest): dark emerald-violet undergrowth (no bright yellow summer flowers)
     const regions = [
       { cx: 0, cz: 138, radius: 54, count: 5400, flowerChance: 0.24, onlyZone0Flowers: true, tintA: 0x86a84f, tintB: 0xb0ba62 },
-      { cx: -95, cz: 35, radius: 46, count: 1400, flowerChance: 0.0, onlyZone0Flowers: false, tintA: 0x7a8f99, tintB: 0xb4c8d4 },
+      { cx: -95, cz: 35, radius: 46, count: 1400, flowerChance: 0.0, onlyZone0Flowers: false, tintA: 0xa99a76, tintB: 0xd6dee6 },
       { cx: -80, cz: -82, radius: 54, count: 3200, flowerChance: 0.0, onlyZone0Flowers: false, tintA: 0x4b7054, tintB: 0x6d548a },
     ];
 
@@ -338,7 +349,7 @@ export class FoliageAndClutter {
     geo.computeVertexNormals();
 
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x5c665c,
+      color: 0x7d857e,
       map: this.textures.rockAlbedo,
       normalMap: this.textures.rockNormal,
       roughnessMap: this.textures.rockRoughness,
@@ -346,6 +357,34 @@ export class FoliageAndClutter {
       metalness: 0.05,
       envMapIntensity: 0.9,
     });
+    // Frost caps on upward faces in the Frostfang valley (x < -20), mossy tops toward the village
+    mat.customProgramCacheKey = () => 'river_rock_frost_v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vRockWp;\nvarying vec3 vRockWn;')
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vec4 rwp = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            rwp = instanceMatrix * rwp;
+          #endif
+          vRockWp = (modelMatrix * rwp).xyz;
+          vRockWn = normalize(mat3(modelMatrix) * objectNormal);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vRockWp;\nvarying vec3 vRockWn;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float up = smoothstep(0.35, 0.8, vRockWn.y);
+          float frost = smoothstep(-10.0, -30.0, vRockWp.x);
+          float aboveWater = smoothstep(0.05, 0.45, vRockWp.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb * 1.35, vec3(0.86, 0.91, 0.97), up * frost * aboveWater * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.34, 0.16), up * (1.0 - frost) * 0.55);
+          diffuseColor.rgb *= mix(0.55, 1.0, aboveWater);`,
+        );
+    };
 
     const curve = new THREE.CatmullRomCurve3(RIVER_CONTROL_POINTS.map((v) => new THREE.Vector3(v.x, 0, v.y)));
     const mats: THREE.Matrix4[] = [];

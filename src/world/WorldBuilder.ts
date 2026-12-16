@@ -11,6 +11,8 @@ import {
   ZONES,
 } from './WorldMapConfig';
 import { bus } from '../core/EventBus';
+import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
+import { OpenWorldDressing } from './OpenWorldDressing';
 
 export interface ShrineNode {
   zoneId: number;
@@ -49,6 +51,15 @@ export class WorldBuilder {
     }
 
     const yAt = (x: number, z: number) => terrain.getTerrainHeight(x, z);
+    // Footprint-aware grounding: lowest of 5 samples across the base radius, sunk 0.30m (no edge ever floats on slopes)
+    const groundAt = (x: number, z: number, r: number) =>
+      Math.min(
+        terrain.computeBaseHeight(x, z),
+        terrain.computeBaseHeight(x + r, z),
+        terrain.computeBaseHeight(x - r, z),
+        terrain.computeBaseHeight(x, z + r),
+        terrain.computeBaseHeight(x, z - r),
+      ) - 0.3;
 
     // =========================================================================
     // ZONE 0: VILLAGE OF HOME (0, 140)
@@ -165,7 +176,7 @@ export class WorldBuilder {
         const y = terrain.computeBaseHeight(x, z);
         const sc = 0.9 + (i % 4) * 0.1;
         clutter.registerContactShadow(x, y, z, 2.8 * sc);
-        return { x, y: y - 0.32, z, rotY: i * 0.9, scale: sc };
+        return { x, y: groundAt(x, z, 1.4 * sc), z, rotY: i * 0.9, scale: sc };
       }),
       { radius: 1.3, height: 12, flammable: true },
     );
@@ -178,7 +189,7 @@ export class WorldBuilder {
       const pz = 15 + Math.sin(a) * 16.5;
       const py = yAt(px, pz);
       clutter.registerContactShadow(px, py, pz, 2.4);
-      icePillarPlacements.push({ x: px, y: py - 0.25, z: pz, rotY: a });
+      icePillarPlacements.push({ x: px, y: groundAt(px, pz, 1.4), z: pz, rotY: a });
     }
     interactivity.addBatch('env_ice_pillar', 1, icePillarPlacements, {
       radius: 1.4,
@@ -202,7 +213,7 @@ export class WorldBuilder {
         const y = yAt(x, z);
         const sc = 0.95 + (i % 3) * 0.12;
         clutter.registerContactShadow(x, y, z, 3.4 * sc);
-        return { x, y: y - 0.3, z, rotY: i * 1.3, scale: sc };
+        return { x, y: groundAt(x, z, 1.6 * sc), z, rotY: i * 1.3, scale: sc };
       }),
       { radius: 1.5, height: 13, flammable: true },
     );
@@ -217,7 +228,7 @@ export class WorldBuilder {
         const y = terrain.computeBaseHeight(x, z);
         const sc = 0.85 + (i % 3) * 0.25;
         clutter.registerContactShadow(x, y, z, 2.5 * sc);
-        return { x, y: y - 0.36, z, rotY: i * 1.7, scale: sc };
+        return { x, y: groundAt(x, z, 1.8 * sc) - 0.06, z, rotY: i * 1.7, scale: sc };
       }),
       { radius: 1.8, height: 3.5, flammable: false },
     );
@@ -229,7 +240,7 @@ export class WorldBuilder {
       const az = -105 + Math.sin(a) * 23;
       const ay = yAt(ax, az);
       clutter.registerContactShadow(ax, ay, az, 4.2);
-      archPlacements.push({ x: ax, y: ay - 0.25, z: az, rotY: -a + Math.PI * 0.5 });
+      archPlacements.push({ x: ax, y: groundAt(ax, az, 2.2), z: az, rotY: -a + Math.PI * 0.5 });
     }
     interactivity.addBatch('env_ruin_arch', 2, archPlacements, { radius: 2.2, height: 9.5, flammable: false });
 
@@ -245,7 +256,7 @@ export class WorldBuilder {
       towerCoords.map(([x, z], i) => {
         const y = yAt(x, z);
         clutter.registerContactShadow(x, y, z, 4.5);
-        return { x, y: y - 0.35, z, rotY: i * 0.8 };
+        return { x, y: groundAt(x, z, 2.8) - 0.05, z, rotY: i * 0.8 };
       }),
       { radius: 2.8, height: 16, flammable: false },
     );
@@ -257,8 +268,7 @@ export class WorldBuilder {
       'env_tree_deadwood',
       3,
       deadwoodCoords.map(([x, z], i) => {
-        const y = yAt(x, z);
-        return { x, y: y - 0.25, z, rotY: i * 1.4 };
+        return { x, y: groundAt(x, z, 1.2), z, rotY: i * 1.4 };
       }),
       { radius: 1.2, height: 10, flammable: true },
     );
@@ -274,6 +284,7 @@ export class WorldBuilder {
     }
     for (const part of rockParts) {
       const im = new THREE.InstancedMesh(part.geometry, part.material, allRocks.length);
+      im.castShadow = true;
       im.receiveShadow = true;
       im.matrixAutoUpdate = false;
       allRocks.forEach((pos, idx) => {
@@ -287,6 +298,9 @@ export class WorldBuilder {
       im.instanceMatrix.needsUpdate = true;
       this.zoneStaticGroups[4].add(im);
     }
+
+    // Underside magma glow (1 additive instanced draw) + storm-lit cloud sea below the citadel (1 draw)
+    this.buildZone4Underglow(allRocks, textures);
 
     const stoneDeckMat = new THREE.MeshStandardMaterial({
       color: 0x2a2228,
@@ -383,6 +397,9 @@ export class WorldBuilder {
     }
 
     // Finalize ALL contact shadows across all 5 zones into 1 single draw call!
+    // Open-world wilds: rock fields, ruin POIs, landmark silhouettes and biome forests between the zones
+    new OpenWorldDressing(scene, assets, terrain, clutter, textures);
+
     clutter.finalizeContactShadows();
   }
 
@@ -437,5 +454,73 @@ export class WorldBuilder {
         m.position.y = 88.2 + Math.sin(elapsed * 1.5) * 0.25;
       }
     }
+  }
+
+  /** Magma underglow beneath each floating basalt island + storm-lit cloud sea under the citadel (2 draw calls). */
+  private buildZone4Underglow(rocks: readonly THREE.Vector3[], textures: BakedTextures): void {
+    const glowGeo = new THREE.CircleGeometry(1, 24);
+    glowGeo.rotateX(Math.PI / 2); // faces downward
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: textures.softParticle,
+      color: 0xff5a1f,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const glowIM = new THREE.InstancedMesh(glowGeo, glowMat, rocks.length);
+    const d = new THREE.Object3D();
+    rocks.forEach((p, i) => {
+      d.position.set(p.x, p.y - 8.6, p.z);
+      d.rotation.set(0, i * 0.7, 0);
+      d.scale.setScalar(7.5);
+      d.updateMatrix();
+      glowIM.setMatrixAt(i, d.matrix);
+    });
+    glowIM.instanceMatrix.needsUpdate = true;
+    glowIM.matrixAutoUpdate = false;
+    glowIM.renderOrder = 3;
+    this.zoneStaticGroups[4].add(glowIM);
+
+    const cloudMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: WorldMorphUniforms.uTime, uNoiseTex: { value: textures.noise } },
+      vertexShader: /* glsl */ `
+        varying vec3 vWp;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWp = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        uniform sampler2D uNoiseTex;
+        varying vec3 vWp;
+        void main() {
+          vec2 p = vWp.xz;
+          float n1 = texture2D(uNoiseTex, p * 0.004 + vec2(uTime * 0.004, uTime * 0.002)).b;
+          float n2 = texture2D(uNoiseTex, p * 0.011 - vec2(uTime * 0.006, -uTime * 0.003)).r;
+          float dens = smoothstep(0.38, 0.8, n1 * 0.7 + n2 * 0.45);
+          // Distant lightning flicker lighting the cloud tops from within
+          float flash = pow(max(sin(uTime * 0.9 + n1 * 9.0) * sin(uTime * 2.3), 0.0), 18.0);
+          vec3 col = mix(vec3(0.16, 0.05, 0.06), vec3(0.62, 0.22, 0.16), n2);
+          col += vec3(0.85, 0.6, 0.95) * flash * dens * 1.4;
+          float radial = 1.0 - smoothstep(130.0, 230.0, length(p - vec2(65.0, -125.0)));
+          // Only visible once the player is up at the citadel (keeps Zone 3's view of the sky clean)
+          float camGate = smoothstep(55.0, 75.0, cameraPosition.y);
+          gl_FragColor = vec4(col, dens * radial * camGate * 0.82);
+        }
+      `,
+    });
+    const cloudSea = new THREE.Mesh(new THREE.PlaneGeometry(460, 460, 1, 1).rotateX(-Math.PI / 2), cloudMat);
+    cloudSea.position.set(65, 64, -125);
+    cloudSea.renderOrder = 1;
+    cloudSea.frustumCulled = false;
+    this.zoneStaticGroups[4].add(cloudSea);
   }
 }

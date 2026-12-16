@@ -34,8 +34,8 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.14, 780);
-  readonly sun = new THREE.DirectionalLight(0xffe1b5, 3.4);
-  readonly hemi = new THREE.HemisphereLight(0x8bb8e8, 0x342c24, 0.45);
+  readonly sun = new THREE.DirectionalLight(0xffe0b0, 3.5);
+  readonly hemi = new THREE.HemisphereLight(0x7fa8d8, 0x2a2219, 0.42);
   readonly composer: EffectComposer;
   readonly bloomPass: UnrealBloomPass;
   readonly uberPass: ShaderPass;
@@ -106,6 +106,8 @@ export class Engine {
 
     this.scene.background = new THREE.Color(0xc9d7e3);
     this.scene.fog = new THREE.FogExp2(0xd8ccb8, 0.0034);
+    // Keep PMREM sky IBL as rich specular + soft fill without washing out sun/shadow contrast
+    this.scene.environmentIntensity = 0.62;
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.pmrem.compileEquirectangularShader();
@@ -120,8 +122,9 @@ export class Engine {
     this.sun.shadow.camera.bottom = -SHADOW_EXTENT;
     this.sun.shadow.camera.near = 2;
     this.sun.shadow.camera.far = 195;
-    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.radius = 1.6; // crisp PCF edge (soft only at the penumbra)
     this.scene.add(this.sun, this.sun.target);
 
     // Post-processing pipeline: RenderPass -> Half-Res Bloom -> UberPostShader
@@ -131,9 +134,9 @@ export class Engine {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5))),
-      0.42,
       0.45,
-      0.92,
+      0.45,
+      0.9,
     );
     this.composer.addPass(this.bloomPass);
 
@@ -347,7 +350,7 @@ export class Engine {
     if (this.bloomBoost > 0) {
       this.bloomBoost = Math.max(0, this.bloomBoost - unscaledDt * 4.8);
     }
-    this.bloomPass.strength = 0.5 + this.bloomBoost;
+    this.bloomPass.strength = 0.45 + this.bloomBoost;
     this.bloomPass.enabled = this.quality !== 'SMOOTH' || this.bloomBoost > 0.05;
 
     if (this.damageFlash > 0) {

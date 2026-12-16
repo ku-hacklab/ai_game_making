@@ -28,7 +28,7 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
     envMapIntensity: 0.9,
   });
 
-  mat.customProgramCacheKey = () => 'terrain_splat_aaa_v2';
+  mat.customProgramCacheKey = () => 'terrain_splat_aaa_v3';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uNoiseTex = { value: textures.noise };
     shader.uniforms.uGrassTex = { value: textures.grassAlbedo };
@@ -135,15 +135,19 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
       vec3 villageAsh = mix(vec3(0.14, 0.11, 0.10), rockCol * vec3(0.42, 0.34, 0.30), nDetail);
       vec3 colVillage = mix(villageLush, villageAsh, clamp(localMorph, 0.0, 1.0));
 
-      // Biome 1: Crisp Alpine Snow + Exposed Glacial Slate
-      vec3 snowBase = mix(vec3(0.68, 0.77, 0.88), vec3(0.92, 0.96, 1.0), smoothstep(0.28, 0.78, nMacro));
+      // Biome 1: Crisp Wind-Swept Snow (directional drift streaks) + Exposed Glacial Slate
+      float drift = texture2D(uNoiseTex, vec2(vWorldPos.x * 0.022 + vWorldPos.z * 0.008, vWorldPos.z * 0.05)).b;
+      vec3 snowBase = mix(vec3(0.66, 0.75, 0.87), vec3(0.93, 0.96, 1.0), smoothstep(0.28, 0.78, nMacro * 0.7 + drift * 0.5));
       vec3 colFrost = mix(snowBase, rockCol * vec3(0.75, 0.85, 0.95), smoothstep(0.6, 0.95, nDetail) * 0.32);
 
       // Biome 2: Deep Mossy Ancient Forest Floor & Twilight Violet Undergrowth
-      vec3 colCursed = grassCol * mix(vec3(0.42, 0.62, 0.48), vec3(0.56, 0.38, 0.78), smoothstep(0.35, 0.78, nMacro));
+      vec3 mossFloor = grassCol * mix(vec3(0.30, 0.46, 0.30), vec3(0.40, 0.30, 0.52), smoothstep(0.35, 0.78, nMacro));
+      vec3 leafLitter = pebbleCol * vec3(0.36, 0.28, 0.24);
+      vec3 colCursed = mix(mossFloor, leafLitter, smoothstep(0.55, 0.85, nDetail) * 0.55);
 
       // Biome 3: Volcanic Obsidian Ash & Basalt
-      vec3 colVolcanic = rockCol * mix(vec3(0.36, 0.28, 0.26), vec3(0.52, 0.30, 0.22), nDetail);
+      vec3 ashDust = mix(vec3(0.16, 0.14, 0.14), vec3(0.28, 0.25, 0.24), nDetail);
+      vec3 colVolcanic = mix(rockCol * mix(vec3(0.30, 0.24, 0.23), vec3(0.46, 0.28, 0.21), nDetail), ashDust, smoothstep(0.35, 0.7, nMacro) * 0.6);
 
       vec4 bw = vBiomeW / max(vBiomeW.x + vBiomeW.y + vBiomeW.z + vBiomeW.w, 0.0001);
       vec3 biomeCol = colVillage * bw.x + colFrost * bw.y + colCursed * bw.z + colVolcanic * bw.w;
@@ -177,10 +181,12 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-      float wetRoughMask = smoothstep(1.15, -0.1, vWorldPos.y) * clamp(vSurfaceInfo.z + 0.3, 0.0, 1.0);
+      float wetRoughMask = smoothstep(0.9, -0.1, vWorldPos.y) * clamp(vSurfaceInfo.z + 0.3, 0.0, 1.0);
       float roadRoughMask = clamp(vSurfaceInfo.x, 0.0, 1.0);
+      vec4 bwR = vBiomeW / max(vBiomeW.x + vBiomeW.y + vBiomeW.z + vBiomeW.w, 0.0001);
+      roughnessFactor = mix(roughnessFactor, 0.6, bwR.y * (1.0 - smoothstep(0.76, 0.52, vWorldNorm.y)));
       roughnessFactor = mix(roughnessFactor, 0.72, roadRoughMask * 0.6);
-      roughnessFactor = mix(roughnessFactor, 0.16, clamp(wetRoughMask, 0.0, 1.0));`,
+      roughnessFactor = mix(roughnessFactor, 0.18, clamp(wetRoughMask, 0.0, 1.0));`,
     );
 
     // Multi-layer world-space normal perturbation for crisp grass/cobble/cliff relief
@@ -196,12 +202,29 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
       blendN = mix(blendN, rN, cliffN);
       blendN = mix(blendN, pN, wetN);
       vec3 mapN = normalize(vec3(blendN.xy * 0.75, max(blendN.z, 0.2)) + vec3(0.00001));
-      normal = normalize(normal + vec3(mapN.x, 0.0, mapN.y) * 0.42 + vec3(0.00001));`,
+      // World-space detail tilt converted into view space (normal is view-space here)
+      normal = normalize(normal + (viewMatrix * vec4(mapN.x, 0.0, mapN.y, 0.0)).xyz * (0.42 + cliffN * 0.35) + vec3(0.00001));`,
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
+      vec4 bwE = vBiomeW / max(vBiomeW.x + vBiomeW.y + vBiomeW.z + vBiomeW.w, 0.0001);
+      float flatE = smoothstep(0.62, 0.85, vWorldNorm.y);
+      // Glowing magma fissures (Zone 3): ridged noise threshold -> thin branching cracks, slow heat pulse
+      float rn = texture2D(uNoiseTex, vWorldPos.xz * 0.021).r;
+      float rn2 = texture2D(uNoiseTex, vWorldPos.xz * 0.047 + vec2(0.31, 0.72)).g;
+      float ridgeC = 1.0 - abs(rn * 2.0 - 1.0);
+      float ridgeC2 = 1.0 - abs(rn2 * 2.0 - 1.0);
+      float crack = smoothstep(0.982, 0.997, ridgeC) * smoothstep(0.25, 0.6, rn2) + smoothstep(0.988, 0.998, ridgeC2) * 0.35;
+      crack *= (1.0 - clamp(roadMask, 0.0, 1.0));
+      float heat = 0.75 + 0.25 * sin(uTime * 1.3 + vWorldPos.x * 0.07 + vWorldPos.z * 0.05);
+      float spireNear = 1.0 - smoothstep(70.0, 105.0, length(vWorldPos.xz - vec2(60.0, -115.0)));
+      totalEmissiveRadiance += vec3(1.5, 0.38, 0.07) * crack * heat * flatE * smoothstep(0.7, 0.95, bwE.w) * spireNear;
+      // Snow sparkle (Zone 1): sparse view-dependent glints
+      vec3 vdir = normalize(cameraPosition - vWorldPos);
+      float glint = texture2D(uNoiseTex, vWorldPos.xz * 1.9 + vdir.xz * 0.35).g * texture2D(uNoiseTex, vWorldPos.zx * 2.3 - vdir.xz * 0.27).b;
+      totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * smoothstep(0.7, 0.78, glint) * bwE.y * flatE * smoothstep(40.0, 6.0, length(cameraPosition - vWorldPos)) * 0.8;
       float gashE = clamp(vSurfaceInfo.y, 0.0, 1.0);
       float pulseE = 0.7 + 0.3 * sin(uTime * 4.5 + vWorldPos.x * 0.9);
       totalEmissiveRadiance += mix(vec3(0.18, 0.85, 1.15), vec3(1.25, 0.38, 0.08), pulseE * 0.5) * gashE * 1.45;
