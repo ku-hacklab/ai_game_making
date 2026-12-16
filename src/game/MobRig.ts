@@ -164,11 +164,13 @@ export class MobRig {
     const recover = motion === 'recover' ? 1 - smoothstep(t,0,0.65) : 0;
     const strike = Math.sin(Math.PI * clamp(t / 0.75,0,1));
     const rush = motion === 'bite' || motion === 'charge' || motion === 'dive' ? strike : 0;
-    this.stride += dt * (walking ? knight ? 6 : beetle ? 11 : 17 : 2.6);
+    const idle = motion === 'idle';
+    const moving = walking || rush > 0.05;
+    this.stride += dt * (moving ? (knight ? 6 : beetle ? 11 : 17) * (walking ? 1 : 1.6) : 2.6);
     const step = Math.sin(this.stride);
-    let bob = walking ? Math.abs(step) * (knight ? 0.09 : 0.055) : 0.012 * (1 + step);
-    let pitch = recover * 0.21 - wind * 0.14 - recoil * 0.19 + stagger * 0.35;
-    let yaw = 0, roll = (walking ? 0.048 : 0.009) * step + stagger * 0.11;
+    let bob = walking ? Math.abs(step) * (knight ? 0.12 : 0.08) : 0.03 * (1 + step);
+    let pitch = recover * 0.3 - wind * 0.32 - recoil * 0.42 + stagger * 0.45 + (idle ? 0.03 * step : 0);
+    let yaw = idle ? 0.07 * Math.sin(this.stride * 0.45) : 0, roll = (walking ? 0.08 : 0.03) * step + stagger * 0.16;
     if (wings) {
       this.altitude += dt * 3.4;
       bob = (0.68 + 0.135 * Math.sin(this.altitude)) * (1 - fall) - rush * 0.51;
@@ -204,14 +206,14 @@ export class MobRig {
       for (let i = 1; i < this.bones.length; i++) {
         const side = i % 2 ? -1 : 1;
         const group = i === 3 || i === 4 ? -side : side;
-        const wave = walking ? group * step : 0;
-        this.bones[i].rotation.set(0.34 * wave, 0, side * Math.max(0, wave) * 0.16);
+        const wave = moving ? group * step : idle ? group * 0.12 * Math.sin(this.stride * 0.7 + i) : 0;
+        this.bones[i].rotation.set(0.5 * wave, 0, side * Math.max(0, wave) * 0.16);
       }
     }
     this.pivot.position.set(0, bob - stagger * 0.12 + fall * (knight ? 0.25 : -0.18),
-      rush * (wings ? 1.65 : 1.1) - wind * 0.22 - recoil * 0.18);
+      rush * (wings ? 1.65 : 1.1) - wind * 0.4 - recoil * 0.38);
     this.pivot.rotation.set(pitch - fall * (knight ? 1.46 : 0.12),yaw,roll + (knight ? 0 : fall * 0.79));
-    this.pivot.scale.y = 1 - 0.1 * wind - 0.12 * stagger - (knight ? 0 : fall * 0.54);
+    this.pivot.scale.y = 1 - 0.18 * wind - 0.12 * stagger - (knight ? 0 : fall * 0.54) + (idle ? 0.025 * step : 0);
     this.effect.visible = motion === 'frostSpit' || motion === 'orbSpit' || motion === 'fireBreath';
     if (motion === 'frostSpit' || motion === 'orbSpit' || motion === 'fireBreath') {
       const fire = motion === 'fireBreath';

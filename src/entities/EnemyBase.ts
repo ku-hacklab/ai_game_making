@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { AssetKey } from '../core/AssetManifest';
 import type { AssetManager } from '../core/AssetManager';
-import type { CombatTarget, PlayerController } from '../combat/PlayerController';
+import type { CombatTarget, PlayerLike } from '../game/PlayerLike';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
+import { BossRig } from './BossRig';
+import { MobAnimator, isMobKind, type EnemyAnimator } from './MobAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
 import type { ProjectileKind, ProjectileSpawnRequest } from '../combat/ProjectileSystem';
 
@@ -38,7 +40,7 @@ export class EnemyBase implements CombatTarget {
   readonly position = new THREE.Vector3();
   readonly homePos = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();
-  readonly animator: ProceduralAnimator;
+  readonly animator: EnemyAnimator;
   readonly isAerial: boolean;
 
   height: number;
@@ -114,8 +116,14 @@ export class EnemyBase implements CombatTarget {
     this.isAerial = cfg.isAerial ?? false;
     this.isBoss = cfg.isBoss ?? false;
 
-    const inst = assets.instantiate(cfg.assetKey);
-    this.animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+    if (isMobKind(cfg.assetKey)) {
+      this.animator = new MobAnimator(cfg.assetKey);
+    } else {
+      const inst = assets.instantiate(cfg.assetKey);
+      const animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+      animator.limbs = BossRig.attach(cfg.assetKey, inst.root);
+      this.animator = animator;
+    }
     this.animator.root.position.copy(this.position);
     scene.add(this.animator.root);
 
@@ -281,7 +289,7 @@ export class EnemyBase implements CombatTarget {
     });
   }
 
-  update(dt: number, player: PlayerController, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
+  update(dt: number, player: PlayerLike, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
     if (!this.alive) {
       if (this.stateTimer > 0) {
         this.stateTimer -= dt;
@@ -479,9 +487,10 @@ export class EnemyBase implements CombatTarget {
     }
   }
 
-  private executeMobAttack(player: PlayerController): void {
+  private executeMobAttack(player: PlayerLike): void {
     this.state = 'ATTACK';
     this.stateTimer = 0.28;
+    if (this.animator instanceof MobAnimator) this.animator.variant = this.pendingAttackType === 'RANGED' ? 1 : 0;
     this.animator.setPose('lunge', 0.32);
 
     const fwdX = Math.sin(this.yaw);

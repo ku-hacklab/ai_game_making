@@ -45,6 +45,14 @@
   - Integrated teammate's `HeroRig.ts` procedural skeletal skinning rig (planted-foot IK on our 256×256 terrain, idle/walk/run/jump blending, forearm/wrist animation, 3-hit combo swings, and `wrist.R` weapon grip attachment) directly into `PlayerController.ts`.
   - AAA World & Lighting Rescue: Physical Rayleigh+Mie sky dome baked into real-time PMREM IBL, 2048px texel-snapped sun shadows (zero shadow-casting PointLights), 512px anti-tiling PBR terrain splat + valley height mist, 10,000 instanced wind-swaying grass/wildflowers, river/waterfall reflections, `[G]` World Inspect Free-Fly, 4 multi-phase bosses, real-time 3D `MeshSlicer`, 30Hz Time Reverse, and adaptive Web Audio synthesis.
 
+### 16 Dec • Our HUD in the world, mob animation, zone transitions (Claude)
+- Branch `revert/ui-animation`: world boots our `Hud` + `Minimap` (vitals bottom-left, orbs bottom-centre, hints bottom-right, compass top-right) via `HudBridge`; `StoryOverlay` keeps subtitles/banners/cleave preview. `PlayerLike` interface for enemies, bosses, spells, story.
+- World mobs (`EnemyBase`) now use our `CharacterAnimator`/`MobRig` through `entities/MobAnimator.ts`: gaits, per-mob attacks (melee vs ranged variant), hit, stagger, frozen tint, death fade.
+- Zone transitions: `AtmosphereSystem` cross-blends sky, fog, sun, hemi, mist toward the nearest neighbouring zone over a boundary band; warps/respawns fade in from black; zone title widens on entry. No new dependencies. Build + Chrome smoke test (`scripts/worldcheck.mjs`), no console errors.
+- Bosses: `entities/BossRig.ts` adds a limb skeleton (from vertex-density maps of the raw GLBs) as a layer under ProceduralAnimator: Frostfang 4-leg diagonal gait + head + tail, Mantis scythe arms + legs, Phoenix and Ignis Rex wing flaps + head + tail; reacts to windup, strike, stagger, death. Torso stays rigid.
+- NPC parents: `entities/NpcAnimator.ts` runs our CharacterAnimator/HeroRig on the already-loaded AssetManager model (no second 48 MB fetch): gaze/turn to hero, mother waves, father talks, sparring stance, strike and hit reactions; club gripped at `wrist.R`.
+- Zone loading card: warps (F5–F9), respawn and climax show a titled card first, run the teleport/streaming/sky re-bake behind it, wait 12 frames (min 1.1 s), then dissolve, hiding the frame stalls.
+
 ### 16 Dec • 4-Scene Opening Prologue & Data-Driven CutsceneDirector (Antigravity / Gemini)
 - Built data-driven `src/narrative/CutsceneDirector.ts` reading `CutsceneTimeline` tracks (camera pos/lookAt/FOV/roll, fade, canvas blur, world morph, hero pose/move, timed subtitle/SFX/music/muffle/trauma/action events) with letterbox bars, control lock, and Hold `Space` to skip (fast-forwarding state-critical events so game state remains consistent). Zero `Vector3`/`Quaternion` allocations in frame loops.
 - Added procedural cutscene poses (`lying`, `getting_up`, `falling`, `fallen`) in `src/game/HeroRig.ts` and camera roll/FOV cutscene support in `src/combat/CameraController.ts`.
@@ -55,6 +63,10 @@
   3. **Scene 3 (มังกรบุก, ~20s)**: Warm interior -> abrupt music `SILENCE` -> tremor, dragon roar, crimson window shift -> look through window at Ignis Rex silhouette, burning village, parents blocking front -> explosion shockwave, camera tilt & blur, boy falls, muffled audio (`audio:muffle`), blackout.
   4. **Scene 4 (หมู่บ้านพัง, ~12s)**: 2s black hold -> blurry eye-open -> half-ruined house & ash -> boy walks out -> wide pull-back matching morning vista -> golden & blue wisps orbit and lead to Zone 1 -> control returned (`"ตามดวงไฟไป"`).
 - Added Web Audio synthesized SFX (`bird_chirp`, `rumble`, `explosion`, `door_step`, `wisp_chime`), `SILENCE` music state, and low-pass muffle in `src/audio/AudioEngine.ts`, plus Pause Menu `Restart (เริ่มฉาก 1 ใหม่)` in `src/ui/Menus.ts`. No new dependencies; `npm run build` passes cleanly.
+
+### 16 Dec • Environment overhaul + open-world map pass (Claude Code / Opus)
+- Added dev dependency **`@gltf-transform/cli`** (npm, MIT) used offline only: simplified `npc_mother.glb`, `npc_father.glb` (~1.25M → ~25k tris each) and `prop_wardrobe.glb` (0.55M → ~11k) with meshoptimizer `simplify --ratio 0.02`, textures resized to 1024px. Cuts ~3M shadow-casting triangles from the village frame. Command: `npx gltf-transform simplify in.glb out.glb --ratio 0.02 --error 0.002` then `resize --width 1024 --height 1024` and `prune`.
+- Lighting/terrain/water fixes (biome weight bleed, grass normals, water-normal zebra stripes, waterfall cliff, fog = sky horizon, split-tone grade) and open-world map dressing — no runtime libraries added.
 
 ### 16 Dec • Pooled GLB Projectile VFX Combat System (Antigravity / Gemini)
 - Registered existing GLB VFX models in `src/core/AssetManifest.ts`: `vfx_fireball` (`Spherical_Fireball.glb`), `vfx_ice_shard` (`env_ice_pillar.glb`), `vfx_dark_magic` (`Shadow Creature.glb`), and `vfx_energy_beam` (`env_solar_obelisk.glb`), all normalized with `castShadow = false`.

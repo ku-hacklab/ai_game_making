@@ -3,7 +3,7 @@ import { EnemyBase } from './EnemyBase';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from '../combat/PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
 import { bus } from '../core/EventBus';
@@ -252,7 +252,7 @@ export class BossPhoenix extends EnemyBase {
     this.respawn();
   }
 
-  updateBoss(dt: number, player: PlayerController, terrain: TerrainSystem): void {
+  updateBoss(dt: number, player: PlayerLike, terrain: TerrainSystem): void {
     if (this.defeated) return;
     const arena = ZONES[3].arenaCenter!;
 
@@ -407,7 +407,7 @@ export class BossPhoenix extends EnemyBase {
     bus.emit('audio:sfx', { name: color === 'GOLD' ? 'telegraph_gold' : 'telegraph_crimson' });
   }
 
-  private executeMove(player: PlayerController): void {
+  private executeMove(player: PlayerLike): void {
     this.movePhase = 'ACTIVE';
     this.moveTimer = 0.5;
     this.animator.setPose('lunge', 0.5);

@@ -4,7 +4,7 @@ import type { AssetManager } from '../core/AssetManager';
 import { ObjectPool } from '../core/ObjectPool';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from './PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import type { EnemyBase } from '../entities/EnemyBase';
 import { bus, type TelegraphColor } from '../core/EventBus';
 
@@ -333,7 +333,7 @@ export class ProjectileSystem {
   }
 
   /** Bisects all Cyan-telegraphed projectiles within a Dimension Cleave corridor and blasts them back at caster! */
-  sliceCyanProjectiles(center: THREE.Vector3, radius: number, player: PlayerController): number {
+  sliceCyanProjectiles(center: THREE.Vector3, radius: number, player: PlayerLike): number {
     let count = 0;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const p = this.active[i];
@@ -365,7 +365,7 @@ export class ProjectileSystem {
     }
   }
 
-  update(dt: number, player: PlayerController, terrain: TerrainSystem): void {
+  update(dt: number, player: PlayerLike, terrain: TerrainSystem): void {
     _playerCenter.set(player.position.x, player.position.y + 1.1, player.position.z);
 
     for (let i = this.active.length - 1; i >= 0; i--) {

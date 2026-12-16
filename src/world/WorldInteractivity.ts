@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AssetKey } from '../core/AssetManifest';
 import type { AssetManager } from '../core/AssetManager';
-import type { CombatTarget } from '../combat/PlayerController';
+import type { CombatTarget } from '../game/PlayerLike';
 import type { VFXManager } from '../vfx/VFXManager';
 import { bus } from '../core/EventBus';
 

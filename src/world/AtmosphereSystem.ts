@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VILLAGE_CHARRED_PALETTE, getZoneAtPosition } from './WorldMapConfig';
+import { VILLAGE_CHARRED_PALETTE, ZONES, getZoneAtPosition } from './WorldMapConfig';
 import type { Engine } from '../core/Engine';
 import type { BakedTextures } from '../shaders/TextureBaker';
 import { ValleyMistUniforms } from '../shaders/TerrainSplatShader';
@@ -21,6 +21,23 @@ const _curSkyTop = new THREE.Color(0x285699);
 const _curSkyHor = new THREE.Color(0xf2c591);
 const _curSunDir = new THREE.Vector3(0.54, 0.58, 0.42).normalize();
 const _cTemp = new THREE.Color();
+const _vTemp = new THREE.Vector3();
+const _neighbour = { id: 0 };
+const BLEND_BAND = 0.22;
+
+/** Weight (0..0.5) of the second-nearest ground zone; 0.5 exactly on the border. */
+function neighbourBlend(pos: THREE.Vector3, current: number): number {
+  const own = ZONES[current];
+  const s1 = Math.hypot(pos.x - own.center.x, pos.z - own.center.z) / own.radius;
+  let s2 = Infinity;
+  for (let i = 0; i < 4; i++) {
+    if (i === current) continue;
+    const z = ZONES[i];
+    const d = Math.hypot(pos.x - z.center.x, pos.z - z.center.z) / z.radius;
+    if (d < s2) { s2 = d; _neighbour.id = i; }
+  }
+  return 0.5 * (1 - THREE.MathUtils.smoothstep(s2 - s1, 0, BLEND_BAND));
+}
 
 interface BiomeAtmoSpec {
   sunColor: number;
@@ -42,14 +59,14 @@ interface BiomeAtmoSpec {
 const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
   // Zone 0: Golden Morning Village of Home (dramatic low-angle sun, crisp shadow contrast!)
   {
-    sunColor: 0xffe0ad,
-    sunIntensity: 3.4,
+    sunColor: 0xffe0b0,
+    sunIntensity: 3.5,
     sunDir: [0.64, 0.40, 0.44],
-    hemiSky: 0x7aaee3,
-    hemiGround: 0x302820,
-    hemiIntensity: 0.45,
-    skyTop: 0x224e8e,
-    skyHorizon: 0xefc08a,
+    hemiSky: 0x7fa8d8,
+    hemiGround: 0x2a2219,
+    hemiIntensity: 0.42,
+    skyTop: 0x1f4f96,
+    skyHorizon: 0xe8cda6,
     fogColor: 0xd9c2a2,
     fogDensity: 0.0024,
     mistHeight: 4.0,
@@ -64,7 +81,7 @@ const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
     sunDir: [-0.52, 0.42, 0.56],
     hemiSky: 0x5c92c8,
     hemiGround: 0x1b2633,
-    hemiIntensity: 0.44,
+    hemiIntensity: 0.42,
     skyTop: 0x0d1e36,
     skyHorizon: 0x6288ab,
     fogColor: 0x4b6a87,
@@ -77,7 +94,7 @@ const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
   // Zone 2: Cursed Ancient Forest (twilight emerald-violet + misty floor + sunbeams)
   {
     sunColor: 0xc6b4ff,
-    sunIntensity: 2.85,
+    sunIntensity: 2.6,
     sunDir: [-0.36, 0.52, -0.52],
     hemiSky: 0x5b4a96,
     hemiGround: 0x161b17,
@@ -301,6 +318,7 @@ export class AtmosphereSystem {
     const rayGeo = new THREE.CylinderGeometry(1.6, 7.2, 32, 12, 1, true);
     const warmMat = makeRayMat(0xffdca0, 0.11);
     const violetMat = makeRayMat(0xa488ff, 0.12);
+    const emberMat = makeRayMat(0xff8a5c, 0.1);
 
     const spots: Array<{ x: number; y: number; z: number; mat: THREE.ShaderMaterial; zone: number }> = [
       // Village golden-morning rays
@@ -311,6 +329,10 @@ export class AtmosphereSystem {
       { x: -80, y: 21, z: -70, mat: violetMat, zone: 2 },
       { x: -75, y: 22, z: -105, mat: violetMat, zone: 2 },
       { x: -90, y: 20, z: -92, mat: violetMat, zone: 2 },
+      // Zone 4 Ash Citadel cathedral-arch rays (ember-crimson)
+      { x: 65, y: 106, z: -96, mat: emberMat, zone: 4 },
+      { x: 56, y: 106, z: -114, mat: emberMat, zone: 4 },
+      { x: 74, y: 106, z: -128, mat: emberMat, zone: 4 },
     ];
 
     for (const s of spots) {
@@ -355,6 +377,25 @@ export class AtmosphereSystem {
     let targetMistH = spec.mistHeight;
     let targetMistD = spec.mistDensity;
 
+    // Zone transition: cross-blend toward the nearest neighbouring biome across a boundary band,
+    // so walking between zones fades sky, fog, sun and mist instead of switching at the border.
+    const w = zone.id === 4 ? 0 : neighbourBlend(heroPos, zone.id);
+    if (w > 0.001) {
+      const n = BIOME_ATMO[_neighbour.id] ?? spec;
+      _targetSunCol.lerp(_cTemp.setHex(n.sunColor), w);
+      _targetFogCol.lerp(_cTemp.setHex(n.fogColor), w);
+      _targetSkyTop.lerp(_cTemp.setHex(n.skyTop), w);
+      _targetSkyHor.lerp(_cTemp.setHex(n.skyHorizon), w);
+      _targetGrade.lerp(_cTemp.setHex(n.gradeTint), w);
+      _targetHemiSky.lerp(_cTemp.setHex(n.hemiSky), w);
+      _targetHemiGnd.lerp(_cTemp.setHex(n.hemiGround), w);
+      _targetSunDir.lerp(_vTemp.set(n.sunDir[0], n.sunDir[1], n.sunDir[2]).normalize(), w).normalize();
+      targetSunInt = THREE.MathUtils.lerp(targetSunInt, n.sunIntensity, w);
+      targetFogDens = THREE.MathUtils.lerp(targetFogDens, n.fogDensity, w);
+      targetMistH = THREE.MathUtils.lerp(targetMistH, n.mistHeight, w);
+      targetMistD = THREE.MathUtils.lerp(targetMistD, n.mistDensity, w);
+    }
+
     if (isVillage && effectiveMorph > 0.001) {
       _targetSunCol.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.sunColor), effectiveMorph);
       _targetFogCol.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.fogColor), effectiveMorph);
@@ -378,6 +419,8 @@ export class AtmosphereSystem {
     engine.setSunDirection(_curSunDir);
 
     const fog = engine.scene.fog as THREE.FogExp2;
+    // Fog hue locked to the sky horizon (slightly pulled toward zenith) so distance never turns muddy grey
+    _targetFogCol.lerp(_targetSkyHor, 0.7).lerp(_targetSkyTop, 0.12);
     fog.color.lerp(_targetFogCol, k);
     fog.density += (targetFogDens - fog.density) * k;
     (engine.scene.background as THREE.Color).copy(fog.color);
@@ -399,7 +442,7 @@ export class AtmosphereSystem {
     ValleyMistUniforms.uMistHeight.value += (targetMistH - ValleyMistUniforms.uMistHeight.value) * k;
     ValleyMistUniforms.uMistDensity.value += (targetMistD - ValleyMistUniforms.uMistDensity.value) * k;
 
-    engine.setBiomeGrade(_curGrade, 1.08, zone.id === 0 && effectiveMorph < 0.3 ? 0.24 : 0.34);
+    engine.setBiomeGrade(_curGrade, 1.1, zone.id === 0 && effectiveMorph < 0.3 ? 0.24 : 0.34);
 
     // Re-bake Physical Sky Dome into PMREMGenerator on startup and biome/morph transitions!
     const morphBucket = effectiveMorph > 0.5 ? 1 : 0;

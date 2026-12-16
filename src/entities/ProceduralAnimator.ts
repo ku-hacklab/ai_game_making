@@ -26,8 +26,12 @@ export type AnimPose =
  *   telegraphed windup recoil, lunge thrust, hit-flash emissive pulse + stagger tilt,
  *   aerial figure-8 hover sway, and articulated right-hand weaponPivot swing arcs!
  */
+/** Optional limb layer (e.g. BossRig) driven from the current pose. */
+export interface LimbLayer { pose(pose: AnimPose, t: number, dt: number, speed: number): void }
+
 export class ProceduralAnimator {
   readonly root = new THREE.Group();
+  limbs: LimbLayer | null = null;
   readonly bodyPivot = new THREE.Group();
   readonly weaponPivot = new THREE.Group();
   readonly wingPivot = new THREE.Group();
@@ -149,6 +153,7 @@ export class ProceduralAnimator {
     }
 
     this.mixer?.update(dt);
+    this.limbs?.pose(this.pose, this.poseTimer + dt, dt, horizontalSpeed);
     this.phase += dt * (2.6 + Math.min(horizontalSpeed, 14) * 0.72);
     this.poseTimer += dt;
     const p = Math.min(1, this.poseTimer / this.poseDuration);

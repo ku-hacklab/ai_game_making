@@ -28,7 +28,9 @@ import { StoryDirector } from './narrative/StoryDirector';
 import { DIALOGUE } from './narrative/DialogueScript';
 import { AudioEngine } from './audio/AudioEngine';
 import { VFXManager } from './vfx/VFXManager';
-import { HUDManager } from './ui/HUDManager';
+import { StoryOverlay } from './ui/StoryOverlay';
+import { Hud } from './ui/Hud';
+import { HudBridge } from './ui/HudBridge';
 import { Menus } from './ui/Menus';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { Inventory } from './game/Inventory';
@@ -40,6 +42,13 @@ import { WATERFALL_POS, ZONES } from './world/WorldMapConfig';
 const _camFwd = new THREE.Vector3();
 const _sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
 const _mouseDelta = { x: 0, y: 0 };
+const ZONE_LORE = [
+  'Home, before the ash.',
+  'A frozen river and the drake that guards it.',
+  'An ancient forest, cursed and whispering.',
+  'Stone shards hanging in a broken sky.',
+  'The citadel that floats on embers.',
+];
 
 function showWebGLError(): void {
   const err = document.getElementById('err');
@@ -67,7 +76,8 @@ async function bootstrap(): Promise<void> {
   const terrain = new TerrainSystem(textures);
   engine.scene.add(terrain.mesh);
 
-  const hud = new HUDManager(uiRoot, canvas);
+  const overlay = new StoryOverlay(uiRoot);
+  let hudBridge!: HudBridge;
   const perf = new PerfOverlay(uiRoot);
   engine.onStatsUpdate = (s) => perf.update(s);
 
@@ -116,7 +126,7 @@ async function bootstrap(): Promise<void> {
       engine.paused = false;
       menus.showTitle(false);
       player.inspectMode = false;
-      hud.setInspectModeActive(false);
+      overlay.setInspectModeActive(false);
       player.difficulty = saveSystem.current.difficulty;
       player.bossesDefeated = 0;
       player.unlockedIce = false;
@@ -138,7 +148,7 @@ async function bootstrap(): Promise<void> {
       resetAllBosses(true);
       input.enabled = true;
       input.requestPointerLock();
-      hud.setInspectButtonVisible(true);
+      overlay.setInspectButtonVisible(true);
       story.startAct0Morning();
     },
     onContinue: () => {
@@ -156,32 +166,32 @@ async function bootstrap(): Promise<void> {
       player.recomputeStats(true);
       input.enabled = true;
       input.requestPointerLock();
-      hud.setInspectButtonVisible(true);
+      overlay.setInspectButtonVisible(true);
       if (s.act === 0) story.startAct0Morning();
       else story.enterJourneyAtZone(s.shrineZone);
     },
     onResume: () => {
       menus.setPaused(false);
-      hud.setPaused(false);
+      hudBridge.setPaused(false);
       engine.paused = false;
       input.clear();
       input.enabled = true;
       input.requestPointerLock();
     },
     onOpenInventory: () => {
-      hud.setPaused(true);
+      hudBridge.setPaused(true);
       inventoryUI?.toggle();
     },
     onReturnTitle: () => {
       menus.setPaused(false);
-      hud.setPaused(false);
+      hudBridge.setPaused(false);
       engine.paused = false;
       input.clear();
       input.enabled = false;
       input.releasePointerLock();
       player.inspectMode = false;
-      hud.setInspectModeActive(false);
-      hud.setInspectButtonVisible(false);
+      overlay.setInspectModeActive(false);
+      overlay.setInspectButtonVisible(false);
       menus.showTitle(true);
       story.enterTitleMode();
     },
@@ -257,7 +267,7 @@ async function bootstrap(): Promise<void> {
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
   inventory = new Inventory();
-  if (import.meta.env.DEV) Object.assign(window, { inventory });
+  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr, allBosses, engine, terrain });
 
   const syncInventoryToPlayer = () => {
     const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
@@ -278,17 +288,19 @@ async function bootstrap(): Promise<void> {
     player.flasks = Math.max(player.flasks, inventory.count('flask'));
   };
 
+  const hud = new Hud(canvas, () => inventoryUI.toggle());
+  hudBridge = new HudBridge(hud, inventory);
   inventoryUI = new InventoryUI(inventory, canvas, (open) => {
+    hudBridge.setPaused(open);
     engine.paused = open;
-    hud.setPaused(open);
     input.clear();
     input.enabled = !open;
     if (!open) input.requestPointerLock();
   });
   inventory.onChange(syncInventoryToPlayer);
-  hud.onOpenBagClick = () => inventoryUI.toggle();
   syncInventoryToPlayer();
   cameraCtrl = new CameraController(engine.camera, terrain);
+  if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
   wisps = new DualWispGuide(engine.scene, textures);
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
 
@@ -296,7 +308,7 @@ async function bootstrap(): Promise<void> {
     story.triggerParentsSacrificeClimax(ignisPos);
   };
 
-  story.onHudVisibleChange = (v) => hud.setCombatHudVisible(v);
+  story.onHudVisibleChange = (v) => hudBridge.setVisible(v);
   story.onShowCredits = (v) => menus.showCredits(v);
   story.onStoryMorphTarget = (morph) => {
     atmosphere.storyMorphOverride = morph;
@@ -328,11 +340,11 @@ async function bootstrap(): Promise<void> {
 
   // Wire Dimension Cleave drag-line UI + 3D razor laser-plane preview & execution
   input.onSliceLinesChanged = (lines, active) => {
-    hud.renderSlicePreview(lines, active);
+    overlay.renderSlicePreview(lines, active);
     spells.updatePreviewLasers(lines, active);
   };
   input.onSliceRelease = (lines) => {
-    hud.renderSlicePreview([], null);
+    overlay.renderSlicePreview([], null);
     spells.executeDimensionCleave(lines, player, allEnemies, enemyMgr);
   };
 
@@ -406,7 +418,8 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  player.onMeleeHitCallback = (target, comboIdx, isHeavy) => {
+  player.onMeleeHitCallback = (target, comboIdx, isHeavy, damage) => {
+    hudBridge.meleeHit(damage);
     story.onMeleeHitTarget(target.id, comboIdx);
     const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
     const wpnCol = player.currentWeapon.trailColor;
@@ -469,14 +482,14 @@ async function bootstrap(): Promise<void> {
   });
 
   // F5–F8 Judge Showcase Warps with exact progressive loadout unlocks!
-  bus.on('system:warp', ({ zoneId }) => {
+  bus.on('system:warp', ({ zoneId }) => overlay.transition(ZONES[zoneId].name, ZONE_LORE[zoneId] ?? '', () => {
     audio.unlock();
     menus.showTitle(false);
     menus.setPaused(false);
     engine.paused = false;
     input.enabled = true;
     input.requestPointerLock();
-    hud.setInspectButtonVisible(true);
+    overlay.setInspectButtonVisible(true);
 
     player.bossesDefeated = Math.max(0, zoneId - 1);
     player.unlockedIce = zoneId >= 2;
@@ -498,10 +511,10 @@ async function bootstrap(): Promise<void> {
     wisps.setObjective(targetZone.arenaCenter ?? targetZone.shrinePos);
     bus.emit('story:objective', { text: `SHOWCASE WARP — ${targetZone.name}` });
     saveSystem.save({ shrineZone: zoneId, hasPlayed: true });
-  });
+  }));
 
   // F9 Judge Showcase: Trigger Ignis Rex Parents' Sacrifice Twist & HOLD [T] Chrono Rebirth Ending!
-  bus.on('system:triggerClimax', () => {
+  bus.on('system:triggerClimax', () => overlay.transition('The Last Ember', 'Ignis Rex awaits above the ashes.', () => {
     audio.unlock();
     menus.showTitle(false);
     menus.setPaused(false);
@@ -515,12 +528,12 @@ async function bootstrap(): Promise<void> {
     player.equipWeapon(3);
     bossIgnisRex.positionForClimax();
     story.triggerParentsSacrificeClimax(bossIgnisRex.position);
-  });
+  }));
 
   const toggleWorldInspect = () => {
     if (story.stage === 'TITLE') return;
     player.inspectMode = !player.inspectMode;
-    hud.setInspectModeActive(player.inspectMode);
+    overlay.setInspectModeActive(player.inspectMode);
     if (player.inspectMode) {
       player.controlsLocked = false;
       cameraCtrl.setGameplayMode(player.position);
@@ -541,7 +554,7 @@ async function bootstrap(): Promise<void> {
     }
   };
   input.onToggleWorldInspect = toggleWorldInspect;
-  hud.onToggleInspectClick = toggleWorldInspect;
+  overlay.onToggleInspectClick = toggleWorldInspect;
 
   input.onToggleF3 = () => perf.toggle();
   input.onToggleInfoModal = () => menus.toggleInfoModal();
@@ -549,7 +562,7 @@ async function bootstrap(): Promise<void> {
     if (story.stage === 'TITLE') return;
     const next = !menus.isPaused;
     menus.setPaused(next);
-    hud.setPaused(next);
+    hudBridge.setPaused(next);
     engine.paused = next;
     input.clear();
     input.enabled = !next;
@@ -613,14 +626,16 @@ async function bootstrap(): Promise<void> {
 
       // Instant Shrine Respawn if hero falls
       if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
-        player.restAtShrine();
-        resetAllBosses(false);
-        story.enterJourneyAtZone(saveSystem.current.shrineZone);
+        overlay.transition('Hearthfire Shrine', 'Rise again, Emberbound.', () => {
+          player.restAtShrine();
+          resetAllBosses(false);
+          story.enterJourneyAtZone(saveSystem.current.shrineZone);
         bus.emit('story:subtitle', {
           speaker: 'Hearthfire Shrine',
           text: 'Returned to the Hearthfire. Rise again, Emberbound.',
           duration: 3.0,
           color: '#ff9d5c',
+        });
         });
       }
 
@@ -701,7 +716,9 @@ async function bootstrap(): Promise<void> {
       if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
     }
 
-    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints, inventory);
+    hudBridge.setZone(ZONES[atmosphere.currentZoneId].name);
+    hudBridge.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
+    overlay.update(unscaledDt);
   });
 
   engine.start();

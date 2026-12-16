@@ -3,7 +3,7 @@ import { EnemyBase } from './EnemyBase';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from '../combat/PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import type { WorldInteractivity } from '../world/WorldInteractivity';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import { ENEMY_STATS } from '../combat/CombatConstants';
@@ -196,7 +196,7 @@ export class BossIgnisRex extends EnemyBase {
 
   updateBoss(
     dt: number,
-    player: PlayerController,
+    player: PlayerLike,
     terrain: TerrainSystem,
     interactivity: WorldInteractivity,
     worldBuilder: WorldBuilder,
@@ -414,7 +414,7 @@ export class BossIgnisRex extends EnemyBase {
     bus.emit('audio:sfx', { name: color === 'GOLD' ? 'telegraph_gold' : color === 'CRIMSON' ? 'telegraph_crimson' : 'telegraph_cyan' });
   }
 
-  private executeMove(player: PlayerController, interactivity: WorldInteractivity): void {
+  private executeMove(player: PlayerLike, interactivity: WorldInteractivity): void {
     this.movePhase = 'ACTIVE';
     this.animator.setPose('lunge', 0.5);
     const dist = this.position.distanceTo(player.position);
@@ -470,7 +470,7 @@ export class BossIgnisRex extends EnemyBase {
     }
   }
 
-  private spawnMeteorAtPlayer(player: PlayerController, count: number): void {
+  private spawnMeteorAtPlayer(player: PlayerLike, count: number): void {
     const origin = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
       origin.set(
@@ -493,7 +493,7 @@ export class BossIgnisRex extends EnemyBase {
     }
   }
 
-  private updateSkyLightnings(dt: number, player: PlayerController): void {
+  private updateSkyLightnings(dt: number, player: PlayerLike): void {
     for (let i = this.lightnings.length - 1; i >= 0; i--) {
       const l = this.lightnings[i];
       const mat = l.mesh.material as THREE.MeshBasicMaterial;

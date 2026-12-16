@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bus, type EventMap } from '../core/EventBus';
-import type { PlayerController } from '../combat/PlayerController';
+import type { StoryPlayer } from '../game/PlayerLike';
 import type { CameraController } from '../combat/CameraController';
 import type { HeroCutscenePose } from '../game/HeroRig';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
@@ -101,7 +101,7 @@ function lerpAngle(a: number, b: number, t: number): number {
  * - Strictly zero Vector3 / Quaternion allocations per frame
  */
 export class CutsceneDirector {
-  private readonly player: PlayerController;
+  private readonly player: StoryPlayer;
   private readonly camera: CameraController;
   private readonly screenFadeEl: HTMLElement | null;
   private readonly canvasEl: HTMLElement | null;
@@ -114,7 +114,7 @@ export class CutsceneDirector {
   private skipHold = 0;
   private readonly skipDuration = 0.85;
 
-  constructor(player: PlayerController, camera: CameraController) {
+  constructor(player: StoryPlayer, camera: CameraController) {
     this.player = player;
     this.camera = camera;
     this.screenFadeEl = document.getElementById('screen-fade');

@@ -3,7 +3,7 @@ import { EnemyBase } from './EnemyBase';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from '../combat/PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
 import { bus } from '../core/EventBus';
@@ -133,7 +133,7 @@ export class BossMantis extends EnemyBase {
     this.respawn();
   }
 
-  updateBoss(dt: number, player: PlayerController, terrain: TerrainSystem): void {
+  updateBoss(dt: number, player: PlayerLike, terrain: TerrainSystem): void {
     if (this.defeated) return;
     const arena = ZONES[2].arenaCenter!;
     const distHero = player.position.distanceTo(this.position);
@@ -266,7 +266,7 @@ export class BossMantis extends EnemyBase {
     this.slowMult = 1.0;
   }
 
-  private chooseMove(distHero: number, player: PlayerController, terrain: TerrainSystem): void {
+  private chooseMove(distHero: number, player: PlayerLike, terrain: TerrainSystem): void {
     const r = Math.random();
     if (this.phase === 2 && r < 0.35) {
       // Mirror Rift: flank player from opposite sides with 2 clones!
@@ -308,7 +308,7 @@ export class BossMantis extends EnemyBase {
     bus.emit('audio:sfx', { name: 'telegraph_gold', pitch: 1.15 + this.flurryStep * 0.12 });
   }
 
-  private executeMove(player: PlayerController): void {
+  private executeMove(player: PlayerLike): void {
     this.movePhase = 'ACTIVE';
     this.moveTimer = 0.22;
     this.animator.setPose('lunge', 0.24);

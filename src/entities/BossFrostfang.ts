@@ -3,7 +3,7 @@ import { EnemyBase } from './EnemyBase';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from '../combat/PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import type { WorldInteractivity } from '../world/WorldInteractivity';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
@@ -183,7 +183,7 @@ export class BossFrostfang extends EnemyBase {
 
   updateBoss(
     dt: number,
-    player: PlayerController,
+    player: PlayerLike,
     terrain: TerrainSystem,
     interactivity: WorldInteractivity,
   ): void {
@@ -373,7 +373,7 @@ export class BossFrostfang extends EnemyBase {
     bus.emit('audio:sfx', { name: color === 'GOLD' ? 'telegraph_gold' : 'telegraph_crimson' });
   }
 
-  private beginActiveMove(player: PlayerController): void {
+  private beginActiveMove(player: PlayerLike): void {
     this.movePhase = 'ACTIVE';
     this.animator.setPose('lunge', 0.45);
     const dist = this.position.distanceTo(player.position);

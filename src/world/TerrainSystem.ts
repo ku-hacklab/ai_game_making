@@ -65,6 +65,15 @@ function ridgeNoise(x: number, z: number): number {
   return Math.min(1.2, Math.max(0, sum));
 }
 
+/** Stratified rock terraces: flat ledges with steep risers (lerped with source so steps never look CG-perfect). */
+function terrace(h: number, step: number, mixAmt = 0.72): number {
+  const t = h / step;
+  const fl = Math.floor(t);
+  const f = t - fl;
+  const stepped = (fl + smoothstep(0.42, 0.96, f)) * step; // risers ~half a step wide so the 1.6m mesh resolves them
+  return h + (stepped - h) * mixAmt;
+}
+
 function distToPolyline(x: number, z: number, pts: readonly THREE.Vector2[]): { dist: number; t: number } {
   let minD = Infinity;
   let bestT = 0;
@@ -89,7 +98,7 @@ function distToPolyline(x: number, z: number, pts: readonly THREE.Vector2[]): { 
 /**
  * AAA 256x256 Sculpted Action-World Terrain (420m x 420m):
  * - Terraced flat plateaus under Village cottages, Shrine plazas, and Boss Arenas (ZERO floating/clipping!)
- * - Recessed river canyon/gorge (y = -2.2m riverbed, waterY = 0.0m) with gently sloped pebbled banks
+ * - Recessed river canyon/gorge (y = -2.4m riverbed, waterY = 0.0m) with gently sloped pebbled banks
  * - Layered jagged mountain ridges framing the entire world perimeter naturally
  * - Winding cliff ascent up to Zone 3 volcanic summit + dynamic Cleave ravine gashes
  */
@@ -132,11 +141,12 @@ export class TerrainSystem {
       const d1 = Math.hypot(x - ZONES[1].center.x, z - ZONES[1].center.z);
       const d2 = Math.hypot(x - ZONES[2].center.x, z - ZONES[2].center.z);
       const d3 = Math.hypot(x - ZONES[3].center.x, z - ZONES[3].center.z);
-      const w0 = Math.exp(-(d0 * d0) / (2 * 64 * 64));
-      const w1 = Math.exp(-(d1 * d1) / (2 * 68 * 68));
-      const w2 = Math.exp(-(d2 * d2) / (2 * 72 * 72));
-      const w3 = Math.exp(-(d3 * d3) / (2 * 76 * 76));
-      const wSum = Math.max(w0 + w1 + w2 + w3, 0.0001);
+      // Cubed gaussians: crisp biome identity (no snow bleeding into the forest) with ~15m soft borders
+      const w0 = Math.exp(-(d0 * d0) / (2 * 64 * 64)) ** 3;
+      const w1 = Math.exp(-(d1 * d1) / (2 * 68 * 68)) ** 3;
+      const w2 = Math.exp(-(d2 * d2) / (2 * 72 * 72)) ** 3;
+      const w3 = Math.exp(-(d3 * d3) / (2 * 76 * 76)) ** 3;
+      const wSum = Math.max(w0 + w1 + w2 + w3, 1e-300);
       biomeW[i * 4] = w0 / wSum;
       biomeW[i * 4 + 1] = w1 / wSum;
       biomeW[i * 4 + 2] = w2 / wSum;
@@ -177,6 +187,9 @@ export class TerrainSystem {
 
   /** Multi-scale handcrafted heightmap with terraced plateaus, river gorge, and dramatic perimeter mountain ridges. */
   computeBaseHeight(x: number, z: number): number {
+    const road = distToPolyline(x, z, ROAD_CONTROL_POINTS);
+    const roadKeep = 1.0 - smoothstep(4.0, 16.0, road.dist); // 1 on the road corridor, 0 in the wilds
+
     // Base undulating valley + hills
     let h =
       3.8 +
@@ -184,12 +197,25 @@ export class TerrainSystem {
       Math.sin(x * 0.056 + z * 0.039) * 1.45 +
       (ridgeNoise(x, z) - 0.45) * 3.2;
 
-    // Dramatic scenic foothills separating biomes with clear road passes
-    const hillMidEast = Math.hypot(x - 52, z - 36);
-    h += (1.0 - smoothstep(14, 54, hillMidEast)) * (14.0 + ridgeNoise(x * 1.3, z * 1.3) * 10.0);
+    // Open-world wilds: broad ridged highlands, gullies and rocky knolls between the zones
+    const wild = 1.0 - roadKeep;
+    const highland = ridgeNoise(x * 0.55 + 31.0, z * 0.55 - 17.0);
+    const knolls = ridgeNoise(x * 2.2 - 9.0, z * 2.2 + 23.0);
+    h += ((highland - 0.32) * 10.0 + (knolls - 0.4) * 2.6) * wild;
 
-    const hillNorthWest = Math.hypot(x + 148, z + 18);
-    h += (1.0 - smoothstep(16, 48, hillNorthWest)) * (16.0 + ridgeNoise(x * 1.2, z * 1.2) * 11.0);
+    // Stratified massifs (terraced cliff bands, no domes) separating biomes, road passes left clear
+    const massif = (cx: number, cz: number, r0: number, r1: number, height: number, crag: number, step: number) => {
+      const m = 1.0 - smoothstep(r0, r1, Math.hypot(x - cx, z - cz));
+      if (m <= 0) return 0;
+      const raw = m * (height + ridgeNoise(x * 1.3 + cx, z * 1.3 - cz) * crag) + ridgeNoise(x * 3.1, z * 3.1) * 2.2 * m;
+      // Warp the strata input so ledges wander, split and pinch out instead of forming concentric rings
+      const warp = (valueNoise2D(x * 0.045 + cx, z * 0.045 - cz) - 0.5) * step * 1.4 + (valueNoise2D(x * 0.13, z * 0.13) - 0.5) * step * 0.4;
+      return (terrace(raw + warp * m, step) - warp * m) * wild + raw * roadKeep * 0.35;
+    };
+    h += massif(52, 36, 12, 54, 15.0, 11.0, 6.5);
+    h += massif(-148, -18, 14, 48, 17.0, 12.0, 7.0);
+    h += massif(-22, -12, 10, 42, 16.0, 10.0, 6.0); // Central broken highland (ruined chapel)
+    h += massif(118, 18, 12, 50, 20.0, 12.0, 7.5); // Eastern watch highland (ruined fort)
 
     // Zone 0: Village of Home — Terraced flat plateau (0, 140), y = 4.0m (zero floating cottages!)
     const dVillage = Math.hypot(x - 0, z - 140);
@@ -214,27 +240,33 @@ export class TerrainSystem {
     const dSpireSummit = Math.hypot(x - 65, z + 125);
     const spireSlope = 1.0 - smoothstep(24, 96, dSpireSummit);
     const spireCrags = ridgeNoise(x * 1.1, z * 1.1) * 4.5 * spireSlope * smoothstep(24, 48, dSpireSummit);
-    h += spireSlope * 30.0 + spireCrags;
+    const spireRaw = spireSlope * 30.0 + spireCrags;
+    // Volcanic strata: hard basalt ledges off-road, smooth switchback ramp along the road
+    h += spireRaw + (terrace(spireRaw, 6.5, 0.8) - spireRaw) * (1.0 - roadKeep);
     h = THREE.MathUtils.lerp(34.0, h, smoothstep(24, 36, dSpireSummit));
 
     // Gently level the cobblestone road corridor so travel feels smooth and dramatic
-    const road = distToPolyline(x, z, ROAD_CONTROL_POINTS);
     if (road.dist < 8.5) {
       const roadBlend = 1.0 - smoothstep(3.2, 8.5, road.dist);
       // Soften micro-crags along road
       h -= (ridgeNoise(x, z) - 0.45) * 2.2 * roadBlend;
     }
 
-    // Waterfall sheer rock cliff at (-155, 82) rising 24m behind the fall
-    const dCliff = Math.hypot(x + 168, z - 85);
-    h += (1.0 - smoothstep(10, 34, dCliff)) * (23.0 + ridgeNoise(x * 1.4, z * 1.4) * 6.0);
+    // Waterfall sheer cliff: flat-topped crag mass whose near-vertical face (lip x~-157, foot x~-153)
+    // sits right behind the falling sheet at (-155, 82) — no dome, no pillar.
+    const dCliff = Math.hypot(x + 174, z - 84);
+    const cliffCore = smoothstep(21.5, 16.5, dCliff);
+    h += cliffCore * (22.0 + ridgeNoise(x * 1.4, z * 1.4) * 7.0);
+    h += (1.0 - smoothstep(16.5, 44, dCliff)) * ridgeNoise(x * 2.6 + 13.0, z * 2.6 - 7.0) * 4.0 * (1.0 - cliffCore);
 
     // Carve realistic recessed River Canyon / Gorge (y = -2.2m riverbed, gently sloped pebbled banks)
     const river = distToPolyline(x, z, RIVER_CONTROL_POINTS);
-    const gorgeCarve = 1.0 - smoothstep(4.2, 14.5, river.dist);
-    const wfDist = Math.hypot(x - WATERFALL_POS.x, z - WATERFALL_POS.z);
-    const wfMask = smoothstep(4.5, 14.5, wfDist);
-    h = THREE.MathUtils.lerp(h, -2.2, gorgeCarve * wfMask);
+    // Flat-bottomed channel (|d| < 5m at -2.4m) rising through gently sloped pebbled banks to the waterline (~9m)
+    const gorgeCarve = (1.0 - smoothstep(5.0, 13.5, river.dist)) * (1.0 - cliffCore);
+    h = THREE.MathUtils.lerp(h, -2.4, gorgeCarve);
+    // Misty plunge pool at the foot of the waterfall
+    const dPool = Math.hypot(x - (WATERFALL_POS.x + 5.0), z - WATERFALL_POS.z);
+    h = THREE.MathUtils.lerp(h, -2.6, (1.0 - smoothstep(5.0, 10.5, dPool)) * (1.0 - cliffCore));
 
     // Layered Jagged Asymmetrical Alpine Mountain Rim framing the entire 420m world (ZERO smooth cones!)
     const radial = Math.max(Math.abs(x), Math.abs(z));

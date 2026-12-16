@@ -4,7 +4,7 @@ import { ProjectileSystem, type ProjectileSpawnRequest } from '../combat/Project
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { PlayerController } from '../combat/PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 
 /**
@@ -125,7 +125,7 @@ export class EnemyManager {
   }
 
   /** Bisects all Cyan-telegraphed projectiles/constructs within a cleave corridor! */
-  sliceCyanProjectiles(center: THREE.Vector3, radius: number, player: PlayerController): number {
+  sliceCyanProjectiles(center: THREE.Vector3, radius: number, player: PlayerLike): number {
     return this.projectileSystem.sliceCyanProjectiles(center, radius, player);
   }
 
@@ -135,7 +135,7 @@ export class EnemyManager {
     }
   }
 
-  update(dt: number, activeZoneId: number, player: PlayerController, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
+  update(dt: number, activeZoneId: number, player: PlayerLike, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
     // Spatial Sector Streaming: keep active mob draw calls tight (< 78m radius, HP bars only when close/engaged)
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];

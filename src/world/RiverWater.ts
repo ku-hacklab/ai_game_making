@@ -47,7 +47,7 @@ export class RiverWater {
       curve.getTangent(t, tan);
       side.set(-tan.z, 0, tan.x).normalize();
 
-      const vCoord = arcLen / 10.0; // Smooth world arc-length UVs (1 tile = 10 meters)
+      const vCoord = arcLen / 12.0; // Smooth world arc-length UVs (1 tile = 12 meters)
       for (let j = 0; j <= widSegs; j++) {
         const u = j / widSegs;
         const offset = (u - 0.5) * 2 * halfWidth;
@@ -117,13 +117,17 @@ export class RiverWater {
         uniform sampler2D uFoamMask;
         varying vec2 vUv;
         void main() {
-          float f1 = texture2D(uFoamMask, vec2(vUv.x * 2.5, vUv.y * 3.5 + uTime * 1.45)).r;
-          float f2 = texture2D(uFoamMask, vec2(vUv.x * 4.0 + 0.3, vUv.y * 5.0 + uTime * 2.1)).r;
-          float streak = clamp(f1 * 0.7 + f2 * 0.5, 0.0, 1.0);
-          float edgeFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-          float splashBottom = smoothstep(0.32, 0.0, vUv.y);
-          vec3 col = mix(vec3(0.45, 0.78, 0.94), vec3(0.95, 0.98, 1.0), clamp(streak + splashBottom * 0.7, 0.0, 1.0));
-          float alpha = clamp((0.42 + streak * 0.55 + splashBottom * 0.35) * edgeFade, 0.0, 0.92);
+          // Long vertical ribbons (stretched in y) falling fast, broken into translucent sheets
+          float f1 = texture2D(uFoamMask, vec2(vUv.x * 3.2, vUv.y * 0.9 + uTime * 1.25)).r;
+          float f2 = texture2D(uFoamMask, vec2(vUv.x * 6.5 + 0.3, vUv.y * 1.6 + uTime * 1.9)).r;
+          float streak = smoothstep(0.38, 0.88, f1 * 0.62 + f2 * 0.48);
+          float edgeNoise = texture2D(uFoamMask, vec2(vUv.y * 2.0 + uTime * 0.6, 0.37)).r * 0.08;
+          float edgeFade = smoothstep(0.0 + edgeNoise, 0.2, vUv.x) * smoothstep(1.0 - edgeNoise, 0.8, vUv.x);
+          float lipFade = smoothstep(1.0, 0.95, vUv.y);
+          float splashBottom = smoothstep(0.28, 0.0, vUv.y);
+          vec3 body = vec3(0.09, 0.24, 0.30);
+          vec3 col = mix(body, vec3(0.9, 0.95, 1.0), clamp(streak * 0.9 + splashBottom * 0.65, 0.0, 1.0));
+          float alpha = clamp((0.22 + streak * 0.62 + splashBottom * 0.4) * edgeFade * lipFade, 0.0, 0.9);
           gl_FragColor = vec4(col, alpha);
         }
       `,
