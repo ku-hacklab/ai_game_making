@@ -15,6 +15,7 @@ export class StoryOverlay {
   private readonly banner: HTMLDivElement;
   private readonly inspect: HTMLButtonElement;
   private readonly slice: SVGSVGElement;
+  private readonly fade = document.createElement('div');
   private readonly timers = [0, 0, 0, 0];
   onToggleInspectClick?: () => void;
 
@@ -38,6 +39,10 @@ export class StoryOverlay {
     this.inspect.onclick = () => this.onToggleInspectClick?.();
     this.layer.appendChild(this.inspect);
     this.setInspectModeActive(false);
+    this.fade.className = 'so-fade';
+    root.appendChild(this.fade);
+    bus.on('system:warp', () => this.fadeFromBlack(1.1));
+    bus.on('system:triggerClimax', () => this.fadeFromBlack(0.9));
     this.slice = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.slice.setAttribute('viewBox', '0 0 1000 1000');
     this.slice.setAttribute('preserveAspectRatio', 'none');
@@ -81,6 +86,16 @@ export class StoryOverlay {
       this.banner.children[1].textContent = subtitle;
       show(this.banner, 3, 2.1);
     });
+  }
+
+  /** Zone transition: cut to black, then dissolve back in (hides teleports and respawns). */
+  fadeFromBlack(seconds: number): void {
+    const el = this.fade;
+    el.style.transition = 'none';
+    el.style.opacity = '1';
+    void el.offsetWidth;
+    el.style.transition = `opacity ${seconds}s ease-in`;
+    el.style.opacity = '0';
   }
 
   setInspectButtonVisible(visible: boolean): void {

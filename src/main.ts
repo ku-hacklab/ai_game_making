@@ -250,7 +250,7 @@ async function bootstrap(): Promise<void> {
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
   inventory = new Inventory();
-  if (import.meta.env.DEV) Object.assign(window, { inventory });
+  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr });
 
   const syncInventoryToPlayer = () => {
     const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
@@ -602,6 +602,7 @@ async function bootstrap(): Promise<void> {
 
       // Instant Shrine Respawn if hero falls
       if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
+        overlay.fadeFromBlack(1.4);
         player.restAtShrine();
         resetAllBosses(false);
         story.enterJourneyAtZone(saveSystem.current.shrineZone);

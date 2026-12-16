@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VILLAGE_CHARRED_PALETTE, getZoneAtPosition } from './WorldMapConfig';
+import { VILLAGE_CHARRED_PALETTE, ZONES, getZoneAtPosition } from './WorldMapConfig';
 import type { Engine } from '../core/Engine';
 import type { BakedTextures } from '../shaders/TextureBaker';
 import { ValleyMistUniforms } from '../shaders/TerrainSplatShader';
@@ -21,6 +21,23 @@ const _curSkyTop = new THREE.Color(0x285699);
 const _curSkyHor = new THREE.Color(0xf2c591);
 const _curSunDir = new THREE.Vector3(0.54, 0.58, 0.42).normalize();
 const _cTemp = new THREE.Color();
+const _vTemp = new THREE.Vector3();
+const _neighbour = { id: 0 };
+const BLEND_BAND = 0.22;
+
+/** Weight (0..0.5) of the second-nearest ground zone; 0.5 exactly on the border. */
+function neighbourBlend(pos: THREE.Vector3, current: number): number {
+  const own = ZONES[current];
+  const s1 = Math.hypot(pos.x - own.center.x, pos.z - own.center.z) / own.radius;
+  let s2 = Infinity;
+  for (let i = 0; i < 4; i++) {
+    if (i === current) continue;
+    const z = ZONES[i];
+    const d = Math.hypot(pos.x - z.center.x, pos.z - z.center.z) / z.radius;
+    if (d < s2) { s2 = d; _neighbour.id = i; }
+  }
+  return 0.5 * (1 - THREE.MathUtils.smoothstep(s2 - s1, 0, BLEND_BAND));
+}
 
 interface BiomeAtmoSpec {
   sunColor: number;
@@ -354,6 +371,25 @@ export class AtmosphereSystem {
     let targetFogDens = spec.fogDensity;
     let targetMistH = spec.mistHeight;
     let targetMistD = spec.mistDensity;
+
+    // Zone transition: cross-blend toward the nearest neighbouring biome across a boundary band,
+    // so walking between zones fades sky, fog, sun and mist instead of switching at the border.
+    const w = zone.id === 4 ? 0 : neighbourBlend(heroPos, zone.id);
+    if (w > 0.001) {
+      const n = BIOME_ATMO[_neighbour.id] ?? spec;
+      _targetSunCol.lerp(_cTemp.setHex(n.sunColor), w);
+      _targetFogCol.lerp(_cTemp.setHex(n.fogColor), w);
+      _targetSkyTop.lerp(_cTemp.setHex(n.skyTop), w);
+      _targetSkyHor.lerp(_cTemp.setHex(n.skyHorizon), w);
+      _targetGrade.lerp(_cTemp.setHex(n.gradeTint), w);
+      _targetHemiSky.lerp(_cTemp.setHex(n.hemiSky), w);
+      _targetHemiGnd.lerp(_cTemp.setHex(n.hemiGround), w);
+      _targetSunDir.lerp(_vTemp.set(n.sunDir[0], n.sunDir[1], n.sunDir[2]).normalize(), w).normalize();
+      targetSunInt = THREE.MathUtils.lerp(targetSunInt, n.sunIntensity, w);
+      targetFogDens = THREE.MathUtils.lerp(targetFogDens, n.fogDensity, w);
+      targetMistH = THREE.MathUtils.lerp(targetMistH, n.mistHeight, w);
+      targetMistD = THREE.MathUtils.lerp(targetMistD, n.mistDensity, w);
+    }
 
     if (isVillage && effectiveMorph > 0.001) {
       _targetSunCol.lerp(_cTemp.setHex(VILLAGE_CHARRED_PALETTE.sunColor), effectiveMorph);

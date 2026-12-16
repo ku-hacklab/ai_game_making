@@ -5,6 +5,7 @@ import type { CombatTarget, PlayerLike } from '../game/PlayerLike';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
+import { MobAnimator, isMobKind, type EnemyAnimator } from './MobAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
 
 export type EnemyState =
@@ -48,7 +49,7 @@ export class EnemyBase implements CombatTarget {
   readonly position = new THREE.Vector3();
   readonly homePos = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();
-  readonly animator: ProceduralAnimator;
+  readonly animator: EnemyAnimator;
   readonly isAerial: boolean;
 
   height: number;
@@ -124,8 +125,12 @@ export class EnemyBase implements CombatTarget {
     this.isAerial = cfg.isAerial ?? false;
     this.isBoss = cfg.isBoss ?? false;
 
-    const inst = assets.instantiate(cfg.assetKey);
-    this.animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+    if (isMobKind(cfg.assetKey)) {
+      this.animator = new MobAnimator(cfg.assetKey);
+    } else {
+      const inst = assets.instantiate(cfg.assetKey);
+      this.animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
+    }
     this.animator.root.position.copy(this.position);
     scene.add(this.animator.root);
 
@@ -474,6 +479,7 @@ export class EnemyBase implements CombatTarget {
   private executeMobAttack(player: PlayerLike): void {
     this.state = 'ATTACK';
     this.stateTimer = 0.28;
+    if (this.animator instanceof MobAnimator) this.animator.variant = this.pendingAttackType === 'RANGED' ? 1 : 0;
     this.animator.setPose('lunge', 0.32);
 
     const fwdX = Math.sin(this.yaw);

@@ -141,3 +141,6 @@
   font: bold 11px Georgia; letter-spacing: .12em; color: #ffdf94; background: #2b1d12e0; border: 1px solid #c8a24a; border-radius: 4px }
 .so-inspect.active { color: #14100c; background: #c8a24a }
 .so-slice { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 28; display: none }
+.so-fade { position: fixed; inset: 0; background: radial-gradient(circle,#1a120b,#050302); opacity: 0; pointer-events: none; z-index: 45 }
+.story-overlay > .so-zone { letter-spacing: .14em; transition: opacity .8s ease, letter-spacing 3.2s ease-out }
+.story-overlay > .so-zone.shown { letter-spacing: .3em }
