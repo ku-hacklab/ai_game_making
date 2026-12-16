@@ -245,7 +245,7 @@ The game was built during the hackathon window by a small team working with seve
 - **Single source of truth.** Shared agent rules live in [`AGENTS.md`](AGENTS.md) (imported by `CLAUDE.md`). They hold the hard rules, the performance budget and the logging requirements.
 - **Verify before done.** Every change must pass `npm run typecheck` / `npm run build`, and we test it in a running browser. Agents check the result in a live preview with screenshots, console logs and runtime state checks before reporting.
 - **Token budget.** We kept instructions short and complete, read only the parts of files we needed, used cheaper models for small edits and Opus for hard design and debugging.
-- **Traceable history.** We made small, frequent commits so `main` always stays playable. Each feature is also written up in [`docs/dev-log.md`](docs/dev-log.md).
+- **Traceable history.** We made small, frequent commits so `main` always stays playable. Each feature is also written up in [`docs/dev-log.md`](docs/dev-log.md), and the prompts behind each round are in [`docs/prompts.md`](docs/prompts.md).
 - **Logs.** Session transcripts live in [`ai-logs/`](ai-logs/) and are named `<tool>-<account>-<MMDD>-<NN>.txt`. Before committing, `./scripts/check-logs.sh` scans them for leaked credentials.
 
 ---
@@ -286,6 +286,7 @@ All content was created after the theme announcement (16 Dec 2026, 09:30 Bangkok
 |---|---|
 | [`docs/game-design.md`](docs/game-design.md) | Full design: combat numbers, spells, bosses, world layout, performance rules (Thai) |
 | [`docs/theme.md`](docs/theme.md) | Theme and story summary |
+| [`docs/prompts.md`](docs/prompts.md) | Verbatim master prompts and playtest prompts given to AI agents, with outcomes |
 | [`docs/dev-log.md`](docs/dev-log.md) | Development log and library list |
 | [`docs/assets.md`](docs/assets.md) | Tripo asset inventory (prompts and credits) |
 | [`docs/audio-prompts.md`](docs/audio-prompts.md) | Music generation prompts |

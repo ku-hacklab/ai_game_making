@@ -9,6 +9,28 @@
 - @types/three — npm, dev
 - Audio: Web Audio API (synthesized, no library). Physics: custom collision (Rapier only if needed)
 
+## AI tooling overview
+
+| Tool | Used for | Logs / records |
+|---|---|---|
+| **Claude Code** (Opus / Sonnet 5.5 via Amazon Bedrock) | Architecture, world and environment, combat feel, procedural rigs, flight, boss polish, cutscenes and the seven-beat finale, audio integration, performance, debugging, submission prep | `ai-logs/claude-*`, prompts in [`prompts.md`](prompts.md) |
+| **Codex** | Gray-box movement, hero animation, inventory and HUD, training combo, Frostfang, field mobs | `ai-logs/codex-*` |
+| **Antigravity / Gemini** | Four-phase world, lighting rescue, prologue CutsceneDirector, pooled projectile VFX, enemy state machine, progression and loot | `ai-logs/antigravity-*` |
+| **Gemini** (music) | Original score, from prompts the team wrote | [`audio-prompts.md`](audio-prompts.md) |
+| **Tripo AI** | All 33 GLB models in one dark-fantasy style | [`assets.md`](assets.md) |
+
+### Key bottlenecks solved with AI
+
+| Problem | Fix |
+|---|---|
+| Draw calls and FPS on laptops | `InstancedMesh` for foliage and props, one shadow-casting sun, half-res bloom with a single post pass, dynamic resolution scaling → under 140 draw calls at about 60 FPS |
+| 208 MB of models | `@gltf-transform` WebP re-encode at 1024 px → 40 MB. Unused sources moved out of `public/` (93 MB → 53 MB) |
+| Freeze on biome change, effect lag | Constant light budget and shader prewarm, so no shader recompiles mid-game |
+| River with a striped "zebra-crossing" look | Fixed the water-normal zebra stripes, along with biome weight bleed, grass normals and fog matched to the sky horizon (environment pass) |
+| Tripo models arrive static (no skeleton) | Procedural rigs in code: `HeroRig` (about 15 bones plus a damped `finish(dt)` pass), `MobRig`, `BossRig` and `NpcAnimator` turn static meshes into skinned, animated characters |
+| Character tilts over after flight or a cutscene | `resetOrientation()` plus an automatic reset on teleport |
+| Ice prison stuck on bosses | Boss update loops skipped the base-class freeze logic → shared `tickFreeze()` |
+
 ## Log
 - 2026-12-16: สร้าง repo, AGENTS.md, CLAUDE.md, docs/rules-summary.md, docs/planning/*
 - 2026-12-16 M0: scaffold Vite + TS strict + three.js, `Engine.ts` (sun shadow, DRS, F3 overlay), placeholder cube scene, `base: './'`; `npm run build` passes
@@ -117,3 +139,26 @@
 - Build size: moved unused `village.glb`, villager GLBs, `npc_father_rig.glb` and the untrimmed `music/_original/` to `assets-src/` (not shipped). `public/` 93 MB → 53 MB.
 - `scripts/check-logs.sh` had CRLF line endings and never ran; fixed, regex tightened to real key shapes (`ABSK…`, `AKIA…`) and extended to docs/src. Added `.gitattributes` (`*.sh eol=lf`, binary audio/GLB).
 - Verified: `tsc --noEmit` passes (strict). Not yet verified in a browser by this session — needs a manual playthrough with sound.
+
+### 16–17 Dec • Production audit, flight, seven-beat finale, polish and submission prep (Claude Code / Opus, personal)
+- **Audit, rig and flight.** Code-audit fixes. Rebuilt `HeroRig.fly`: hover versus "superman" cruise, nose pitch limited to ±0.25. Wings parented to the chest bone (`FeatherWings`). A layered air attack. The white dash trails are gone, replaced by soft cruise arc trails.
+- **Finale.** Seven-beat outro: dying dragon → parents' shield clash (paced to the dialogue) → *Parents' Judgment*, cast skyward as a sky pillar → Chronos Signet relic → hold-T rewind (`RewindFX` astrolabe, scrubbing rocks and sky) → family hug in the restored village (`EndingDressing`). The dragon's beam now comes from its mouth. The hero is unarmed and walks peacefully after the boss.
+- **World dressing.** `Botanical.ts` potted plants, `CitadelDressing.ts` (Zone 4 cathedral and relic sanctuary), `RoadsideDressing.ts` (zones 1–3).
+- **Opening fixes.** Get-out-of-bed and Father's club animations (rig smoothing off during cutscene poses and for NPCs). The Act 0 marker and objective were invisible because of a CSS opacity bug. A mirrored "Press [E]" prompt and a Father call-out subtitle.
+- **Combat polish.**
+  - New crystal-shard ice prison shader (`src/vfx/IcePrison.ts`) and a shared `tickFreeze()`, so the ice always melts on bosses.
+  - Dimension Cleave lines no longer stick on screen after a timeout.
+  - Glacial Sovereign is aimed with the camera crosshair (`computeIceAim`, 4–22 m).
+  - Ignis Rex lightning and breath no longer show raw red geometry. They now use ground sigils, shader flame pillars and particles.
+- **Audio.** Warmer mix. The parents' voice lines in the finale are restored. The level-up and loot "thud" is removed. A sad theme (`m03 Ashes of Home`) plays on the walk to the relic.
+- **Credits.** Film-style credits roll inside the letterbox, with roles summarised from `git log`. The final card and its buttons are no longer clipped by the letterbox.
+- **Docs and submission.**
+  - Rewrote `README.md`.
+  - Added `docs/prompts.md` (verbatim master prompts and playtest prompts).
+  - Filled in `docs/assets.md` (the Tripo asset bible with all prompts).
+  - itch.io audit: relative `base`, relative asset paths, exact file-name case for case-sensitive hosting, `.gitignore`, file sizes (largest 2.1 MB) and the build.
+- **Verified.**
+  - Every round passed `tsc --noEmit` and `npm run build`.
+  - Checked in a live browser preview with screenshots: ice prison look and thaw, credits roll and final card.
+  - Rounds not yet checked in a browser playthrough: cleave-line clear, ice aim, Ignis VFX, relic music.
+
