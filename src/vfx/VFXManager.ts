@@ -1,9 +1,16 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ObjectPool } from '../core/ObjectPool';
 import type { BakedTextures } from '../shaders/TextureBaker';
+import type { VFXTextures } from '../shaders/VFXTextureBaker';
 import type { Engine } from '../core/Engine';
 import type { AudioEngine } from '../audio/AudioEngine';
-import { createMachConeMaterial, createVoidRiftTearMaterial } from '../shaders/SpellShaders';
+import {
+  createFireTongueMaterial,
+  createMachConeMaterial,
+  createShockwaveErodeMaterial,
+  createVoidRiftTearMaterial,
+} from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
 
 export type ImpactTier = 'LIGHT' | 'HEAVY' | 'ULTIMATE';
@@ -45,6 +52,15 @@ interface CloudItem {
 
 interface PooledRing {
   mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
+  age: number;
+  maxAge: number;
+  startScale: number;
+  endScale: number;
+}
+
+interface PooledFlare {
+  mesh: THREE.Mesh;
   age: number;
   maxAge: number;
   startScale: number;
@@ -68,6 +84,7 @@ interface PooledRiftPlane {
 
 interface PooledPillar {
   mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
   age: number;
   maxAge: number;
   maxHeight: number;
@@ -118,10 +135,12 @@ export class VFXManager {
   private cloudCursor = 0;
 
   private readonly rings: ObjectPool<PooledRing>;
+  private readonly flares: ObjectPool<PooledFlare>;
   private readonly machCones: ObjectPool<PooledMachCone>;
   private readonly rifts: ObjectPool<PooledRiftPlane>;
   private readonly pillars: ObjectPool<PooledPillar>;
   private readonly decals: ObjectPool<PooledDecal>;
+  readonly vfxTex: VFXTextures;
 
   // Pool of 4 bright dynamic non-shadow PointLights for spell illumination
   private readonly spellLights: SpellLightSlot[] = [];
@@ -137,14 +156,23 @@ export class VFXManager {
 
   readonly activeFireWalls: Array<{ pos: THREE.Vector3; radius: number; remaining: number }> = [];
 
-  constructor(scene: THREE.Scene, textures: BakedTextures) {
-    // 1. InstancedMesh Velocity-Stretched Spark Streaks (1 draw call for 400 sparks!)
-    const sparkGeo = new THREE.ConeGeometry(0.06, 0.85, 4);
-    sparkGeo.rotateX(Math.PI / 2);
+  constructor(scene: THREE.Scene, textures: BakedTextures, vfxTex: VFXTextures) {
+    this.vfxTex = vfxTex;
+
+    // 1. InstancedMesh Crossed Alpha-Textured Spark Streak Needles (ZERO cones! 1 draw call for 400 streaks!)
+    const sPlane1 = new THREE.PlaneGeometry(1.15, 0.24);
+    sPlane1.rotateY(Math.PI / 2); // Align U along +Z velocity direction
+    const sPlane2 = sPlane1.clone();
+    sPlane2.rotateZ(Math.PI / 2);
+    const sparkGeo = mergeGeometries([sPlane1, sPlane2], false);
+    sPlane1.dispose();
+    sPlane2.dispose();
     const sparkMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
+      map: vfxTex.texSparkStreak,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.98,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -201,12 +229,14 @@ export class VFXManager {
     this.shardMesh.instanceMatrix.needsUpdate = true;
     scene.add(this.shardMesh);
 
-    // 3. InstancedMesh Billowing Embers / Steam / Smoke Clouds (1 draw call for 180 clouds!)
-    const cloudGeo = new THREE.IcosahedronGeometry(0.55, 1);
+    // 3. InstancedMesh Camera-Facing Billboarded Wispy Smoke / Frost Mist / Dust Quads (ZERO spheres/icosahedrons!)
+    const cloudGeo = new THREE.PlaneGeometry(1.6, 1.6);
     const cloudMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
+      map: vfxTex.texWispySmoke,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -239,30 +269,49 @@ export class VFXManager {
       this.spellLights.push({ light, age: 1, maxAge: 1, peakIntensity: 0 });
     }
 
-    // 5. Colossal Shockwave Ring Pool (32 cap)
-    const ringGeo = new THREE.RingGeometry(0.72, 1.0, 36);
+    // 5. UV-Eroded Shader Shockwave Ring Pool (ZERO plain solid rings!)
+    const ringGeo = new THREE.PlaneGeometry(2.0, 2.0);
     ringGeo.rotateX(-Math.PI / 2);
     this.rings = new ObjectPool<PooledRing>(
       16,
       32,
       () => {
+        const mat = createShockwaveErodeMaterial(0xffffff, vfxTex.texNoiseErode);
+        const mesh = new THREE.Mesh(ringGeo, mat);
+        mesh.visible = false;
+        scene.add(mesh);
+        return { mesh, mat, age: 0, maxAge: 0.5, startScale: 0.8, endScale: 16.0 };
+      },
+      (r) => {
+        r.mesh.visible = false;
+        r.mesh.rotation.set(0, 0, 0);
+        r.age = 0;
+      },
+    );
+
+    // 5b. Camera-Facing texSoftGlow Star-Flare Pool (Perfect Parry, Impact Bursts)
+    const flareGeo = new THREE.PlaneGeometry(2.0, 2.0);
+    this.flares = new ObjectPool<PooledFlare>(
+      8,
+      16,
+      () => {
         const mat = new THREE.MeshBasicMaterial({
           color: 0xffffff,
+          map: vfxTex.texSoftGlow,
           transparent: true,
           opacity: 0,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
-        const mesh = new THREE.Mesh(ringGeo, mat);
+        const mesh = new THREE.Mesh(flareGeo, mat);
         mesh.visible = false;
         scene.add(mesh);
-        return { mesh, age: 0, maxAge: 0.5, startScale: 0.8, endScale: 16.0 };
+        return { mesh, age: 0, maxAge: 0.35, startScale: 1.0, endScale: 8.0 };
       },
-      (r) => {
-        r.mesh.visible = false;
-        r.mesh.rotation.set(0, 0, 0);
-        r.age = 0;
+      (f) => {
+        f.mesh.visible = false;
+        f.age = 0;
       },
     );
 
@@ -291,7 +340,7 @@ export class VFXManager {
       6,
       12,
       () => {
-        const mat = createVoidRiftTearMaterial();
+        const mat = createVoidRiftTearMaterial(vfxTex.texNoiseErode);
         const mesh = new THREE.Mesh(riftGeo, mat);
         mesh.visible = false;
         scene.add(mesh);
@@ -304,25 +353,26 @@ export class VFXManager {
       },
     );
 
-    // 8. Towering Erupting Flame / Energy Pillars Pool (16 cap)
-    const pillarGeo = new THREE.CylinderGeometry(1.1, 2.4, 1.0, 12, 1, true);
-    pillarGeo.translate(0, 0.5, 0);
+    // 8. Crossed Scrolling Fire-Tongue / Energy Pillar Sheets (ZERO plain cylinders!)
+    const f1 = new THREE.PlaneGeometry(3.4, 1.0);
+    f1.translate(0, 0.5, 0);
+    const f2 = f1.clone();
+    f2.rotateY(Math.PI / 3);
+    const f3 = f1.clone();
+    f3.rotateY((2 * Math.PI) / 3);
+    const pillarGeo = mergeGeometries([f1, f2, f3], false);
+    f1.dispose();
+    f2.dispose();
+    f3.dispose();
     this.pillars = new ObjectPool<PooledPillar>(
       8,
       16,
       () => {
-        const mat = new THREE.MeshBasicMaterial({
-          color: 0xff6b22,
-          transparent: true,
-          opacity: 0,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        });
+        const mat = createFireTongueMaterial(0xff6b22, vfxTex.texNoiseErode);
         const mesh = new THREE.Mesh(pillarGeo, mat);
         mesh.visible = false;
         scene.add(mesh);
-        return { mesh, age: 0, maxAge: 1.2, maxHeight: 16 };
+        return { mesh, mat, age: 0, maxAge: 1.2, maxHeight: 16 };
       },
       (p) => {
         p.mesh.visible = false;
@@ -356,6 +406,7 @@ export class VFXManager {
 
     // Baseball Perfect Parry star-flare spectacle!
     bus.on('combat:perfectParry', ({ position }) => {
+      this.spawnStarFlare(position, 0xfff2aa, 1.8, 10.5, 0.34);
       this.spawnSparks(position, 0xffe066, 60, 20, 1.35, 0.65, -16);
       this.spawnRing(position, 0xfff0a0, 0.8, 12.5, 0.38);
       this.spawnRing(position, 0xffb833, 0.4, 19.0, 0.52);
@@ -532,10 +583,25 @@ export class VFXManager {
     r.maxAge = duration;
     r.startScale = startScale;
     r.endScale = endScale;
-    const mat = r.mesh.material as THREE.MeshBasicMaterial;
-    mat.color.setHex(colorHex);
-    mat.opacity = 0.96;
+    (r.mat.uniforms.uColor.value as THREE.Color).setHex(colorHex);
+    r.mat.uniforms.uProgress.value = 0;
+    r.mat.uniforms.uOpacity.value = 0.98;
     r.mesh.scale.setScalar(startScale);
+  }
+
+  /** Blinding camera-facing texSoftGlow star-flare flash for Perfect Parries & spell detonations! */
+  spawnStarFlare(origin: THREE.Vector3, colorHex: number, startScale = 1.5, endScale = 9.0, duration = 0.32): void {
+    const f = this.flares.acquire();
+    f.mesh.visible = true;
+    f.mesh.position.copy(origin);
+    f.age = 0;
+    f.maxAge = duration;
+    f.startScale = startScale;
+    f.endScale = endScale;
+    const mat = f.mesh.material as THREE.MeshBasicMaterial;
+    mat.color.setHex(colorHex);
+    mat.opacity = 1.0;
+    f.mesh.scale.setScalar(startScale);
   }
 
   /** Expanding 3D Mach-Cone sonic boom ring for Spacebar Aerial Dash Surge! */
@@ -579,9 +645,8 @@ export class VFXManager {
     p.age = 0;
     p.maxAge = duration;
     p.maxHeight = height;
-    const mat = p.mesh.material as THREE.MeshBasicMaterial;
-    mat.color.setHex(colorHex);
-    mat.opacity = 0.9;
+    (p.mat.uniforms.uColor.value as THREE.Color).setHex(colorHex);
+    p.mat.uniforms.uOpacity.value = 0.95;
     p.mesh.scale.set(radius, 0.5, radius);
   }
 
@@ -614,6 +679,7 @@ export class VFXManager {
     this.cloudMesh.instanceMatrix.needsUpdate = true;
 
     this.rings.releaseAll();
+    this.flares.releaseAll();
     this.machCones.releaseAll();
     this.rifts.releaseAll();
     this.pillars.releaseAll();
@@ -705,7 +771,8 @@ export class VFXManager {
     }
     if (shardsDirty) this.shardMesh.instanceMatrix.needsUpdate = true;
 
-    // Update Instanced Ember / Smoke / Mist Clouds
+    // Update Instanced Camera-Facing Billboarded Wispy Smoke / Mist / Dust Quads
+    const camQuat = this.engine?.camera.quaternion;
     let cloudsDirty = false;
     for (let i = 0; i < MAX_CLOUDS; i++) {
       const c = this.clouds[i];
@@ -722,21 +789,39 @@ export class VFXManager {
       const t = c.age / c.maxAge;
       const sc = (c.startScale + (c.endScale - c.startScale) * t) * Math.sin((1 - t) * Math.PI * 0.5);
       _dummy.position.copy(c.pos);
-      _dummy.rotation.set(t * 2, t * 3, 0);
+      if (camQuat) {
+        _dummy.quaternion.copy(camQuat);
+        _dummy.rotateZ(t * 1.4 + i * 0.7);
+      } else {
+        _dummy.rotation.set(0, t * 2, 0);
+      }
       _dummy.scale.setScalar(Math.max(0.001, sc));
       _dummy.updateMatrix();
       this.cloudMesh.setMatrixAt(i, _dummy.matrix);
     }
     if (cloudsDirty) this.cloudMesh.instanceMatrix.needsUpdate = true;
 
-    // Shockwave Rings
+    // UV-Eroded Shockwave Rings
     this.rings.forEachActive((r) => {
       r.age += dt;
       if (r.age >= r.maxAge) return true;
       const t = r.age / r.maxAge;
       const ease = 1 - Math.pow(1 - t, 3);
       r.mesh.scale.setScalar(r.startScale + (r.endScale - r.startScale) * ease);
-      (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.94;
+      r.mat.uniforms.uProgress.value = t;
+      r.mat.uniforms.uOpacity.value = (1 - t) * 0.96;
+      return false;
+    });
+
+    // Camera-Facing Star-Flare Bursts
+    this.flares.forEachActive((f) => {
+      f.age += unscaledDt;
+      if (f.age >= f.maxAge) return true;
+      const t = f.age / f.maxAge;
+      const ease = 1 - Math.pow(1 - t, 3);
+      f.mesh.scale.setScalar(f.startScale + (f.endScale - f.startScale) * ease);
+      if (camQuat) f.mesh.quaternion.copy(camQuat);
+      (f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.pow(1 - t, 1.6);
       return false;
     });
 
@@ -764,15 +849,16 @@ export class VFXManager {
       return false;
     });
 
-    // Towering Erupting Flame / Energy Pillars
+    // Crossed Scrolling Fire-Tongue / Energy Pillars
     this.pillars.forEachActive((p) => {
       p.age += dt;
       if (p.age >= p.maxAge) return true;
       const t = p.age / p.maxAge;
       const grow = Math.min(1, t * 4.5);
       p.mesh.scale.y = Math.max(0.2, p.maxHeight * grow);
-      p.mesh.rotation.y += dt * 4.5;
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (1 - t) * 0.88);
+      p.mesh.rotation.y += dt * 1.4;
+      p.mat.uniforms.uTime.value = elapsed;
+      p.mat.uniforms.uOpacity.value = Math.max(0, (1 - t) * 0.96);
       return false;
     });
 

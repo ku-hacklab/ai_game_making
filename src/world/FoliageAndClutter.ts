@@ -199,11 +199,14 @@ export class FoliageAndClutter {
     const norm = new THREE.Vector3();
     const col = new THREE.Color();
 
-    // Scatter across Village of Home (dense lush meadow), temperate southern riverbank, and Cursed Ancient Forest!
+    // Strict biome filtering:
+    // - Zone 0 (Village of Home, z > 98): lush golden meadow + yellow summer wildflowers ONLY here!
+    // - Zone 1 (Frostfang Valley): frost-dusted dry winter reeds (ZERO yellow summer flowers on snow!)
+    // - Zone 2 (Cursed Ancient Forest): dark emerald-violet undergrowth (no bright yellow summer flowers)
     const regions = [
-      { cx: 0, cz: 136, radius: 56, count: 5400, flowerChance: 0.25, tintA: 0x86a84f, tintB: 0xb0ba62 },
-      { cx: -28, cz: 86, radius: 34, count: 1400, flowerChance: 0.16, tintA: 0x739454, tintB: 0x9aa862 },
-      { cx: -80, cz: -82, radius: 54, count: 3200, flowerChance: 0.14, tintA: 0x4b7054, tintB: 0x6d548a },
+      { cx: 0, cz: 138, radius: 54, count: 5400, flowerChance: 0.24, onlyZone0Flowers: true, tintA: 0x86a84f, tintB: 0xb0ba62 },
+      { cx: -95, cz: 35, radius: 46, count: 1400, flowerChance: 0.0, onlyZone0Flowers: false, tintA: 0x7a8f99, tintB: 0xb4c8d4 },
+      { cx: -80, cz: -82, radius: 54, count: 3200, flowerChance: 0.0, onlyZone0Flowers: false, tintA: 0x4b7054, tintB: 0x6d548a },
     ];
 
     for (const reg of regions) {
@@ -233,7 +236,7 @@ export class FoliageAndClutter {
         dummy.scale.set(scaleXZ, scaleY, scaleXZ);
         dummy.updateMatrix();
 
-        if (rand() < reg.flowerChance && flowerMatrices.length < 2200) {
+        if (reg.onlyZone0Flowers && z > 98 && rand() < reg.flowerChance && flowerMatrices.length < 2200) {
           flowerMatrices.push(dummy.matrix.clone());
         } else if (grassMatrices.length < 8200) {
           grassMatrices.push(dummy.matrix.clone());
@@ -347,33 +350,38 @@ export class FoliageAndClutter {
     const curve = new THREE.CatmullRomCurve3(RIVER_CONTROL_POINTS.map((v) => new THREE.Vector3(v.x, 0, v.y)));
     const mats: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
+    const rockNorm = new THREE.Vector3();
 
     for (let i = 0; i < 68; i++) {
       const t = rand();
       const pt = curve.getPoint(t);
       const side = rand() > 0.5 ? 1 : -1;
-      const dist = 6.2 + rand() * 5.8;
-      const x = pt.x + (rand() - 0.5) * 3.5;
+      const dist = 6.2 + rand() * 5.2;
+      const x = pt.x + (rand() - 0.5) * 3.2;
       const z = pt.z + side * dist;
-      if (Math.hypot(x - GOTHIC_BRIDGE_POS.x, z - GOTHIC_BRIDGE_POS.z) < 7.5) continue;
+      if (Math.hypot(x - GOTHIC_BRIDGE_POS.x, z - GOTHIC_BRIDGE_POS.z) < 9.5) continue;
+      terrain.getTerrainNormal(x, z, rockNorm);
+      if (rockNorm.y < 0.72) continue; // Never float on steep mountain cliff faces!
       const y = terrain.computeBaseHeight(x, z);
-      const sc = 0.65 + rand() * 1.35;
-      dummy.position.set(x, y - 0.28 * sc, z);
-      dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
-      dummy.scale.set(sc * (0.9 + rand() * 0.4), sc * (0.6 + rand() * 0.45), sc * (0.9 + rand() * 0.4));
+      const sc = 0.65 + rand() * 1.25;
+      dummy.position.set(x, y - 0.36 * sc, z);
+      dummy.rotation.set((rand() - 0.5) * 0.16, rand() * Math.PI * 2, (rand() - 0.5) * 0.16);
+      dummy.scale.set(sc * (0.9 + rand() * 0.35), sc * (0.65 + rand() * 0.4), sc * (0.9 + rand() * 0.35));
       dummy.updateMatrix();
       mats.push(dummy.matrix.clone());
       this.registerContactShadow(x, y, z, 1.35 * sc);
     }
 
-    // Extra large boulders framing Waterfall plunge pool
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const x = WATERFALL_POS.x + Math.cos(a) * (6.5 + rand() * 3);
-      const z = WATERFALL_POS.z + Math.sin(a) * (6.5 + rand() * 3);
+    // Extra large boulders framing Waterfall plunge pool (grounded strictly on flat pool rim)
+    for (let i = 0; i < 8; i++) {
+      const a = -Math.PI * 0.35 + (i / 7) * Math.PI * 0.7;
+      const x = WATERFALL_POS.x + Math.cos(a) * (7.5 + rand() * 2.5);
+      const z = WATERFALL_POS.z + Math.sin(a) * (7.5 + rand() * 2.5);
+      terrain.getTerrainNormal(x, z, rockNorm);
+      if (rockNorm.y < 0.65) continue;
       const y = terrain.computeBaseHeight(x, z);
-      const sc = 1.6 + rand() * 1.4;
-      dummy.position.set(x, y - 0.4, z);
+      const sc = 1.4 + rand() * 1.1;
+      dummy.position.set(x, y - 0.45 * sc, z);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       dummy.scale.set(sc, sc * 0.85, sc);
       dummy.updateMatrix();
@@ -566,9 +574,9 @@ export class FoliageAndClutter {
       { x: 5.8, z: 128, rot: Math.PI },
       { x: -5.8, z: 108, rot: 0 },
       { x: 5.8, z: 108, rot: Math.PI, addLight: true },
-      // Gothic Bridge piers
-      { x: GOTHIC_BRIDGE_POS.x - 8.2, y: 2.9, z: GOTHIC_BRIDGE_POS.z - 2.6, rot: Math.PI / 2, addLight: true },
-      { x: GOTHIC_BRIDGE_POS.x + 8.2, y: 2.9, z: GOTHIC_BRIDGE_POS.z + 2.6, rot: -Math.PI / 2 },
+      // Gothic Bridge North & South bank stone abutments (grounded firmly on terrain, never floating!)
+      { x: GOTHIC_BRIDGE_POS.x - 3.0, z: GOTHIC_BRIDGE_POS.z + 9.2, rot: 0, addLight: true },
+      { x: GOTHIC_BRIDGE_POS.x + 3.0, z: GOTHIC_BRIDGE_POS.z - 9.2, rot: Math.PI },
       // Shrines
       { x: ZONES[1].shrinePos.x - 3.2, z: ZONES[1].shrinePos.z + 1.5, rot: 0 },
       { x: ZONES[2].shrinePos.x + 3.2, z: ZONES[2].shrinePos.z + 1.5, rot: Math.PI, addLight: true },
@@ -586,7 +594,7 @@ export class FoliageAndClutter {
     const dummy = new THREE.Object3D();
     lanternSpots.forEach((l, i) => {
       const y = l.y ?? terrain.computeBaseHeight(l.x, l.z);
-      dummy.position.set(l.x, y - 0.1, l.z);
+      dummy.position.set(l.x, y - 0.18, l.z);
       dummy.rotation.set(0, l.rot, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();

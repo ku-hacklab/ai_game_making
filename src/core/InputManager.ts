@@ -133,10 +133,7 @@ export class InputManager {
     });
 
     window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.leftMouseDown = false;
-      this.rightMouseDown = false;
-      this.shiftHeld = false;
+      this.clear();
     });
 
     document.addEventListener('pointerlockchange', () => {
@@ -219,6 +216,19 @@ export class InputManager {
     return { x, y };
   }
 
+  /** Clears all held keys, mouse deltas, and buffered inputs (used on pause/menu/blur). */
+  clear(): void {
+    this.keys.clear();
+    this.buffer.clear();
+    this.mouseDeltaX = 0;
+    this.mouseDeltaY = 0;
+    this.leftMouseDown = false;
+    this.rightMouseDown = false;
+    this.shiftHeld = false;
+    this.draggingSlice = false;
+    this.currentSlice = null;
+  }
+
   setCleaveDragMode(active: boolean): void {
     this.cleaveDragMode = active;
     this.draggingSlice = false;
@@ -237,7 +247,7 @@ export class InputManager {
       try {
         const res = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
         if (res && typeof res.catch === 'function') {
-          res.catch(() => {});
+          res.catch(() => { });
         }
       } catch {
         // Ignore pointer lock rejection in restricted/iframe contexts

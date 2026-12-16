@@ -149,14 +149,17 @@ export function createTerrainSplatMaterial(textures: BakedTextures): THREE.MeshS
       vec3 biomeCol = colVillage * bw.x + colFrost * bw.y + colCursed * bw.z + colVolcanic * bw.w;
       biomeCol *= tintVar;
 
-      // Automatic Triplanar Stratified Dark Cliff Rock on steep slopes (worldNormal.y < 0.72)
-      float cliffMask = smoothstep(0.78, 0.56, vWorldNorm.y);
-      vec3 cliffTint = mix(vec3(0.85, 0.82, 0.80), vec3(0.58, 0.46, 0.44), bw.w);
-      biomeCol = mix(biomeCol, rockCol * cliffTint, cliffMask);
+      // Automatic Triplanar Stratified Dark Cliff Rock on steep slopes (worldNormal.y < 0.72) + snow crevices
+      float cliffMask = smoothstep(0.76, 0.52, vWorldNorm.y);
+      vec3 darkCliff = rockCol * mix(vec3(0.56, 0.55, 0.58), vec3(0.42, 0.34, 0.32), bw.w);
+      float snowCrevice = smoothstep(12.0, 32.0, vWorldPos.y) * smoothstep(0.35, 0.78, vWorldNorm.y) * smoothstep(0.42, 0.78, nDetail) * (1.0 - bw.w * 0.85);
+      darkCliff = mix(darkCliff, vec3(0.86, 0.91, 0.96), snowCrevice * 0.65);
+      biomeCol = mix(biomeCol, darkCliff, cliffMask);
 
-      // Worn Medieval Cobblestone Road
-      float roadMask = clamp(vSurfaceInfo.x * (1.0 - cliffMask * 0.85), 0.0, 1.0);
-      biomeCol = mix(biomeCol, cobbleCol * vec3(1.06, 1.01, 0.94), roadMask * 0.92);
+      // Worn Medieval Cobblestone Road with noisy feathered edges (ZERO harsh rectangular seams!)
+      float roadNoiseFeather = (nDetail - 0.5) * 0.42 + (nMacro - 0.5) * 0.22;
+      float roadMask = smoothstep(0.16, 0.82, vSurfaceInfo.x + roadNoiseFeather) * (1.0 - cliffMask * 0.88);
+      biomeCol = mix(biomeCol, cobbleCol * vec3(1.02, 0.97, 0.90), clamp(roadMask, 0.0, 1.0) * 0.90);
 
       // Wet Shoreline & Riverbed Pebbles (worldPos.y < waterY + 1.1m)
       float wetShore = smoothstep(1.25, -0.15, vWorldPos.y) * clamp(vSurfaceInfo.z + 0.35, 0.0, 1.0);

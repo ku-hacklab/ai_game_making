@@ -438,12 +438,19 @@ export class EnemyBase implements CombatTarget {
         break;
     }
 
-    // Integrate motion & snap to ground (or hover height for Gargoyles)
+    // Integrate motion & snap to ground (or hover height for Gargoyles) with NaN guard
+    if (!Number.isFinite(this.velocity.x) || !Number.isFinite(this.velocity.z)) {
+      this.velocity.set(0, 0, 0);
+    }
     this.position.addScaledVector(this.velocity, dt);
+    if (!Number.isFinite(this.position.x) || !Number.isFinite(this.position.z)) {
+      this.position.copy(this.homePos);
+    }
     const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y + 2);
     if (this.isAerial) {
-      const targetY = groundY + 3.2;
+      const targetY = Math.max(groundY + 2.4, groundY + 3.2);
       this.position.y += (targetY - this.position.y) * Math.min(1, dt * 4);
+      if (this.position.y < groundY + 1.2) this.position.y = groundY + 1.2;
     } else {
       this.position.y = groundY;
     }

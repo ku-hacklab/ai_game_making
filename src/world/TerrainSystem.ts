@@ -26,11 +26,43 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function hash2(ix: number, iz: number): number {
+  const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function valueNoise2D(x: number, z: number): number {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz);
+  const b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1);
+  const d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+/** Asymmetrical 4-octave domain-warped ridged alpine noise (1 - |n|): rugged crags, ZERO smooth cones! */
 function ridgeNoise(x: number, z: number): number {
-  const n1 = 1.0 - Math.abs(Math.sin(x * 0.042 + Math.cos(z * 0.038) * 1.4));
-  const n2 = 1.0 - Math.abs(Math.cos(z * 0.058 - Math.sin(x * 0.049) * 1.2));
-  const n3 = Math.sin(x * 0.11 + z * 0.09) * 0.5 + 0.5;
-  return n1 * n2 * 0.72 + n3 * 0.28;
+  const wx = x * 0.022 + valueNoise2D(x * 0.015 + 11.3, z * 0.015 - 5.7) * 1.6;
+  const wz = z * 0.022 + valueNoise2D(x * 0.015 - 8.1, z * 0.015 + 17.2) * 1.6;
+  let sum = 0;
+  let amp = 0.56;
+  let freq = 1.0;
+  let weight = 1.0;
+  for (let o = 0; o < 4; o++) {
+    const n = valueNoise2D(wx * freq + o * 19.7, wz * freq - o * 13.1) * 2.0 - 1.0;
+    let r = 1.0 - Math.abs(n);
+    r = r * r * weight;
+    weight = Math.min(1.0, Math.max(0.2, r * 1.8));
+    sum += r * amp;
+    freq *= 2.08;
+    amp *= 0.48;
+  }
+  return Math.min(1.2, Math.max(0, sum));
 }
 
 function distToPolyline(x: number, z: number, pts: readonly THREE.Vector2[]): { dist: number; t: number } {
@@ -131,8 +163,8 @@ export class TerrainSystem {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.updateMatrix();
 
-    // Register Gothic Bridge walkable deck so hero & camera cross cleanly over river gorge
-    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 9.2, 3.0, 2.9, -0.14);
+    // Register Gothic Bridge walkable deck aligned perpendicular across river channel (connecting N/S banks!)
+    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 9.5, 3.2, 2.85, Math.PI * 0.5 - 0.14);
   }
 
   registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0): void {
@@ -204,12 +236,14 @@ export class TerrainSystem {
     const wfMask = smoothstep(4.5, 14.5, wfDist);
     h = THREE.MathUtils.lerp(h, -2.2, gorgeCarve * wfMask);
 
-    // Layered Jagged Outer Mountain Rim framing the entire 420m world (no flat horizon cutoffs!)
+    // Layered Jagged Asymmetrical Alpine Mountain Rim framing the entire 420m world (ZERO smooth cones!)
     const radial = Math.max(Math.abs(x), Math.abs(z));
-    if (radial > 152) {
-      const rimT = smoothstep(152, 206, radial);
-      const peaks = 18.0 + ridgeNoise(x * 0.9, z * 0.9) * 34.0 + Math.abs(Math.sin(x * 0.08 - z * 0.07)) * 12.0;
-      h += rimT * rimT * peaks;
+    if (radial > 146) {
+      const rimT = smoothstep(146, 206, radial);
+      const sharpPeak = ridgeNoise(x * 1.35, z * 1.35);
+      const cragDetail = ridgeNoise(x * 2.8 + 41.0, z * 2.8 - 27.0);
+      const peaks = 14.0 + sharpPeak * 44.0 + cragDetail * 14.0;
+      h += Math.pow(rimT, 1.55) * peaks;
     }
 
     return h;

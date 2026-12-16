@@ -4,6 +4,7 @@ import { InputManager } from './core/InputManager';
 import { saveSystem } from './core/SaveSystem';
 import { bus } from './core/EventBus';
 import { bakeAllTextures } from './shaders/TextureBaker';
+import { bakeVFXTextures } from './shaders/VFXTextureBaker';
 import { AssetManager } from './core/AssetManager';
 import { TerrainSystem } from './world/TerrainSystem';
 import { WorldBuilder } from './world/WorldBuilder';
@@ -66,7 +67,7 @@ async function bootstrap(): Promise<void> {
   const terrain = new TerrainSystem(textures);
   engine.scene.add(terrain.mesh);
 
-  const hud = new HUDManager(uiRoot);
+  const hud = new HUDManager(uiRoot, canvas);
   const perf = new PerfOverlay(uiRoot);
   engine.onStatsUpdate = (s) => perf.update(s);
 
@@ -152,16 +153,21 @@ async function bootstrap(): Promise<void> {
     },
     onResume: () => {
       menus.setPaused(false);
+      hud.setPaused(false);
       engine.paused = false;
+      input.clear();
       input.enabled = true;
       input.requestPointerLock();
     },
     onOpenInventory: () => {
+      hud.setPaused(true);
       inventoryUI?.toggle();
     },
     onReturnTitle: () => {
       menus.setPaused(false);
+      hud.setPaused(false);
       engine.paused = false;
+      input.clear();
       input.enabled = false;
       input.releasePointerLock();
       player.inspectMode = false;
@@ -201,8 +207,11 @@ async function bootstrap(): Promise<void> {
     menus.updateLoading(p.loaded, p.total, p.currentKey);
   });
 
+  // Bake all procedural VFX texture atlases ONCE at startup (ZERO runtime FBM loops!)
+  const vfxTextures = bakeVFXTextures();
+
   // Build Complete 5-Zone World, Dense Foliage/Clutter, Water, Atmosphere, Interactivity, Mobs, Slicer, Spells, Time Reverse & All 4 Bosses
-  vfx = new VFXManager(engine.scene, textures);
+  vfx = new VFXManager(engine.scene, textures, vfxTextures);
   vfx.bindDirector(engine, audio);
   interactivity = new WorldInteractivity(engine.scene, assets, vfx);
   clutter = new FoliageAndClutter(engine.scene, terrain, textures);
@@ -233,7 +242,7 @@ async function bootstrap(): Promise<void> {
     bossIgnisRex.checkIceCoreHit(center, radius);
   };
 
-  player = new PlayerController(engine.scene, assets, textures.contactShadow);
+  player = new PlayerController(engine.scene, assets, textures.contactShadow, vfxTextures);
   player.difficulty = saved.difficulty;
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
@@ -261,6 +270,8 @@ async function bootstrap(): Promise<void> {
 
   inventoryUI = new InventoryUI(inventory, canvas, (open) => {
     engine.paused = open;
+    hud.setPaused(open);
+    input.clear();
     input.enabled = !open;
     if (!open) input.requestPointerLock();
   });
@@ -522,7 +533,9 @@ async function bootstrap(): Promise<void> {
     if (story.stage === 'TITLE') return;
     const next = !menus.isPaused;
     menus.setPaused(next);
+    hud.setPaused(next);
     engine.paused = next;
+    input.clear();
     input.enabled = !next;
     if (next) input.releasePointerLock();
     else input.requestPointerLock();
@@ -672,7 +685,7 @@ async function bootstrap(): Promise<void> {
       if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
     }
 
-    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
+    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints, inventory);
   });
 
   engine.start();

@@ -162,7 +162,11 @@ export class CameraController {
       return;
     }
 
-    // GAMEPLAY MODE
+    // GAMEPLAY MODE — NaN-proof yaw/pitch/heroPos
+    if (!Number.isFinite(this.yaw)) this.yaw = Math.PI;
+    if (!Number.isFinite(this.pitch)) this.pitch = 0.24;
+    const safeMouseX = Number.isFinite(mouseDeltaX) ? THREE.MathUtils.clamp(mouseDeltaX, -220, 220) : 0;
+    const safeMouseY = Number.isFinite(mouseDeltaY) ? THREE.MathUtils.clamp(mouseDeltaY, -220, 220) : 0;
     this.targetDistance = isFlying ? 7.8 : lockOnTarget ? 6.8 : 5.8;
     this.distance += (this.targetDistance - this.distance) * Math.min(1, unscaledDt * 6);
 
@@ -178,8 +182,8 @@ export class CameraController {
       const desiredPitch = THREE.MathUtils.clamp(0.24 - (_toTarget.y / hDist) * 0.45, -0.25, 0.62);
       this.pitch += (desiredPitch - this.pitch) * Math.min(1, dt * 6.5);
     } else {
-      this.yaw -= mouseDeltaX * 0.0024;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + mouseDeltaY * 0.0022, -0.45, 1.15);
+      this.yaw -= safeMouseX * 0.0024;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + safeMouseY * 0.0022, -0.45, 1.15);
     }
 
     const cosP = Math.cos(this.pitch);
@@ -203,7 +207,11 @@ export class CameraController {
     }
 
     const posLerp = Math.min(1, unscaledDt * (isFlying ? 9.5 : 13.5));
-    this.curPos.lerp(_desiredPos, posLerp);
+    if (!Number.isFinite(this.curPos.x) || !Number.isFinite(this.curPos.y) || !Number.isFinite(this.curPos.z)) {
+      this.curPos.copy(_desiredPos);
+    } else {
+      this.curPos.lerp(_desiredPos, posLerp);
+    }
 
     if (lockOnTarget) {
       _lookAtPos.lerpVectors(_targetPos, lockOnTarget, 0.45);
@@ -211,7 +219,11 @@ export class CameraController {
     } else {
       _lookAtPos.copy(_targetPos);
     }
-    this.curLook.lerp(_lookAtPos, Math.min(1, unscaledDt * 16));
+    if (!Number.isFinite(this.curLook.x) || !Number.isFinite(this.curLook.y) || !Number.isFinite(this.curLook.z)) {
+      this.curLook.copy(_lookAtPos);
+    } else {
+      this.curLook.lerp(_lookAtPos, Math.min(1, unscaledDt * 16));
+    }
 
     this.camera.position.copy(this.curPos);
     this.camera.lookAt(this.curLook);

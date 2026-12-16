@@ -10,6 +10,7 @@ import {
   type WeaponTierSpec,
 } from './CombatConstants';
 import type { AssetManager } from '../core/AssetManager';
+import type { VFXTextures } from '../shaders/VFXTextureBaker';
 import type { InputManager } from '../core/InputManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
@@ -134,7 +135,7 @@ export class PlayerController {
   onAerialDash?: (pos: THREE.Vector3, dir: THREE.Vector3) => void;
   onWaterStep?: (pos: THREE.Vector3, isFlyingWake: boolean) => void;
 
-  constructor(scene: THREE.Scene, assets: AssetManager, contactShadowTex?: THREE.Texture) {
+  constructor(scene: THREE.Scene, assets: AssetManager, contactShadowTex?: THREE.Texture, vfxTex?: VFXTextures) {
     this.assets = assets;
 
     const inst = assets.instantiate('hero_boy');
@@ -167,18 +168,19 @@ export class PlayerController {
       }
     }
 
-    // Sweeping AAA GLSL Crescent Slash Ribbon (wide 1.1m -> 3.65m blazing plasma arc!)
+    // Sweeping AAA UV-Eroded GLSL Crescent Slash Ribbon (dissolves organically along texNoiseErode!)
     const arcGeo = new THREE.RingGeometry(1.1, 3.65, 32, 1, -Math.PI * 0.52, Math.PI * 1.04);
     arcGeo.rotateX(-Math.PI / 2);
-    this.slashArcMat = createSlashRibbonMaterial(0xff9a38);
+    this.slashArcMat = createSlashRibbonMaterial(0xff9a38, vfxTex?.texNoiseErode);
     this.slashArcMesh = new THREE.Mesh(arcGeo, this.slashArcMat);
     this.slashArcMesh.position.y = 1.12;
     this.animator.root.add(this.slashArcMesh);
 
-    // Arcane Ward / Parry shield ring
-    const shieldGeo = new THREE.RingGeometry(0.45, 0.92, 24);
+    // Arcane Ward / Parry sacred rune shield (textured with texMagicRuneCircle — ZERO plain geometric ring!)
+    const shieldGeo = new THREE.PlaneGeometry(1.9, 1.9);
     const shieldMat = new THREE.MeshBasicMaterial({
       color: 0xffd24c,
+      map: vfxTex?.texMagicRuneCircle ?? null,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
@@ -671,6 +673,17 @@ export class PlayerController {
       this.updateGroundPhysics(dt, input, _moveDir, hasMove, styleTier.moveSpeedBonus, terrain);
     }
     const turnRate = (this.yaw - prevYaw) / Math.max(dt, 0.001);
+
+    // NaN-proof physics guard
+    if (!Number.isFinite(this.position.x) || !Number.isFinite(this.position.y) || !Number.isFinite(this.position.z)) {
+      const safeY = terrain.getTerrainHeight(0, 134, 6);
+      this.position.set(0, safeY, 134);
+      this.velocity.set(0, 0, 0);
+    }
+    if (!Number.isFinite(this.velocity.x) || !Number.isFinite(this.velocity.y) || !Number.isFinite(this.velocity.z)) {
+      this.velocity.set(0, 0, 0);
+    }
+    if (!Number.isFinite(this.yaw)) this.yaw = Math.PI;
 
     // Sync transform & WorldMorph wind-wake uniforms
     this.animator.root.position.copy(this.position);

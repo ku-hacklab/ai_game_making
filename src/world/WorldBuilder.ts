@@ -148,8 +148,9 @@ export class WorldBuilder {
     // ZONE 1: FROSTFANG RIVER VALLEY (-95, 35)
     // =========================================================================
     const bridge = assets.instantiate('env_gothic_bridge').root;
-    bridge.position.set(GOTHIC_BRIDGE_POS.x, 0.2, GOTHIC_BRIDGE_POS.z);
-    bridge.rotation.y = -0.14;
+    // Rotate perpendicular across the E-W river channel & sink piers firmly into the riverbed!
+    bridge.position.set(GOTHIC_BRIDGE_POS.x, -0.45, GOTHIC_BRIDGE_POS.z);
+    bridge.rotation.y = Math.PI * 0.5 - 0.14;
     this.zoneStaticGroups[1].add(bridge);
 
     const pineCoords: Array<[number, number]> = [
@@ -161,10 +162,10 @@ export class WorldBuilder {
       'env_tree_snow_pine',
       1,
       pineCoords.map(([x, z], i) => {
-        const y = yAt(x, z);
+        const y = terrain.computeBaseHeight(x, z);
         const sc = 0.9 + (i % 4) * 0.1;
         clutter.registerContactShadow(x, y, z, 2.8 * sc);
-        return { x, y: y - 0.25, z, rotY: i * 0.9, scale: sc };
+        return { x, y: y - 0.32, z, rotY: i * 0.9, scale: sc };
       }),
       { radius: 1.3, height: 12, flammable: true },
     );
@@ -213,10 +214,10 @@ export class WorldBuilder {
       'env_forest_boulder',
       2,
       boulderCoords.map(([x, z], i) => {
-        const y = yAt(x, z);
+        const y = terrain.computeBaseHeight(x, z);
         const sc = 0.85 + (i % 3) * 0.25;
         clutter.registerContactShadow(x, y, z, 2.5 * sc);
-        return { x, y: y - 0.32, z, rotY: i * 1.7, scale: sc };
+        return { x, y: y - 0.36, z, rotY: i * 1.7, scale: sc };
       }),
       { radius: 1.8, height: 3.5, flammable: false },
     );
