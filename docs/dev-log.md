@@ -13,3 +13,4 @@
 - 2026-12-16: สร้าง repo, AGENTS.md, CLAUDE.md, docs/rules-summary.md, docs/planning/*
 - 2026-12-16 M0: scaffold Vite + TS strict + three.js, `Engine.ts` (sun shadow, DRS, F3 overlay), placeholder cube scene, `base: './'`; `npm run build` passes
 - 2026-12-16 M0 verification (Codex) — synced through `afc40c2`, ran `npm ci` and `npm run build` successfully. Standardized GLB path on `public/models/`. No new dependencies. itch.io playback, Tripo credit records and earlier AI session exports remain unverified.
+- 2026-12-16 [PR #1](https://github.com/ku-hacklab/ai_game_making/pull/1) — merged `3d-model` into main at `263bd0f`. Build passed. [Eight GLBs](assets.md) checked for header and length. M1 uses procedural geometry while high-poly models await optimization.

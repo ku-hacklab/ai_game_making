@@ -14,10 +14,10 @@ Model with HD + Texture ≈ 25 credits. 14 P0 assets × 25 ≈ 350; allow 3× fo
 ## P0 assets (generate first, in this order)
 | # | Key (`public/models/…`) | Tris cap | Notes | Status |
 |---|---|---|---|---|
-| 1 | `hero_boy` | 25k | A-pose, bare hands (weapon attaches). Test rigging here | ☐ |
-| 2 | `wpn_0_club` | 5k | handle at origin, blade +Y | ☐ |
-| 3 | `npc_father`, `npc_mother` | 15k each | for Act 0 + silhouettes | ☐ |
-| 4 | `prop_wardrobe` | 5k | slatted door for POV scene | ☐ |
+| 1 | `hero_boy` | 25k | A-pose, bare hands (weapon attaches). Test rigging here | GLB received, see inventory |
+| 2 | `wpn_0_club` | 5k | handle at origin, blade +Y | GLB received, see inventory |
+| 3 | `npc_father`, `npc_mother` | 15k each | for Act 0 + silhouettes | GLB received, see inventory |
+| 4 | `prop_wardrobe` | 5k | slatted door for POV scene | GLB received, see inventory |
 | 5 | `boss_frostfang` | 25k | Boss 1 | ☐ |
 | 6 | `boss_ignis_rex` | 30k | Final boss; most important visual | ☐ |
 | 7 | `mob_ice_crawler` | 8k | scale/tint variants reused as other mobs | ☐ |
