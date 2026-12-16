@@ -457,10 +457,13 @@ async function bootstrap(): Promise<void> {
     player.unlockedPhoenix = zoneId >= 4;
     player.unlockedFlight = zoneId >= 4;
     player.unlockedTimeReverse = zoneId >= 4;
-    player.equipWeapon(Math.min(3, Math.max(0, zoneId - 1)) as 0 | 1 | 2 | 3);
+    const tier = Math.min(3, Math.max(0, zoneId - 1)) as 0 | 1 | 2 | 3;
+    const wpnIds = ['wpn_0_club', 'wpn_1_frost_club', 'wpn_2_rift_blade', 'wpn_3_solar_greatsword'] as const;
     if (zoneId >= 2) { inventory.grantBossLoot('frostfang'); inventory.equipOrb(1, 'glacial'); }
     if (zoneId >= 3) { inventory.grantBossLoot('mantis'); inventory.equipOrb(2, 'cleave'); }
     if (zoneId >= 4) { inventory.grantBossLoot('phoenix'); inventory.equipOrb(3, 'phoenix'); inventory.grantBossLoot('ignis_rex'); inventory.equipOrb(4, 'chrono'); }
+    inventory.equipWeapon(wpnIds[tier]);
+    player.equipWeapon(tier);
     player.recomputeStats(true);
     resetAllBosses(false);
     story.enterJourneyAtZone(zoneId);
