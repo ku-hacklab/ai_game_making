@@ -471,31 +471,24 @@ export class BossIgnisRex extends EnemyBase {
   }
 
   private spawnMeteorAtPlayer(player: PlayerController, count: number): void {
+    const origin = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
-      const origin = player.position.clone().add(new THREE.Vector3((i - (count - 1) * 0.5) * 8, 22 + i * 4, (Math.random() - 0.5) * 8));
-      const vel = player.position.clone().sub(origin).normalize().multiplyScalar(15);
-      const mesh = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.65, 1),
-        new THREE.MeshStandardMaterial({
-          color: 0x26f7ff,
-          emissive: 0x26f7ff,
-          emissiveIntensity: 1.8,
-          roughness: 0.4,
-        }),
+      origin.set(
+        player.position.x + (i - (count - 1) * 0.5) * 8,
+        player.position.y + 22 + i * 4,
+        player.position.z + (Math.random() - 0.5) * 8,
       );
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
       this.onSpawnProjectile?.({
-        mesh,
-        pos: origin,
-        vel,
+        kind: i % 2 === 0 ? 'FIREBALL' : 'ENERGY_BEAM',
+        origin,
+        targetPos: player.position,
+        speed: 15,
         damage: 34,
         telegraph: 'CYAN',
         owner: this,
-        reflected: false,
-        age: 0,
-        maxAge: 5.0,
         radius: 1.9,
+        maxAge: 5.0,
+        scale: i % 2 === 0 ? 2.2 : 1.85,
       });
     }
   }

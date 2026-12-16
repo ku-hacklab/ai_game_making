@@ -413,27 +413,23 @@ export class BossPhoenix extends EnemyBase {
     this.animator.setPose('lunge', 0.5);
 
     if (this.moveKind === 'FEATHERS') {
-      // 6 Homing Fiery Gold Feathers (Baseball Parry reflects them straight back to chunk Posture!)
+      // 6 Homing Fiery Gold Fireball GLB projectiles (Baseball Parry reflects them straight back to chunk Posture!)
+      const target = new THREE.Vector3(player.position.x, player.position.y + 1.1, player.position.z);
+      const origin = new THREE.Vector3();
       for (let i = 0; i < 6; i++) {
-        const origin = this.position.clone().add(new THREE.Vector3((i - 2.5) * 1.4, 1.5, 0));
-        const dir = player.position.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(origin).normalize();
-        const mesh = new THREE.Mesh(
-          new THREE.ConeGeometry(0.28, 1.4, 5),
-          new THREE.MeshBasicMaterial({ color: 0xffa838 }),
-        );
-        mesh.position.copy(origin);
-        this.scene.add(mesh);
+        origin.set(this.position.x + (i - 2.5) * 1.4, this.position.y + 1.5, this.position.z);
         this.onSpawnProjectile?.({
-          mesh,
-          pos: origin,
-          vel: dir.multiplyScalar(17 + i * 0.8),
+          kind: 'FIREBALL',
+          origin,
+          targetPos: target,
+          speed: 17 + i * 0.8,
           damage: 14,
           telegraph: 'GOLD',
           owner: this,
-          reflected: false,
-          age: 0,
-          maxAge: 4.0,
           radius: 0.65,
+          maxAge: 4.0,
+          scale: 0.82,
+          homingRate: 0.85,
         });
       }
       bus.emit('audio:sfx', { name: 'phoenix_cast', intensity: 0.7 });

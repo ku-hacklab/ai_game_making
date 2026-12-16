@@ -6,6 +6,7 @@ import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
+import type { ProjectileKind, ProjectileSpawnRequest } from '../combat/ProjectileSystem';
 
 export type EnemyState =
   | 'IDLE'
@@ -19,20 +20,9 @@ export type EnemyState =
   | 'FROZEN'
   | 'DEAD';
 
-export interface EnemyProjectile {
-  mesh: THREE.Mesh;
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
-  damage: number;
-  telegraph: TelegraphColor;
-  owner: EnemyBase;
-  reflected: boolean;
-  age: number;
-  maxAge: number;
-  radius: number;
-}
-
 const _dir = new THREE.Vector3();
+const _projOrigin = new THREE.Vector3();
+const _projTarget = new THREE.Vector3();
 
 /**
  * Shared AI State Machine for Fodder Mobs & Base Class hooks:
@@ -85,7 +75,7 @@ export class EnemyBase implements CombatTarget {
   protected attackRange = 3.2;
   protected aggroRange = 22;
 
-  onSpawnProjectile?: (proj: EnemyProjectile) => void;
+  onSpawnProjectile?: (req: ProjectileSpawnRequest) => void;
   onDeathSliceable?: (enemy: EnemyBase) => void;
 
   constructor(
@@ -461,11 +451,29 @@ export class EnemyBase implements CombatTarget {
     this.slowMult = 1.0; // Reset each frame; frozen zones re-apply
   }
 
+  private getSignatureProjectileKind(): ProjectileKind {
+    switch (this.assetKey) {
+      case 'mob_ice_crawler':
+      case 'boss_frostfang':
+        return 'ICE';
+      case 'mob_cinder_gargoyle':
+      case 'boss_phoenix':
+        return 'FIREBALL';
+      case 'mob_rift_beetle':
+      case 'mob_obsidian_knight':
+        return 'DARK_MAGIC';
+      default:
+        return 'ENERGY_BEAM';
+    }
+  }
+
   private chooseMobAttack(dist: number): void {
     if (this.assetKey === 'mob_rift_beetle' && dist > 2.2 && Math.random() < 0.45) {
       this.beginTelegraph('CRIMSON', 0.52, 'CHARGE');
-    } else if (this.assetKey === 'mob_cinder_gargoyle' && Math.random() < 0.4) {
+    } else if (this.assetKey === 'mob_cinder_gargoyle' && Math.random() < 0.45) {
       this.beginTelegraph('CYAN', 0.55, 'RANGED');
+    } else if (this.assetKey === 'mob_obsidian_knight' && dist > 3.0 && Math.random() < 0.4) {
+      this.beginTelegraph('GOLD', 0.52, 'RANGED');
     } else {
       this.beginTelegraph('GOLD', 0.44, 'MELEE');
     }
@@ -480,27 +488,21 @@ export class EnemyBase implements CombatTarget {
     const fwdZ = Math.cos(this.yaw);
 
     if (this.pendingAttackType === 'RANGED') {
-      const origin = this.position.clone().add(new THREE.Vector3(0, this.height * 0.6, 0));
-      const target = player.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-      const vel = target.sub(origin).normalize().multiplyScalar(this.activeTelegraph === 'CYAN' ? 16 : 14);
-      const color = this.activeTelegraph === 'CYAN' ? 0x26f7ff : this.assetKey === 'mob_ice_crawler' ? 0x7fd4ff : 0xb366ff;
-      const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(this.activeTelegraph === 'CYAN' ? 0.65 : 0.42, 1),
-        new THREE.MeshBasicMaterial({ color }),
-      );
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
+      _projOrigin.set(this.position.x, this.position.y + this.height * 0.6, this.position.z);
+      _projTarget.set(player.position.x, player.position.y + 1.1, player.position.z);
+      const kind = this.getSignatureProjectileKind();
+      const isCyan = this.activeTelegraph === 'CYAN';
       this.onSpawnProjectile?.({
-        mesh,
-        pos: origin,
-        vel,
+        kind,
+        origin: _projOrigin,
+        targetPos: _projTarget,
+        speed: isCyan ? 16 : 14.5,
         damage: this.baseDamage,
         telegraph: this.activeTelegraph,
         owner: this,
-        reflected: false,
-        age: 0,
+        radius: isCyan ? 0.9 : 0.6,
         maxAge: 4.5,
-        radius: this.activeTelegraph === 'CYAN' ? 0.9 : 0.55,
+        scale: isCyan ? 1.15 : 0.95,
       });
       return;
     }

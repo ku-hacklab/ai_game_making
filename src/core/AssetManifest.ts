@@ -1,4 +1,4 @@
-export type AssetCategory = 'character' | 'weapon' | 'boss' | 'mob' | 'env';
+export type AssetCategory = 'character' | 'weapon' | 'boss' | 'mob' | 'env' | 'vfx';
 
 export type AssetKey =
   // Characters & Story
@@ -38,7 +38,12 @@ export type AssetKey =
   | 'env_tree_deadwood'
   | 'env_citadel_gate'
   | 'env_knight_statue'
-  | 'env_floating_rock';
+  | 'env_floating_rock'
+  // Projectile VFX (Existing GLB models in public/models/)
+  | 'vfx_fireball'
+  | 'vfx_ice_shard'
+  | 'vfx_dark_magic'
+  | 'vfx_energy_beam';
 
 export interface AssetSpec {
   key: AssetKey;
@@ -105,6 +110,12 @@ export const ASSET_MANIFEST: Record<AssetKey, AssetSpec> = {
   env_citadel_gate: { key: 'env_citadel_gate', category: 'env', glbPath: null, targetSize: 22.0, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: true, priority: 2 },
   env_knight_statue: { key: 'env_knight_statue', category: 'env', glbPath: './models/env_knight_statue.glb', targetSize: 6.0, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: true, priority: 2 },
   env_floating_rock: { key: 'env_floating_rock', category: 'env', glbPath: './models/env_floating_rock.glb', targetSize: 14.0, normalizeAxis: 'x', castShadow: false, receiveShadow: true, applyWorldMorph: true, priority: 2 },
+
+  // Projectile VFX (100% existing GLB models from public/models/, normalized for combat projectiles, zero shadow casters)
+  vfx_fireball: { key: 'vfx_fireball', category: 'vfx', glbPath: './models/Spherical_Fireball.glb', targetSize: 1.0, normalizeAxis: 'y', castShadow: false, receiveShadow: false, applyWorldMorph: false, priority: 1 },
+  vfx_ice_shard: { key: 'vfx_ice_shard', category: 'vfx', glbPath: './models/env_ice_pillar.glb', targetSize: 1.35, normalizeAxis: 'y', castShadow: false, receiveShadow: false, applyWorldMorph: false, priority: 1 },
+  vfx_dark_magic: { key: 'vfx_dark_magic', category: 'vfx', glbPath: './models/Shadow Creature.glb', targetSize: 1.05, normalizeAxis: 'y', castShadow: false, receiveShadow: false, applyWorldMorph: false, priority: 2 },
+  vfx_energy_beam: { key: 'vfx_energy_beam', category: 'vfx', glbPath: './models/env_solar_obelisk.glb', targetSize: 1.55, normalizeAxis: 'y', castShadow: false, receiveShadow: false, applyWorldMorph: false, priority: 2 },
 };
 
 export const ALL_ASSET_KEYS = Object.keys(ASSET_MANIFEST) as AssetKey[];

@@ -407,6 +407,24 @@ export class BossFrostfang extends EnemyBase {
       this.vfx.spawnBurst(this.position, 0x8be2ff, 28, 12, 0.8, 0.7, -14);
       bus.emit('camera:trauma', { amount: 0.5 });
       if (dist < 11.5) player.receiveAttack(26, 'CRIMSON', this.position);
+      // Launch 3 Ice Shard GLB projectiles fanning toward player
+      const origin = new THREE.Vector3(this.position.x, this.position.y + 2.2, this.position.z);
+      const target = new THREE.Vector3(player.position.x, player.position.y + 1.1, player.position.z);
+      for (const yawOffset of [-0.26, 0, 0.26]) {
+        this.onSpawnProjectile?.({
+          kind: 'ICE',
+          origin,
+          targetPos: target,
+          speed: 18,
+          damage: 18,
+          telegraph: 'GOLD',
+          owner: this,
+          radius: 0.7,
+          maxAge: 4.0,
+          scale: 1.1,
+          yawOffset,
+        });
+      }
     }
   }
 

@@ -1,28 +1,29 @@
 import * as THREE from 'three';
-import { EnemyBase, type EnemyProjectile } from './EnemyBase';
+import { EnemyBase } from './EnemyBase';
+import { ProjectileSystem, type ProjectileSpawnRequest } from '../combat/ProjectileSystem';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import type { PlayerController } from '../combat/PlayerController';
 import { ENEMY_STATS } from '../combat/CombatConstants';
-import { bus } from '../core/EventBus';
 
 /**
  * Zone-Streamed Action Playground Fodder Mobs across Zones 1-4:
- * - Zone 1 Bridge: 5 Ice Crawlers (Gold melee + Gold Frost Bolts for Baseball Parry!)
- * - Zone 2 Entrance Gauntlet: 9 Rift Beetles (Cluster playground for [1] Ice freeze & shatter!)
- * - Zone 3 Spire: 6 Cinder Gargoyles (Aerial swoops + Cyan sliceable constructs!)
- * - Zone 4 Skybridge: 5 Obsidian Knights (3-hit sword combos + Cyan ground waves!)
+ * - Zone 1 Bridge: 5 Ice Crawlers (Gold melee + Gold Ice Shard GLB projectiles for Baseball Parry!)
+ * - Zone 2 Entrance Gauntlet: 9 Rift Beetles (Dark Magic GLB orbs + cluster playground for [1] Ice!)
+ * - Zone 3 Spire: 6 Cinder Gargoyles (Aerial swoops + Fireball GLB projectiles!)
+ * - Zone 4 Skybridge: 5 Obsidian Knights (3-hit sword combos + Dark Magic GLB projectiles!)
  */
 export class EnemyManager {
   readonly enemies: EnemyBase[] = [];
-  readonly projectiles: EnemyProjectile[] = [];
+  readonly projectileSystem: ProjectileSystem;
   private readonly scene: THREE.Scene;
   private readonly vfx: VFXManager;
 
   constructor(scene: THREE.Scene, assets: AssetManager, terrain: TerrainSystem, vfx: VFXManager) {
     this.scene = scene;
     this.vfx = vfx;
+    this.projectileSystem = new ProjectileSystem(scene, assets, vfx);
     const yAt = (x: number, z: number) => terrain.getTerrainHeight(x, z);
 
     // 1. Zone 1 Bridge: 5 Ice Crawlers
@@ -111,32 +112,21 @@ export class EnemyManager {
   private spawnMob(assets: AssetManager, cfg: ConstructorParameters<typeof EnemyBase>[3]): void {
     const mob = new EnemyBase(this.scene, assets, this.vfx, cfg);
     mob.animator.root.visible = false; // Culled until player approaches zone (<110m)
-    mob.onSpawnProjectile = (p) => this.projectiles.push(p);
+    mob.onSpawnProjectile = (req) => this.projectileSystem.spawn(req);
     this.enemies.push(mob);
   }
 
-  addExternalProjectile(proj: EnemyProjectile): void {
-    this.projectiles.push(proj);
+  addExternalProjectile(req: ProjectileSpawnRequest): void {
+    this.projectileSystem.spawn(req);
+  }
+
+  clearProjectiles(): void {
+    this.projectileSystem.clearAll();
   }
 
   /** Bisects all Cyan-telegraphed projectiles/constructs within a cleave corridor! */
   sliceCyanProjectiles(center: THREE.Vector3, radius: number, player: PlayerController): number {
-    let count = 0;
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      if (p.telegraph !== 'CYAN') continue;
-      if (p.pos.distanceTo(center) < radius + p.radius) {
-        // Send molten chunk slamming back into caster!
-        p.reflected = true;
-        p.vel.subVectors(p.owner.position, p.pos).normalize().multiplyScalar(36);
-        p.damage = Math.round(p.damage * 3.0);
-        (p.mesh.material as THREE.MeshBasicMaterial).color.setHex(0xffe08a);
-        this.vfx.spawnBurst(p.pos, 0x38e8ff, 16, 10, 0.55, 0.45, -10);
-        player.addStylePoints('construct_slice', 40);
-        count++;
-      }
-    }
-    return count;
+    return this.projectileSystem.sliceCyanProjectiles(center, radius, player);
   }
 
   respawnAllInZone(zoneId: number): void {
@@ -167,58 +157,7 @@ export class EnemyManager {
       }
     }
 
-    // Update active projectiles (including Baseball Perfect Parry reflection at 2.2x speed!)
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      p.age += dt;
-      p.pos.addScaledVector(p.vel, dt);
-      p.mesh.position.copy(p.pos);
-      p.mesh.rotation.x += dt * 7;
-      p.mesh.rotation.y += dt * 9;
-
-      let remove = p.age >= p.maxAge;
-
-      if (!p.reflected) {
-        const distPlayer = p.pos.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
-        if (distPlayer < p.radius + 0.95) {
-          const res = player.receiveAttack(p.damage, p.telegraph, p.pos, true);
-          if (res === 'PERFECT_PARRY') {
-            // Baseball Perfect Parry: violently bat projectile straight back at 2.2x speed to stun caster!
-            p.reflected = true;
-            p.age = 0;
-            const spd = Math.max(24, p.vel.length() * 2.2);
-            p.vel.subVectors(p.owner.position.clone().add(new THREE.Vector3(0, p.owner.height * 0.5, 0)), p.pos).normalize().multiplyScalar(spd);
-            (p.mesh.material as THREE.MeshBasicMaterial).color.setHex(0xffd24c);
-            bus.emit('vfx:comboBanner', {
-              title: 'BASEBALL PARRY!',
-              subtitle: 'PROJECTILE RETURNED AT 2.2x VELOCITY',
-              color: '#ffd24c',
-            });
-          } else {
-            remove = true;
-          }
-        }
-      } else {
-        // Roaring golden plasma comet tail trailing reflected Baseball Parry projectile!
-        this.vfx.spawnSparks(p.pos, 0xffd24c, 4, 7, 1.15, 0.32, 0);
-        // Reflected projectile slams into original caster for heavy stun, Impact Frame & Posture break!
-        const distOwner = p.pos.distanceTo(p.owner.position.clone().add(new THREE.Vector3(0, p.owner.height * 0.5, 0)));
-        if (p.owner.alive && distOwner < p.owner.radius + p.radius + 1.5) {
-          p.owner.takeDamage(Math.max(54, p.damage * 2.2), 100, p.vel.clone().normalize(), 10, 'parry_reflect');
-          this.vfx.spawnSparks(p.pos, 0xffe066, 55, 19, 1.4, 0.6, -14);
-          this.vfx.spawnRing(p.pos, 0xffd24c, 1.0, 14.0, 0.45);
-          this.vfx.flashSpellLight(p.pos, 0xffd24c, 34, 48, 0.5);
-          this.vfx.triggerImpact('HEAVY', p.pos);
-          remove = true;
-        }
-      }
-
-      if (remove) {
-        this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        (p.mesh.material as THREE.Material).dispose();
-        this.projectiles.splice(i, 1);
-      }
-    }
+    // Update pooled GLB projectiles (flight animation, trails, lighting, collision & Baseball Parry!)
+    this.projectileSystem.update(dt, player, terrain);
   }
 }

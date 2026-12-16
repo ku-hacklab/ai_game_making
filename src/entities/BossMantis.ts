@@ -315,27 +315,21 @@ export class BossMantis extends EnemyBase {
     const dist = this.position.distanceTo(player.position);
 
     if (this.moveKind === 'RIFT_CRESCENTS') {
-      for (const offset of [-0.22, 0.22]) {
-        const origin = this.position.clone().add(new THREE.Vector3(0, 1.8, 0));
-        const dir = player.position.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(origin).normalize();
-        dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), offset);
-        const mesh = new THREE.Mesh(
-          new THREE.TorusGeometry(0.9, 0.14, 6, 16, Math.PI),
-          new THREE.MeshBasicMaterial({ color: 0x38e8ff }),
-        );
-        mesh.position.copy(origin);
-        this.scene.add(mesh);
+      const origin = new THREE.Vector3(this.position.x, this.position.y + 1.8, this.position.z);
+      const target = new THREE.Vector3(player.position.x, player.position.y + 1.0, player.position.z);
+      for (const yawOffset of [-0.22, 0.22]) {
         this.onSpawnProjectile?.({
-          mesh,
-          pos: origin,
-          vel: dir.multiplyScalar(19),
+          kind: 'ENERGY_BEAM',
+          origin,
+          targetPos: target,
+          speed: 19,
           damage: 20,
           telegraph: 'GOLD',
           owner: this,
-          reflected: false,
-          age: 0,
-          maxAge: 3.8,
           radius: 1.0,
+          maxAge: 3.8,
+          scale: 1.1,
+          yawOffset,
         });
       }
       return;

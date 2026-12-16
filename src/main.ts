@@ -133,6 +133,7 @@ async function bootstrap(): Promise<void> {
       interactivity.restoreAll();
       terrain.restoreGashes();
       slicer.clearAll();
+      enemyMgr.clearProjectiles();
       timeReverse.clear();
       resetAllBosses(true);
       input.enabled = true;
@@ -235,6 +236,7 @@ async function bootstrap(): Promise<void> {
   bossPhoenix = new BossPhoenix(engine.scene, assets, terrain, vfx);
   bossIgnisRex = new BossIgnisRex(engine.scene, assets, vfx);
 
+  bossFrostfang.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
   bossMantis.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
   bossPhoenix.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
   bossIgnisRex.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
