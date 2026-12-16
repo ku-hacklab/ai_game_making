@@ -1,3 +1,4 @@
+import { MobManager } from './MobManager';
 import { CharacterAnimator } from './CharacterAnimator';
 import { animationPanel } from '../ui/AnimationPanel';
 import { Frostfang } from './Frostfang';
@@ -61,13 +62,14 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   const player = new Player(blocks);
   const inventory = new Inventory();
   const boss = new Frostfang(inventory);
+  const mobs = new MobManager(engine.scene);
   const father = new CharacterAnimator('npc_father', new T.Group(), blocks);
   const mother = new CharacterAnimator('npc_mother', new T.Group(), blocks);
   father.root.position.set(-2.25, 0, 5.1);
   mother.root.position.set(3.25, 0, 6.18);
-  await Promise.all([player.load(), boss.load(), father.load(), mother.load()]);
+  await Promise.all([mobs.load(), player.load(), boss.load(), father.load(), mother.load()]);
   engine.scene.add(father.root, mother.root);
-  animationPanel([player.animator, father, mother], canvas);
+  animationPanel([player.animator, father, mother], canvas, mobs);
   engine.scene.add(boss.root);
   engine.scene.add(player.root);
   const input = new Input(canvas);
@@ -96,7 +98,7 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   sync();
   const dummy = target.root.position;
   const projected = new T.Vector3();
-  const training = [{ kind: 'objective' as const, x: dummy.x, z: dummy.z }];
+  const training = [{ kind: 'objective' as const, x: dummy.x, z: dummy.z }, ...mobs.actors.map(m => m.marker)];
   const nearby = [...training, boss.marker];
   const arena = [boss.marker];
   const lockPoint = new T.Vector3();
@@ -156,6 +158,7 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
       if (frame.lock) lockPoint.copy(bossReach ? boss.root.position : dummy);
       remaining -= step;
     }
+    mobs.update(dt, p, input.yaw);
     father.face(p, dt);
     mother.face(p, dt);
     engine.followSun(player.root.position);

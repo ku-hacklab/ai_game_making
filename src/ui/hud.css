@@ -123,3 +123,5 @@
 }
 #anim-preview select { display: block; width: 100%; margin: 7px 0 }
 #anim-preview button { cursor: pointer }
+#anim-preview div:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 5px }
+#anim-preview label { display: block; margin-top: 7px; cursor: pointer }

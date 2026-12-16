@@ -3,16 +3,23 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { HeroRig, type Human } from './HeroRig';
+import { MobRig, mobs, mobTemplate, type MobKind, type MobMotion } from './MobRig';
 import type { Block } from './TestScene';
 
+const mobActions = ['idle','walk','windup','recover','hit','stagger','frozen','death'] as const;
 export const animations = {
+  mob_ice_crawler: [...mobActions, ...mobs.mob_ice_crawler.attacks],
+  mob_rift_beetle: [...mobActions, ...mobs.mob_rift_beetle.attacks],
+  mob_cinder_gargoyle: [...mobActions, ...mobs.mob_cinder_gargoyle.attacks],
+  mob_obsidian_knight: [...mobActions, ...mobs.mob_obsidian_knight.attacks],
   hero_boy: ['idle','walk','run','jump','fall','land','attack1','attack2','attack3','dodge','hit','death'],
   npc_father: ['idle','talk','sparring','attack','hit'],
   npc_mother: ['idle','talk','wave'],
 } as const;
-type Motion = typeof animations[Human][number];
+type Motion = typeof animations[Human][number] | MobMotion;
 const height = { hero_boy: 1.7, npc_father: 1.91, npc_mother: 1.74 };
-const fade = 0.18;
+const fade = 0.15;
+function isMob(id: Human | MobKind): id is MobKind { return id in mobs; }
 
 // Reduce the two 1.25M-triangle static meshes before generating skin weights.
 async function simplify(source: T.Mesh) {
@@ -44,7 +51,7 @@ function boneKey(name: string) {
 
 function match(name: string, motion: Motion) {
   const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return normalized.includes(motion) || (motion === 'death' && normalized.includes('die'));
+  return normalized.includes(motion.toLowerCase()) || (motion === 'death' && normalized.includes('die'));
 }
 
 export class CharacterAnimator {
@@ -69,14 +76,29 @@ export class CharacterAnimator {
   private manualFade = false;
   private replay = false;
 
-  constructor(readonly model: Human, readonly root: T.Group, private blocks: Block[]) {}
+  private mob?: MobRig;
+  private previousPosition = new T.Vector3();
+  private previousRotation = new T.Quaternion();
+  private previousScale = new T.Vector3();
+
+  constructor(readonly model: Human | MobKind, readonly root: T.Group, private blocks: Block[]) {}
 
   async load() {
-    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/' + this.model + '.glb');
-    const skinned = !!gltf.scene.getObjectByProperty('isSkinnedMesh', true);
-    const scene = skinned ? clone(gltf.scene) : gltf.scene;
+    const id = this.model;
+    const gltf = isMob(id) ? null :
+      await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/' + id + '.glb');
+    const template = gltf ? gltf.scene : await mobTemplate(id as MobKind);
+    const clips = gltf?.animations ?? template.animations;
+    const skinned = !!template.getObjectByProperty('isSkinnedMesh', true);
+    const scene = skinned || !gltf ? clone(template) : template;
     const bounds = new T.Box3().setFromObject(scene);
-    const scale = height[this.model] / (bounds.max.y - bounds.min.y);
+    // The knight's sword is attached after export and isn't part of its height.
+    const body = scene.getObjectByProperty('isSkinnedMesh', true);
+    if (isMob(id) && body instanceof T.SkinnedMesh && body.skeleton.bones[0]?.name === 'mobJoint0') {
+      body.geometry.computeBoundingBox();
+      bounds.copy(body.geometry.boundingBox!);
+    }
+    const scale = (isMob(id) ? mobs[id].height : height[id]) / (bounds.max.y - bounds.min.y);
     scene.scale.multiplyScalar(scale);
     bounds.getCenter(scene.position).setY(bounds.min.y).multiplyScalar(-scale);
     scene.traverse(node => {
@@ -86,11 +108,14 @@ export class CharacterAnimator {
     });
     const source = scene.getObjectByProperty('isMesh', true);
     if (!(source instanceof T.Mesh)) throw new Error('Missing mesh: ' + this.model);
-    if (!skinned) await simplify(source);
-    this.rig = new HeroRig(skinned ? null : source, this.root, this.blocks, scale, this.model);
-    if (skinned) {
+    if (isMob(id)) this.mob = new MobRig(id, scene, this.visual);
+    else {
+      if (!skinned) await simplify(source);
+      this.rig = new HeroRig(skinned ? null : source, this.root, this.blocks, scale, id);
+    }
+    if (clips.length) {
       this.mixer = new T.AnimationMixer(scene);
-      for (const clip of gltf.animations) {
+      for (const clip of clips) {
         for (const track of clip.tracks) {
           if (!/(hips|root)\.position$/i.test(track.name)) continue;
           for (let i = 0; i < track.values.length; i += 3) {
@@ -100,13 +125,15 @@ export class CharacterAnimator {
         }
       }
       for (const motion of animations[this.model]) {
-        const clip = gltf.animations.find(c => match(c.name, motion)) ??
-          (motion.startsWith('attack') ? gltf.animations.find(c => match(c.name, 'attack')) : undefined);
-        if (clip) this.clips.set(motion, this.mixer.clipAction(clip));
+        const clip = clips.find(c => match(c.name, motion)) ??
+          (motion.startsWith('attack') ? clips.find(c => match(c.name, 'attack')) : undefined);
+        const action = clip ?? (isMob(id) && mobs[id].attacks.some(name => name === motion)
+          ? clips.find(c => match(c.name, 'attack')) : undefined);
+        if (action) this.clips.set(motion, this.mixer.clipAction(action));
       }
     }
     const drivers = new Map<string,T.Bone>();
-    for (const bone of this.rig.bones) {
+    for (const bone of this.rig?.bones ?? []) {
       const [part, side] = bone.name.split('.');
       const alias: Record<string,string> = { elbow:'forearm', wrist:'hand', thigh:'upleg', knee:'leg', ankle:'foot', chest:'spine2' };
       drivers.set((side ? side === 'L' ? 'left' : 'right' : '') + (alias[part] ?? part), bone);
@@ -128,6 +155,12 @@ export class CharacterAnimator {
     this.replay = false;
     this.reactionTime = this.previewTime = 0;
     this.previousGround = true;
+    if (this.mob) {
+      this.visual.visible = true;
+      this.mob.appearance(false, 1);
+      this.sample('idle',0,0,0,true,0);
+      return;
+    }
     this.rig.reset();
     this.update(0, 0, 0, true);
   }
@@ -171,13 +204,38 @@ export class CharacterAnimator {
       vy = motion === 'jump' ? 7 : motion === 'fall' ? -7 : 0;
       phase = this.previewTime % 1;
     }
+    this.sample(motion, dt, speed, vy, ground, phase);
+  }
+
+  restartMotion() { this.elapsed = 0; this.action?.reset(); }
+
+  mobPose(motion: MobMotion, dt: number, frozen: boolean) {
+    if (!this.mob) return;
+    if (!frozen) this.sample(motion, dt, 0, 0, true, 0);
+    const alpha = motion === 'death' ? 1 - T.MathUtils.smoothstep(this.elapsed, 0.75, 1.55) : 1;
+    this.mob.appearance(frozen, alpha);
+    this.visual.visible = alpha > 0;
+  }
+
+  dispose() {
+    this.mixer?.stopAllAction();
+    if (this.mixer) this.mixer.uncacheRoot(this.mixer.getRoot());
+    this.mob?.dispose();
+    this.root.remove(this.visual);
+  }
+
+  private sample(motion: Motion, dt: number, speed: number, vy: number, ground: boolean, phase: number) {
     const next = this.clips.get(motion);
     const changed = motion !== this.state || this.replay;
     if (changed) {
       this.elapsed = 0;
       this.previousTilt = this.visual.rotation.x;
       this.previousLift = this.visual.position.y;
-      this.hipStart.copy(this.rig.bones[0].position);
+      if (this.mob) {
+        this.previousPosition.copy(this.visual.position);
+        this.previousRotation.copy(this.visual.quaternion);
+        this.previousScale.copy(this.visual.scale);
+      } else this.hipStart.copy(this.rig.bones[0].position);
       for (const joint of this.joints) joint.from.copy(joint.bone.quaternion);
       this.manualFade = !!this.state && (!next || !this.action);
       if (next) {
@@ -197,6 +255,8 @@ export class CharacterAnimator {
     if (next && this.mixer) {
       next.timeScale = motion === 'walk' ? speed / 4 : motion === 'run' ? speed / 7 : 1;
       this.mixer.update(dt);
+    } else if (this.mob) {
+      this.mob.pose(motion as MobMotion, this.elapsed, dt);
     } else {
       if (this.model === 'hero_boy') this.rig.update(speed, vy, ground, dt, !!this.preview);
       else this.rig.social(motion, this.elapsed, this.gaze);
@@ -222,7 +282,15 @@ export class CharacterAnimator {
       for (const j of this.joints) {
         if (!keepFeet || !/^(thigh|knee|ankle)/.test(j.bone.name)) j.bone.quaternion.slerp(j.from, 1 - blend);
       }
-      if (!keepFeet) this.rig.bones[0].position.lerp(this.hipStart, 1 - blend);
+      if (!this.mob && !keepFeet) this.rig.bones[0].position.lerp(this.hipStart, 1 - blend);
+    }
+    if (this.mob) {
+      if (blend < 1 && !first) {
+        this.visual.position.lerp(this.previousPosition, 1 - blend);
+        this.visual.quaternion.slerp(this.previousRotation, 1 - blend);
+        this.visual.scale.lerp(this.previousScale, 1 - blend);
+      }
+      return;
     }
     this.visual.position.y = T.MathUtils.lerp(this.previousLift, lift, blend);
     this.visual.rotation.x = T.MathUtils.lerp(this.previousTilt, tilt, blend);
