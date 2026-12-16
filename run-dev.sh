@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+git pull --rebase --autostash
+
 PORT="${1:-${PORT:-5173}}"
 HOST="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
 if [ -z "$HOST" ]; then
