@@ -52,7 +52,10 @@ export interface EventMap {
       | 'rumble'
       | 'explosion'
       | 'door_step'
-      | 'wisp_chime';
+      | 'wisp_chime'
+      | 'ui_rank_up'
+      | 'ui_confirm'
+      | 'ui_save';
     intensity?: number;
     pitch?: number;
   };
@@ -88,6 +91,14 @@ export interface EventMap {
   'story:objective': { text: string };
   'story:zoneChanged': { zoneId: number; name: string };
   'story:sparringStep': { step: number; text: string };
+
+  // Open-World Progression, Loot, Chests & Respawn
+  'enemy:killed': { id: string; assetKey: string; zoneId: number; level: number; baseXp: number; elite: boolean; position: THREE.Vector3 };
+  'player:xp': { gained: number; level: number; xp: number; nextLevelXp: number };
+  'player:levelUp': { level: number };
+  'loot:picked': { itemId: 'flask' | 'whetstone' | 'charm' | 'soul_orb' | 'ember_shard'; amount: number };
+  'chest:opened': { id: string };
+  'shrine:rested': { zoneId: number; position: THREE.Vector3 };
 
   // System & Showcase
   'system:quality': { quality: Quality };

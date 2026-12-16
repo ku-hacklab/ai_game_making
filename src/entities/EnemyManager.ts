@@ -6,6 +6,8 @@ import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import type { PlayerLike } from '../game/PlayerLike';
 import { ENEMY_STATS } from '../combat/CombatConstants';
+import { bus } from '../core/EventBus';
+import { ZONE_LEVELS } from '../game/Progression';
 
 /**
  * Zone-Streamed Action Playground Fodder Mobs across Zones 1-4:
@@ -43,6 +45,8 @@ export class EnemyManager {
         damage: st.damage,
         radius: st.radius,
         height: 1.3,
+        level: ZONE_LEVELS[1],
+        baseXp: st.xp,
       });
     });
 
@@ -64,6 +68,8 @@ export class EnemyManager {
         damage: st.damage,
         radius: st.radius,
         height: 1.7,
+        level: ZONE_LEVELS[2],
+        baseXp: st.xp,
       });
     });
 
@@ -85,6 +91,8 @@ export class EnemyManager {
         radius: st.radius,
         height: 2.4,
         isAerial: true,
+        level: ZONE_LEVELS[3],
+        baseXp: st.xp,
       });
     });
 
@@ -105,7 +113,19 @@ export class EnemyManager {
         damage: st.damage,
         radius: st.radius,
         height: 2.5,
+        level: ZONE_LEVELS[4],
+        baseXp: st.xp,
       });
+    });
+
+    // Shrine rest respawns all fixed mobs farther than 25m from the shrine!
+    bus.on('shrine:rested', ({ position }) => {
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (!e.alive && !e.isRoamer && e.homePos.distanceTo(position) > 25) {
+          e.respawn();
+        }
+      }
     });
   }
 
@@ -135,10 +155,33 @@ export class EnemyManager {
     }
   }
 
-  update(dt: number, activeZoneId: number, player: PlayerLike, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
-    // Spatial Sector Streaming: keep active mob draw calls tight (< 78m radius, HP bars only when close/engaged)
+  update(
+    dt: number,
+    activeZoneId: number,
+    player: PlayerLike,
+    terrain: TerrainSystem,
+    cameraPos: THREE.Vector3,
+    playerLevel = 1,
+  ): void {
+    // Count how many mobs are currently attacking so at most 2 attack simultaneously (rest use STRAFE)
+    let activeAttackers = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const s = this.enemies[i].state;
+      if (this.enemies[i].alive && (s === 'TELEGRAPH' || s === 'SKILL_PREP' || s === 'SKILL_CAST' || s === 'ATTACK')) {
+        activeAttackers++;
+      }
+    }
+
+    // Spatial Sector Streaming + Distance/Time Respawn for fixed 25 mobs
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
+      if (!e.alive && !e.isRoamer) {
+        e.deadTime += dt;
+        if (e.deadTime >= 60 && e.homePos.distanceToSquared(player.position) > 90 * 90) {
+          e.respawn();
+        }
+      }
+
       const distSq = e.position.distanceToSquared(player.position);
       const near = Math.abs(e.zoneId - activeZoneId) <= 1 && distSq < 78 * 78;
       if (!near) {
@@ -146,7 +189,15 @@ export class EnemyManager {
         continue;
       }
       if (e.alive) e.animator.root.visible = true;
-      e.update(dt, player, terrain, cameraPos);
+      const canAttack = activeAttackers < 2;
+      const prevState = e.state;
+      e.update(dt, player, terrain, cameraPos, playerLevel, canAttack);
+      if (
+        prevState !== e.state &&
+        (e.state === 'TELEGRAPH' || e.state === 'SKILL_PREP' || e.state === 'SKILL_CAST' || e.state === 'ATTACK')
+      ) {
+        activeAttackers++;
+      }
 
       // Blazing Rift fire walls scorch enemies passing through!
       for (let f = 0; f < this.vfx.activeFireWalls.length; f++) {

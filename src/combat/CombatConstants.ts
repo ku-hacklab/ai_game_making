@@ -39,7 +39,7 @@ export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
   STORY: {
     label: 'STORY',
     baseMaxHp: 160,
-    hpPerBoss: 40,
+    hpPerBoss: 30,
     baseFlasks: 4,
     flaskHealRatio: 0.85,
     maxStamina: 120,
@@ -222,12 +222,14 @@ export const STYLE_RANKS: readonly StyleRankTier[] = [
 ] as const;
 
 export const ENEMY_STATS = {
-  ice_crawler: { name: 'Ice Crawler', maxHp: 75, maxPosture: 40, speed: 5.2, damage: 14, radius: 0.9 },
-  rift_beetle: { name: 'Rift Beetle', maxHp: 110, maxPosture: 65, speed: 6.0, damage: 18, radius: 1.15 },
-  cinder_gargoyle: { name: 'Cinder Gargoyle', maxHp: 140, maxPosture: 70, speed: 8.5, damage: 22, radius: 1.3 },
-  obsidian_knight: { name: 'Obsidian Knight', maxHp: 240, maxPosture: 110, speed: 5.0, damage: 28, radius: 1.2 },
-  boss_frostfang: { name: 'FROSTFANG DRAKE', epithet: 'Scourge of the Frozen Vale', maxHp: 520, maxPosture: 160, radius: 2.8 },
-  boss_mantis: { name: 'ASTRAL MANTIS', epithet: 'Severer of Horizons', maxHp: 700, maxPosture: 180, radius: 2.2 },
-  boss_phoenix: { name: 'ASHEN PHOENIX', epithet: 'Keeper of the Dying Sun', maxHp: 860, maxPosture: 200, eggHp: 260, eggTime: 12.0, radius: 3.0 },
-  boss_ignis_rex: { name: 'IGNIS REX', epithet: "Sovereign of the World's End", maxHp: 1300, maxPosture: 280, radius: 5.2 },
+  mob_shadow: { name: 'Shadow Fiend', maxHp: 45, maxPosture: 25, speed: 6.5, damage: 10, radius: 0.75, xp: 6 },
+  mob_ice_brute: { name: 'Ice Brute', maxHp: 120, maxPosture: 80, speed: 3.4, damage: 18, radius: 1.25, xp: 15 },
+  ice_crawler: { name: 'Ice Crawler', maxHp: 75, maxPosture: 40, speed: 5.2, damage: 14, radius: 0.9, xp: 12 },
+  rift_beetle: { name: 'Rift Beetle', maxHp: 110, maxPosture: 65, speed: 6.0, damage: 18, radius: 1.15, xp: 16 },
+  cinder_gargoyle: { name: 'Cinder Gargoyle', maxHp: 140, maxPosture: 70, speed: 8.5, damage: 22, radius: 1.3, xp: 24 },
+  obsidian_knight: { name: 'Obsidian Knight', maxHp: 240, maxPosture: 110, speed: 5.0, damage: 28, radius: 1.2, xp: 40 },
+  boss_frostfang: { name: 'FROSTFANG DRAKE', epithet: 'Scourge of the Frozen Vale', maxHp: 520, maxPosture: 160, radius: 2.8, level: 2, xp: 100 },
+  boss_mantis: { name: 'ASTRAL MANTIS', epithet: 'Severer of Horizons', maxHp: 700, maxPosture: 180, radius: 2.2, level: 4, xp: 160 },
+  boss_phoenix: { name: 'ASHEN PHOENIX', epithet: 'Keeper of the Dying Sun', maxHp: 860, maxPosture: 200, eggHp: 260, eggTime: 12.0, radius: 3.0, level: 6, xp: 240 },
+  boss_ignis_rex: { name: 'IGNIS REX', epithet: "Sovereign of the World's End", maxHp: 1300, maxPosture: 280, radius: 5.2, level: 8, xp: 0 },
 } as const;
