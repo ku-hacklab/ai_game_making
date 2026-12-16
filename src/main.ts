@@ -389,6 +389,9 @@ async function bootstrap(): Promise<void> {
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);
   };
+  story.onDragonAsh = () => {
+    bossIgnisRex.animator.root.visible = false;
+  };
 
   story.onHudVisibleChange = (v) => {
     hudBridge.setVisible(v);
@@ -722,6 +725,8 @@ async function bootstrap(): Promise<void> {
     // During Climax Twist HOLD [T], also pulse Time Reverse post-FX shader!
     if (story.stage === 'CLIMAX_TWIST') {
       engine.setTimeReverseFx(story.getRebirthHoldProgress());
+    } else if (story.stage === 'OUTRO_SACRIFICE') {
+      engine.setTimeReverseFx(0);
     } else if (story.stage === 'CHRONO_REBIRTH') {
       engine.setTimeReverseFx(Math.max(0, 1 - WorldMorphUniforms.uRebirthRadius.value / 280));
     }
@@ -738,6 +743,7 @@ async function bootstrap(): Promise<void> {
         }
       }
 
+      player.camPitch = cameraCtrl.pitch;
       player.update(dt, input, terrain, _camFwd, targets);
 
       // Instant Shrine Respawn if hero falls
@@ -799,7 +805,7 @@ async function bootstrap(): Promise<void> {
       bossFrostfang.animator.root.visible = !bossFrostfang.defeated && activeZone === 1;
       bossMantis.animator.root.visible = !bossMantis.defeated && activeZone === 2;
       bossPhoenix.animator.root.visible = !bossPhoenix.defeated && !bossPhoenix.eggActive && activeZone === 3;
-      bossIgnisRex.animator.root.visible = activeZone === 4 || story.stage === 'CLIMAX_TWIST';
+      bossIgnisRex.animator.root.visible = !story.dragonAshed && (activeZone === 4 || story.stage === 'OUTRO_SACRIFICE');
 
       spells.update(dt, unscaledDt, elapsed, player, allEnemies, enemyMgr);
       slicer.update(dt, elapsed);
@@ -820,7 +826,7 @@ async function bootstrap(): Promise<void> {
       engine.triggerWaterDrops(0.85);
     }
 
-    wisps.update(dt, player.position);
+    wisps.update(dt, player.position, player.yaw, player.velocity);
     vfx.update(dt, unscaledDt, elapsed);
     audio.update(unscaledDt);
 

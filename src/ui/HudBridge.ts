@@ -66,6 +66,8 @@ export class HudBridge {
     f.hp = player.hp; f.maxHP = player.maxHp;
     f.stamina = player.stamina; f.maxStamina = player.maxStamina;
     f.aether = player.aether; f.flasks = player.flasks;
+    f.wing = player.unlockedFlight ? (player.flying ? 2 : 1) : 0;
+    f.grace = !!player.parentsGraceReady;
     f.quick = inv.quickSlot; f.quickCount = inv.count(inv.quickSlot ?? '');
     f.x = player.position.x; f.z = player.position.z; f.yaw = camYaw; f.facing = player.yaw;
     f.points = points;

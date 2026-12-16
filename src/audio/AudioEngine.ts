@@ -102,7 +102,8 @@ export class AudioEngine {
       if (this.boss === 'ignis') this.voiceOnce('vo_father_ignis');
     });
     bus.on('boss:update', ({ hp }) => {
-      if (hp <= 0 && this.boss && !this.bossDeathPlayed) {
+      // Ignis Rex at 0 HP starts the parents' sacrifice, not a death scream.
+      if (hp <= 0 && this.boss && this.boss !== 'ignis' && !this.bossDeathPlayed) {
         this.bossDeathPlayed = true;
         const id = this.boss === 'frost' ? 'frost_death' : this.boss + '_death';
         this.files?.playSfx(id);
@@ -464,11 +465,50 @@ export class AudioEngine {
     this.trackVoice(duration);
   }
 
+  /** Fast sweeping bandpass noise for crisp aerodynamic Quickstep & Perfect Dodge WHOOSH-SLIP. */
+  private playSweptNoise(
+    duration: number,
+    startHz: number,
+    peakHz: number,
+    endHz: number,
+    q: number,
+    gainVal: number,
+  ): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer || !this.canSpawnVoice()) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(startHz, t);
+    filter.frequency.exponentialRampToValueAtTime(peakHz, t + duration * 0.36);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endHz), t + duration);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(gainVal, t + duration * 0.16);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    src.connect(filter).connect(g).connect(this.sfxGain);
+    src.start(t);
+    src.stop(t + duration + 0.02);
+    this.trackVoice(duration);
+  }
+
   playSfx(name: string, intensity = 1.0, pitch = 1.0): void {
     if (!this.unlocked || !this.ctx || !this.sfxGain) return;
     const vol = Math.min(1.2, intensity);
 
-    if (this.files && this.playFileSfx(name, vol, pitch)) return;
+    // Grounded combat foley (Quickstep, Perfect Dodge air-slice, Wood/Steel Parry, Normal Block) always uses
+    // our custom modal/bandpass foley synth for crisp Sekiro/Bloodborne weapon realism!
+    const useProceduralFoley =
+      name === 'dodge' ||
+      name === 'dodge_perfect' ||
+      name === 'parry_wood' ||
+      name === 'parry_steel' ||
+      name === 'parry_block';
+    if (!useProceduralFoley && this.files && this.playFileSfx(name, vol, pitch)) return;
 
     switch (name) {
       case 'swing':
@@ -487,19 +527,50 @@ export class AudioEngine {
         this.playTone(98, 'sine', 0.005, 0.28, 0.55 * vol, this.sfxGain, 420, 32);
         this.playNoise(0.18, 'lowpass', 700, 0.9, 0.36 * vol);
         break;
-      case 'parry_perfect':
-        // Crisp 1.8kHz + 3.6kHz FM-style metallic steel bell + sub-bass drop
-        this.playTone(1800 * pitch, 'sine', 0.003, 0.58, 0.36 * vol, this.sfxGain, 8000);
-        this.playTone(3620 * pitch, 'triangle', 0.003, 0.45, 0.24 * vol, this.sfxGain, 9000);
-        this.playTone(2710 * pitch, 'sine', 0.003, 0.32, 0.16 * vol, this.sfxGain, 7000);
-        this.playTone(88, 'sine', 0.005, 0.36, 0.48 * vol, this.sfxGain, 320, 34);
+      case 'parry_wood': {
+        // Hardwood Club Clash (wpn_0_club): sharp woody crack (750Hz + 1850Hz high-Q bursts, 30ms)
+        // + hollow dense wood body knock (260Hz -> 140Hz) + tight low impact thud (90Hz -> 42Hz)
+        this.playNoise(0.032, 'bandpass', 750 * pitch, 6.5, 0.52 * vol);
+        this.playNoise(0.028, 'bandpass', 1850 * pitch, 7.0, 0.44 * vol);
+        this.playTone(260 * pitch, 'triangle', 0.002, 0.14, 0.46 * vol, this.sfxGain, 1100, 140 * pitch);
+        this.playTone(90, 'sine', 0.003, 0.19, 0.54 * vol, this.sfxGain, 280, 42);
         break;
+      }
+      case 'parry_steel':
+      case 'parry_perfect': {
+        // Sekiro-inspired Forged Steel Deflect: 5 inharmonic metallic modal partials with staggered crisp decays
+        // + 22ms gritty high-pass metal-scrape transient + punchy low chest hit (100Hz -> 45Hz)
+        const modes: Array<[number, number, number]> = [
+          [1240, 0.48, 0.24],
+          [1890, 0.55, 0.22],
+          [2730, 0.38, 0.18],
+          [3960, 0.26, 0.15],
+          [5340, 0.18, 0.11],
+        ];
+        for (let i = 0; i < modes.length; i++) {
+          const [freq, dec, g] = modes[i];
+          this.playTone(freq * pitch, 'sine', 0.0015, dec, g * vol, this.sfxGain, 9500);
+        }
+        this.playNoise(0.024, 'highpass', 3200, 1.4, 0.42 * vol);
+        this.playTone(100, 'sine', 0.003, 0.2, 0.5 * vol, this.sfxGain, 320, 45);
+        break;
+      }
       case 'parry_block':
-        this.playTone(620, 'square', 0.005, 0.16, 0.2 * vol, this.sfxGain, 1500, 280);
+        // Heavy muted impact thud + dampened guard clack (ZERO synth square-wave beep!)
+        this.playTone(115, 'sine', 0.004, 0.16, 0.44 * vol, this.sfxGain, 340, 48);
+        this.playNoise(0.045, 'bandpass', 680 * pitch, 2.8, 0.32 * vol);
         break;
-      case 'dodge':
-        this.playNoise(0.18, 'highpass', 1100, 1.0, 0.22 * vol);
+      case 'dodge': {
+        // Crisp aerodynamic quickstep air-slice (bandpass sweep 400Hz -> 1250Hz -> 280Hz over 120ms)
+        this.playSweptNoise(0.12, 400, 1250, 280, 2.4, 0.26 * vol);
         break;
+      }
+      case 'dodge_perfect': {
+        // Perfect Dodge WHOOSH-SLIP (fast sweeping bandpass 350Hz -> 1500Hz -> 250Hz over 140ms) + 52Hz air-pocket
+        this.playSweptNoise(0.14, 350, 1500, 250, 2.8, 0.42 * vol);
+        this.playTone(58, 'sine', 0.006, 0.18, 0.48 * vol, this.sfxGain, 180, 44);
+        break;
+      }
       case 'jump':
         this.playTone(170, 'sine', 0.01, 0.14, 0.16 * vol, this.sfxGain, 1200, 340);
         break;
@@ -566,6 +637,11 @@ export class AudioEngine {
       case 'aerial_dash':
         this.playNoise(0.28, 'highpass', 1400, 1.0, 0.34 * vol);
         this.playTone(320, 'sine', 0.01, 0.26, 0.28 * vol, this.sfxGain, 1800, 720);
+        break;
+      case 'wing_thump':
+        // Heavy dragon downstroke: sub-bass air push + low rushing whoosh
+        this.playTone(62, 'sine', 0.01, 0.42, 0.5 * vol, this.sfxGain, 240, 34);
+        this.playNoise(0.38, 'lowpass', 320, 0.7, 0.3 * vol);
         break;
       case 'boss_roar':
         this.playTone(108, 'sawtooth', 0.08, 1.15, 0.42 * vol, this.sfxGain, 520, 48);

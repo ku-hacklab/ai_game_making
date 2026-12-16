@@ -17,8 +17,11 @@ export interface EventMap {
       | 'hit_blade'
       | 'hit_heavy'
       | 'parry_perfect'
+      | 'parry_wood'
+      | 'parry_steel'
       | 'parry_block'
       | 'dodge'
+      | 'dodge_perfect'
       | 'jump'
       | 'footstep'
       | 'water_splash'
@@ -38,6 +41,7 @@ export interface EventMap {
       | 'wing_unfold'
       | 'aerial_dash'
       | 'boss_roar'
+      | 'wing_thump'
       | 'boss_intro_drum'
       | 'soul_absorb'
       | 'time_reverse_tick'
@@ -67,7 +71,9 @@ export interface EventMap {
   'camera:fovSurge': { delta: number; duration: number };
   'combat:hitstop': { duration: number; timeScale?: number };
   'combat:playerDamaged': { amount: number; hp: number; maxHp: number };
-  'combat:perfectParry': { position: THREE.Vector3; reflectedProjectile?: boolean };
+  'combat:perfectParry': { position: THREE.Vector3; reflectedProjectile?: boolean; weaponTier?: 0 | 1 | 2 | 3; tangent?: THREE.Vector3 };
+  'combat:normalBlock': { position: THREE.Vector3; weaponTier?: 0 | 1 | 2 | 3 };
+  'combat:perfectDodge': { position: THREE.Vector3; yaw: number; dirX: number; dirZ: number };
   'combat:styleRank': { rank: StyleRankLetter; points: number; progress: number; parentsGraceActive: boolean };
   'combat:parentsGrace': { position: THREE.Vector3 };
   'combat:damageNumber': { position: THREE.Vector3; amount: number; crit?: boolean; label?: string; color?: string };

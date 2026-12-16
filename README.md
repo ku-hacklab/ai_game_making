@@ -2,6 +2,14 @@
 
 A dark-fantasy 3D browser game by Team03, KU HACKLAB. **SAVE THE WORLD** by reversing the destruction of your village. See the [story](docs/theme.md).
 
+## How to play (30 seconds)
+
+Your village burned. Follow the two wisps (your parents), beat four bosses, then **hold T to rewind the world**.
+
+- WASD move · Shift dodge · Space jump · Left-click or **J** combo · Right-click or **K** guard, tap on the **gold** flash to parry · Tab or **L** lock-on · Q flask · E interact · 1/2/3 spells · F wings · Esc pause
+- Gold ring = parry it · Red ring = dodge it · Blue ring = cut it with Dimension Cleave (2)
+- Short on time? Use **Quick Play** on the title screen to jump to any boss or the finale (also F5–F9).
+
 ## Local development
 
 Use Node 22.12+ and npm. Run from the repository root.

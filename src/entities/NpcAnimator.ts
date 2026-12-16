@@ -16,6 +16,12 @@ export class NpcAnimator {
   private oneShot = 0;
   private stance: 'idle' | 'talk' | 'wave' | 'sparring' = 'idle';
   private weapon: THREE.Object3D | null = null;
+  /** Outro layers: 0..1 reunion hug, 0..1 raised-arm spirit shield (+ strain shake). */
+  hugBlend = 0;
+  shieldBlend = 0;
+  shieldStrain = 0;
+  private spiritMat: THREE.MeshBasicMaterial | null = null;
+  private readonly savedMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 
   constructor(readonly model: Npc, preloaded: THREE.Object3D) {
     this.character = new CharacterAnimator(model, this.root, []);
@@ -75,6 +81,38 @@ export class NpcAnimator {
     this.character.play(next === 'idle' ? undefined : next);
   }
 
+  /** Swap to (or back from) a luminous additive spirit body for the sacrifice cutscene. */
+  setSpirit(on: boolean, hex = 0xffd76a): void {
+    if (on) {
+      if (!this.spiritMat) {
+        this.spiritMat = new THREE.MeshBasicMaterial({
+          color: hex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false,
+        });
+      }
+      this.spiritMat.color.setHex(hex);
+      this.root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || this.savedMats.has(o)) return;
+        this.savedMats.set(o, o.material);
+        o.material = this.spiritMat!;
+        o.castShadow = false;
+      });
+    } else {
+      for (const [m, mat] of this.savedMats) {
+        m.material = mat;
+        m.castShadow = true;
+      }
+      this.savedMats.clear();
+    }
+  }
+
+  setWeaponVisible(v: boolean): void {
+    if (this.weapon) this.weapon.visible = v;
+  }
+
+  setSpiritOpacity(a: number): void {
+    if (this.spiritMat) this.spiritMat.opacity = a;
+  }
+
   triggerHitFlash(_color?: number, _duration?: number): void {}
 
   update(dt: number, hero?: THREE.Vector3): void {
@@ -85,5 +123,6 @@ export class NpcAnimator {
     }
     if (hero && this.stance !== 'sparring') this.character.face(hero, dt);
     else this.character.update(dt, 0, 0, true);
+    this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain);
   }
 }

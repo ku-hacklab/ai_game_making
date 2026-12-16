@@ -36,6 +36,35 @@ const _projTarget = new THREE.Vector3();
  * - Crystalline 3D Ice Prison (FROZEN) & BURNING DoT status effects
  * - Floating 3D-projected HP & Posture bar
  */
+const _glintQ = new THREE.Quaternion();
+let glintTex: THREE.CanvasTexture | null = null;
+/** Shared razor-sharp 4-point starburst sprite for weapon-tip telegraph glints. */
+function getGlintTexture(): THREE.CanvasTexture {
+  if (glintTex) return glintTex;
+  const n = 128, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const px = (x / (n - 1)) * 2 - 1, py = (y / (n - 1)) * 2 - 1;
+      const r = Math.hypot(px, py);
+      const qx = (px + py) * 0.7071, qy = (px - py) * 0.7071;
+      let v = Math.exp(-Math.abs(px) * 40) * Math.exp(-Math.abs(py) * 2.4) + Math.exp(-Math.abs(py) * 40) * Math.exp(-Math.abs(px) * 2.4);
+      v += 0.4 * (Math.exp(-Math.abs(qx) * 55) * Math.exp(-Math.abs(qy) * 6) + Math.exp(-Math.abs(qy) * 55) * Math.exp(-Math.abs(qx) * 6));
+      v += Math.exp(-r * 8) * 1.1;
+      v *= 1 - Math.min(1, Math.max(0, (r - 0.85) / 0.15));
+      const b = Math.min(255, v * 255);
+      const o = (y * n + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = b;
+      img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  glintTex = new THREE.CanvasTexture(c);
+  return glintTex;
+}
+
 export class EnemyBase implements CombatTarget {
   readonly id: string;
   readonly assetKey: AssetKey;
@@ -156,21 +185,31 @@ export class EnemyBase implements CombatTarget {
     this.animator.root.position.copy(this.position);
     scene.add(this.animator.root);
 
-    // 3-Color Telegraph Ring
-    const tGeo = new THREE.RingGeometry(this.radius * 0.85, this.radius * 1.32, 24);
-    tGeo.rotateX(-Math.PI / 2);
+    // 3-Color Telegraph GLINT (replaces the old ground ring): a camera-facing 4-point starburst at the
+    // attacker's weapon/head height. Subclasses still drive visible / color / opacity / scale as before;
+    // the Parents' Spirit Flame beside the hero flares in sync via the telegraph audio cue.
+    const glintSize = Math.max(0.9, Math.min(3.2, this.height * 0.35));
     this.telegraphRing = new THREE.Mesh(
-      tGeo,
+      new THREE.PlaneGeometry(glintSize, glintSize),
       new THREE.MeshBasicMaterial({
         color: 0xffd24c,
+        map: getGlintTexture(),
         transparent: true,
         opacity: 0,
-        side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        depthTest: false,
       }),
     );
-    this.telegraphRing.position.y = 0.14;
+    this.telegraphRing.position.set(0, this.height * 0.82, this.radius * 0.7);
+    this.telegraphRing.renderOrder = 10;
+    const glint = this.telegraphRing;
+    glint.onBeforeRender = (_r, _s, cam) => {
+      glint.parent?.getWorldQuaternion(_glintQ);
+      glint.quaternion.copy(_glintQ.invert()).multiply(cam.quaternion);
+      glint.rotateZ(performance.now() * 0.0012);
+      glint.updateMatrixWorld();
+    };
     this.animator.root.add(this.telegraphRing);
 
     // Skill Casting charge-up energy orb at hand/mouth anchor (shown only during SKILL_PREP)
@@ -854,6 +893,9 @@ export class EnemyBase implements CombatTarget {
       if (res === 'PERFECT_PARRY') {
         this.applyPostureDamage(45);
       }
+    } else if (dist < this.attackRange + 1.5 + 1.1) {
+      // Tight +1.1m near-miss margin during Quickstep i-frames triggers Perfect Dodge!
+      player.tryPerfectDodge?.();
     }
   }
 }

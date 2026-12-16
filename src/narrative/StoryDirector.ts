@@ -30,6 +30,8 @@ export type StoryStage =
   | 'PROLOGUE_RUINS_CS'
   | 'JOURNEY'
   | 'WING_AWAKENING_CS'
+  | 'OUTRO_SACRIFICE'
+  | 'OUTRO_RELIC'
   | 'CLIMAX_TWIST'
   | 'CHRONO_REBIRTH'
   | 'ENDING_ORBIT'
@@ -139,6 +141,26 @@ export class StoryDirector {
   private readonly vortexDummy = new THREE.Object3D();
   private readonly endingFeathers: THREE.Mesh[] = [];
   private endingOrbitAngle = 0;
+  // Production Outro (6 beats) state
+  private beamCore: THREE.Mesh | null = null;
+  private readonly beamFrom = new THREE.Vector3();
+  private readonly shieldPos = new THREE.Vector3();
+  private readonly heroKnockFrom = new THREE.Vector3();
+  private readonly relicPos = new THREE.Vector3();
+  private relicGroup: THREE.Group | null = null;
+  private relicStone: THREE.Mesh | null = null;
+  private readonly relicRings: THREE.Mesh[] = [];
+  private relicBeacon: THREE.Mesh | null = null;
+  private sacrificeShattered = false;
+  dragonAshed = false;
+  private readonly hugCenter = new THREE.Vector3();
+  private readonly heroHomeStart = new THREE.Vector3();
+  private readonly motherHug = new THREE.Vector3();
+  private readonly fatherHug = new THREE.Vector3();
+  private butterflies: THREE.Mesh[] = [];
+  private creditsShown = false;
+  /** Main hides the Ignis Rex boss mesh when it crumbles to ash (Outro Beat 2). */
+  onDragonAsh?: () => void;
 
   // Callbacks to main coordinator
   onHudVisibleChange?: (visible: boolean) => void;
@@ -220,6 +242,7 @@ export class StoryDirector {
     dInst.root.scale.multiplyScalar(0.62);
     dInst.root.position.y = -4.3;
     this.dragonRig = BossRig.attach('boss_ignis_rex', dInst.root);
+    if (this.dragonRig) this.dragonRig.onDownstroke = () => { if (this.cataclysmDragon?.visible) bus.emit('audio:sfx', { name: 'wing_thump' }); };
     this.cataclysmDragon = new THREE.Group();
     this.cataclysmDragon.add(dInst.root);
     this.cataclysmDragon.visible = false;
@@ -278,7 +301,7 @@ export class StoryDirector {
   /** True while a scripted scene owns the camera and the hero. */
   get inCutscene(): boolean {
     return this.cutscene.active || this.stage.endsWith('_CS') || this.stage === 'PROLOGUE_DOOR_TRANSITION' ||
-      this.stage === 'CLIMAX_TWIST' || this.stage === 'CHRONO_REBIRTH' || this.stage === 'ENDING_ORBIT';
+      this.stage === 'OUTRO_SACRIFICE' || this.stage === 'CLIMAX_TWIST' || this.stage === 'CHRONO_REBIRTH' || this.stage === 'ENDING_ORBIT';
   }
 
   /** Confines the gameplay camera to the room while the hero is inside the house. */
@@ -292,6 +315,8 @@ export class StoryDirector {
 
   enterTitleMode(): void {
     this.cutscene.stop();
+    this.restoreParents();
+    this.dragonAshed = false;
     this.stage = 'TITLE';
     this.resetPrologueProps(false);
     this.house.setInteriorMode(false);
@@ -801,14 +826,21 @@ export class StoryDirector {
     bus.emit('camera:trauma', { amount: 0.45 });
   }
 
-  /** Triggered when Ignis Rex reaches 0 HP (or via F9 Showcase Hotkey). */
+  /**
+   * OUTRO Beat 1 — triggered when Ignis Rex reaches 0 HP (or via F9 Showcase Hotkey).
+   * The dragon crashes, knocks the hero back and fires its crimson-black devastation beam;
+   * Beat 2 (parents' sacrifice) plays out on the same OUTRO_SACRIFICE timeline in update().
+   */
   triggerParentsSacrificeClimax(ignisPos: THREE.Vector3): void {
     this.cutscene.stop();
-    this.stage = 'CLIMAX_TWIST';
+    this.stage = 'OUTRO_SACRIFICE';
     this.stageTimer = 0;
     this.rebirthHoldProgress = 0;
     this.rebirthPinchActive = false;
     this.rebirthPinchTimer = 0;
+    this.sacrificeShattered = false;
+    this.dragonAshed = false;
+    this.creditsShown = false;
     this.player.controlsLocked = true;
     this.player.flying = false;
     this.setIndoors(false);
@@ -816,48 +848,181 @@ export class StoryDirector {
     this.player.aether = 0;
     this.player.unlockedTimeReverse = true;
     this.villageCastGroup.visible = false;
+    this.onHudVisibleChange?.(false);
 
     const arena = ZONES[4].arenaCenter!;
-    this.player.position.set(arena.x, arena.y, arena.z + 18);
+    this.heroKnockFrom.set(arena.x, arena.y, arena.z + 12);
+    this.player.position.copy(this.heroKnockFrom);
     this.player.yaw = Math.PI;
-    this.player.animator.setPose('kneel', 1.2);
+    this.player.cutscenePose = 'falling';
+    this.player.cutscenePoseProgress = 0;
+    this.beamFrom.set(ignisPos.x, ignisPos.y + 6.2, ignisPos.z + 3.5);
+    this.shieldPos.set(arena.x, arena.y, arena.z + 13.5);
 
-    _vfxPos.set(arena.x, arena.y, arena.z + 11.5);
-    this.wisps.enterClimaxShield(_vfxPos, ignisPos);
-
+    // Crimson outer beam + black devastation core; unit length along +Z, scaled per frame.
     if (!this.rebirthBeamMesh) {
-      const geo = new THREE.CylinderGeometry(1.15, 2.2, 26, 16, 1, true);
+      const geo = new THREE.CylinderGeometry(1.0, 1.0, 1, 18, 1, true);
       geo.rotateX(Math.PI / 2);
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xff2218,
-        transparent: true,
-        opacity: 0.9,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      this.rebirthBeamMesh = new THREE.Mesh(geo, mat);
-      this.scene.add(this.rebirthBeamMesh);
+      geo.translate(0, 0, 0.5);
+      this.rebirthBeamMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0xff2218, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide, depthWrite: false,
+      }));
+      this.beamCore = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0x120006, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      this.beamCore.renderOrder = 2;
+      this.scene.add(this.rebirthBeamMesh, this.beamCore);
     }
-    this.rebirthBeamMesh.visible = true;
-    this.rebirthBeamMesh.position.set(arena.x, arena.y + 3.2, arena.z - 1.5);
-    this.rebirthBeamMesh.scale.set(1, 1, 1);
+    this.rebirthBeamMesh.visible = false;
+    if (this.beamCore) this.beamCore.visible = false;
 
     this.ensureEclipseSpectacle(arena);
-    if (this.eclipseGroup) this.eclipseGroup.visible = true;
-    _vfxPos.set(arena.x, arena.y + 16, arena.z);
-    this.vfx.flashSpellLight(_vfxPos, 0xffd56b, 45, 65, 3.0);
+    if (this.eclipseGroup) this.eclipseGroup.visible = false;
+    if (this.relicGroup) this.relicGroup.visible = false;
 
-    _csCamPos.set(arena.x + 11.5, arena.y + 5.8, arena.z + 25);
-    _csCamLook.set(arena.x, arena.y + 5.5, arena.z + 2);
+    // Parents' spirits: the real rigged Mother & Father models in a luminous additive body
+    this.attachParentsToScene();
+    this.fatherAnim?.setWeaponVisible(false);
+    for (const [npc, hex, dx] of [[this.fatherAnim, 0xffd76a, -0.7], [this.motherAnim, 0x7ae8ff, 0.7]] as const) {
+      if (!npc) continue;
+      npc.setSpirit(true, hex);
+      npc.setSpiritOpacity(0);
+      npc.root.visible = false;
+      npc.root.position.set(this.shieldPos.x + dx, this.shieldPos.y, this.shieldPos.z);
+      npc.root.rotation.y = Math.PI;
+      npc.shieldBlend = 1;
+      npc.hugBlend = 0;
+      npc.setGesture('idle');
+    }
+
+    _csCamPos.set(arena.x + 12.5, arena.y + 5.2, arena.z + 24);
+    _csCamLook.set(arena.x, arena.y + 4.5, arena.z + 4);
     this.camera.setCutscenePose(_csCamPos, _csCamLook, false);
 
+    bus.emit('story:prompt', { visible: false });
     bus.emit('story:letterbox', { active: true });
-    bus.emit('audio:voice', { ids: ['vo_mother_shield', 'vo_father_shield', 'vo_father_rewind'], interrupt: true });
-    bus.emit('story:prompt', { visible: true, key: 'HOLD T', text: 'TO REWIND THE WORLD', highlight: true });
     bus.emit('audio:music', { state: 'ASCENSION_REBIRTH', track: 'm11' });
-    bus.emit('audio:sfx', { name: 'boss_roar' });
-    bus.emit('camera:trauma', { amount: 0.72 });
+    bus.emit('audio:sfx', { name: 'boss_roar', pitch: 0.82 });
+    bus.emit('camera:trauma', { amount: 0.85 });
+    _vfxPos.copy(ignisPos);
+    this.vfx.fx.groundRing(_vfxPos, 'FIRE', 9, { count: 60, size: 1.4 });
+  }
+
+  /** Mother & Father leave the (hidden) prologue cast group so the Outro can stage them anywhere. */
+  private attachParentsToScene(): void {
+    for (const npc of [this.motherAnim, this.fatherAnim]) {
+      if (npc && npc.root.parent !== this.scene) this.scene.add(npc.root);
+    }
+  }
+
+  /** Undo every Outro change on the parents (title / free roam / journey). */
+  private restoreParents(): void {
+    const pairs = [[this.motherAnim, this.motherYardPos, 0.4], [this.fatherAnim, this.fatherYardPos, -0.35]] as const;
+    for (const [npc, yard, yaw] of pairs) {
+      if (!npc) continue;
+      npc.setSpirit(false);
+      npc.setWeaponVisible(true);
+      npc.hugBlend = npc.shieldBlend = npc.shieldStrain = 0;
+      npc.root.visible = true;
+      npc.setGesture('idle');
+      if (npc.root.parent !== this.villageCastGroup) {
+        this.villageCastGroup.add(npc.root);
+        npc.root.position.copy(yard);
+        npc.root.rotation.y = yaw;
+      }
+    }
+    this.player.cutsceneHug = 0;
+    for (const b of this.butterflies) b.visible = false;
+    if (this.relicGroup) this.relicGroup.visible = false;
+    if (this.rebirthBeamMesh) this.rebirthBeamMesh.visible = false;
+    if (this.beamCore) this.beamCore.visible = false;
+  }
+
+  /** Beat 3 prop: ornate relic chest on a pedestal + floating Chrono Stone with clockwork rings + beacon. */
+  private ensureRelic(): void {
+    if (this.relicGroup) return;
+    const g = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0x4a4550, roughness: 0.85 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a046, metalness: 0.9, roughness: 0.3, emissive: 0x3a2400, emissiveIntensity: 0.6 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.7 });
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.6, 0.9, 8), stone);
+    pedestal.position.y = 0.45;
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.95), wood);
+    chest.position.y = 1.28;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.12, 1.01), gold);
+    trim.position.y = 1.62;
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.5, 12, 1, false, 0, Math.PI), wood);
+    lid.rotation.z = Math.PI / 2;
+    lid.position.set(0, 1.66, -0.2);
+    lid.rotation.x = -0.9; // lid thrown open
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9ff4ff, emissive: 0x38d8ff, emissiveIntensity: 2.4, roughness: 0.15, metalness: 0.2 });
+    this.relicStone = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
+    this.relicStone.scale.set(1, 1.6, 1);
+    this.relicStone.position.y = 2.75;
+    g.add(pedestal, chest, trim, lid, this.relicStone);
+    const ringGeo = new THREE.TorusGeometry(1, 0.025, 6, 64);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+        color: i === 1 ? 0x6be8ff : 0xffd56b, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      ring.scale.setScalar(0.7 + i * 0.32);
+      ring.position.y = 2.75;
+      this.relicRings.push(ring);
+      g.add(ring);
+    }
+    this.relicBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({
+      color: 0x8fe8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
+    }));
+    this.relicBeacon.position.y = 31;
+    g.add(this.relicBeacon);
+    g.visible = false;
+    this.scene.add(g);
+    this.relicGroup = g;
+  }
+
+  private animateRelic(dt: number, energy: number): void {
+    if (!this.relicGroup?.visible) return;
+    const t = this.elapsed;
+    if (this.relicStone) {
+      this.relicStone.position.y = 2.75 + Math.sin(t * 1.8) * 0.12;
+      this.relicStone.rotation.y += dt * (0.8 + energy * 6);
+      this.relicStone.scale.set(1 + energy * 0.4, 1.6 + energy * 0.6, 1 + energy * 0.4);
+    }
+    for (let i = 0; i < this.relicRings.length; i++) {
+      const r = this.relicRings[i];
+      r.position.y = this.relicStone?.position.y ?? 2.75;
+      r.rotation.x += dt * (0.6 + i * 0.35) * (1 + energy * 4) * (i % 2 ? -1 : 1);
+      r.rotation.y += dt * (0.4 + i * 0.2) * (1 + energy * 3);
+      r.scale.setScalar((0.7 + i * 0.32) * (1 + energy * (1.5 + i)));
+    }
+    if (this.relicBeacon) {
+      (this.relicBeacon.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.08 * Math.sin(t * 2.4) + energy * 0.3;
+    }
+  }
+
+  /** Beat 3: control returns; a beacon opens past the fallen dragon over the Chrono Relic. */
+  private enterOutroRelic(): void {
+    this.stage = 'OUTRO_RELIC';
+    this.stageTimer = 0;
+    const arena = ZONES[4].arenaCenter!;
+    this.ensureRelic();
+    this.relicPos.set(arena.x, arena.y, arena.z - 24);
+    this.relicPos.y = this.terrain.getTerrainHeight(this.relicPos.x, this.relicPos.z, arena.y + 3);
+    this.relicGroup!.position.copy(this.relicPos);
+    this.relicGroup!.visible = true;
+    this.wisps.exitClimaxShield();
+    this.wisps.setVisible(true);
+    this.wisps.setObjective(this.relicPos);
+    this.player.cutscenePose = 'none';
+    this.player.controlsLocked = false;
+    this.camera.setGameplayMode(this.player.position);
+    this.onHudVisibleChange?.(true);
+    bus.emit('story:letterbox', { active: false });
+    bus.emit('story:objective', { text: 'A light opens beyond the fallen dragon — find the Chrono Stone (ศิลาย้อนเวลา)' });
+    _vfxPos.copy(this.relicPos);
+    this.vfx.spawnFlamePillar(_vfxPos, 0x8fe8ff, 2.2, 40, 1.6);
+    bus.emit('audio:sfx', { name: 'wing_unfold' });
   }
 
   private ensureEclipseSpectacle(arena: THREE.Vector3): void {
@@ -913,7 +1078,7 @@ export class StoryDirector {
     this.stage = 'CHRONO_REBIRTH';
     this.stageTimer = 0;
     this.rebirthWaveRadius = 0;
-    const arena = ZONES[4].arenaCenter!;
+    const arena = this.relicPos;
     WorldMorphUniforms.uRebirthOrigin.value.copy(arena);
     WorldMorphUniforms.uRebirthRadius.value = 0;
     if (this.rebirthBeamMesh) this.rebirthBeamMesh.visible = false;
@@ -934,11 +1099,14 @@ export class StoryDirector {
     bus.emit('story:subtitle', DIALOGUE.rebirthComplete);
   }
 
+  /** Beat 5: sunlit restored Village of Home; hero glides down on Seraphic Wings to the gate. */
   private enterEndingOrbit(): void {
     this.stage = 'ENDING_ORBIT';
     this.stageTimer = 0;
     this.endingOrbitAngle = 0;
+    this.creditsShown = false;
     if (this.eclipseGroup) this.eclipseGroup.visible = false;
+    if (this.relicGroup) this.relicGroup.visible = false;
     this.wisps.exitClimaxShield();
     this.wisps.setVisible(false);
     this.house.setRuined(false);
@@ -946,45 +1114,107 @@ export class StoryDirector {
     WorldMorphUniforms.uRebirthMorph.value = 0.0;
     WorldMorphUniforms.uRebirthRadius.value = -10.0;
     this.onStoryMorphTarget?.(0.0);
-
-    const overlookY = this.terrain.getTerrainHeight(0, 114);
-    this.player.position.set(0, overlookY, 114);
-    this.player.yaw = 0;
-    this.player.animator.setPose('idle', 1.0);
     this.onHudVisibleChange?.(false);
+    this.player.controlsLocked = true;
+    this.player.unlockedFlight = true;
+    this.player.cutscenePose = 'none';
+    this.player.cutsceneHug = 0;
+
+    // Parents wait in front of the restored home; hero lands at the village gate and walks to them.
+    const cz = 136;
+    this.hugCenter.set(0, this.terrain.getTerrainHeight(0, cz), cz);
+    this.motherHug.set(-0.4, 0, cz + 0.55);
+    this.fatherHug.set(0.42, 0, cz + 0.6);
+    this.attachParentsToScene();
+    this.fatherAnim?.setWeaponVisible(false);
+    for (const [npc, hug, startDx] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+      if (!npc) continue;
+      npc.setSpirit(false);
+      npc.shieldBlend = npc.shieldStrain = npc.hugBlend = 0;
+      npc.root.visible = true;
+      hug.y = this.terrain.getTerrainHeight(hug.x, hug.z);
+      npc.root.position.set(startDx, this.terrain.getTerrainHeight(startDx, cz + 1.6), cz + 1.6);
+      npc.root.rotation.y = Math.PI;
+      npc.setGesture('idle');
+    }
+    const gz = cz - 11;
+    this.heroHomeStart.set(0, this.terrain.getTerrainHeight(0, gz), gz);
+    this.player.position.copy(this.heroHomeStart);
+    this.player.position.y += 4.0;
+    this.player.yaw = 0;
+    this.player.flying = true; // wings spread + beat during the descent
+    this.player.cutsceneWalkSpeed = 0;
+    this.ensureButterflies();
 
     for (const f of this.endingFeathers) this.scene.remove(f);
     this.endingFeathers.length = 0;
+
+    bus.emit('story:letterbox', { active: true });
+    bus.emit('audio:music', { state: 'PEACEFUL', track: 'm12' });
+    bus.emit('audio:voice', { ids: ['vo_mother_home'] });
+    this.onSaveProgress?.();
+  }
+
+  private ensureButterflies(): void {
+    if (!this.butterflies.length) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#fff';
+      for (const sx of [-1, 1]) {
+        g.beginPath(); g.ellipse(32 + sx * 13, 24, 12, 15, sx * 0.5, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(32 + sx * 10, 44, 8, 10, -sx * 0.4, 0, Math.PI * 2); g.fill();
+      }
+      g.fillRect(30, 14, 4, 38);
+      const tex = new THREE.CanvasTexture(c);
+      const geo = new THREE.PlaneGeometry(0.22, 0.22);
+      const colors = [0xffd56b, 0x8fe8ff, 0xffffff, 0xffb26b, 0xb8f0ff, 0xfff0a8];
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i], map: tex, alphaTest: 0.5, side: THREE.DoubleSide }));
+        m.userData.seed = i * 1.7;
+        this.scene.add(m);
+        this.butterflies.push(m);
+      }
+    }
+    for (const b of this.butterflies) b.visible = true;
+  }
+
+  private animateButterflies(): void {
+    const t = this.elapsed;
+    for (const b of this.butterflies) {
+      if (!b.visible) continue;
+      const sd = b.userData.seed as number;
+      b.position.set(
+        this.hugCenter.x + Math.sin(t * 0.5 + sd) * (2.2 + sd * 0.3),
+        this.hugCenter.y + 1.4 + Math.sin(t * 1.3 + sd * 2) * 0.6 + sd * 0.12,
+        this.hugCenter.z - 2 + Math.cos(t * 0.42 + sd) * 2.6,
+      );
+      b.rotation.set(0, t * 0.5 + sd, 0);
+      b.scale.x = 0.25 + 0.75 * Math.abs(Math.sin(t * 16 + sd));
+    }
+  }
+
+  private spawnEndingFeathers(): void {
     const fShape = new THREE.Shape();
     fShape.moveTo(0, 0);
     fShape.bezierCurveTo(0.18, 0.3, 0.14, 1.0, 0, 1.5);
     fShape.bezierCurveTo(-0.14, 1.0, -0.18, 0.3, 0, 0);
     const fGeo = new THREE.ShapeGeometry(fShape, 6);
+    fGeo.scale(0.4, 0.4, 0.4);
     for (let i = 0; i < 2; i++) {
-      const mesh = new THREE.Mesh(
-        fGeo,
-        new THREE.MeshBasicMaterial({
-          color: i === 0 ? 0xffd56b : 0x6ce8ff,
-          transparent: true,
-          opacity: 0.92,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      mesh.position.set(i === 0 ? -1.4 : 1.4, overlookY + 1.8, 116.5);
+      const mesh = new THREE.Mesh(fGeo, new THREE.MeshBasicMaterial({
+        color: i === 0 ? 0xffd56b : 0x6ce8ff, transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      mesh.position.set(this.hugCenter.x + (i ? 0.3 : -0.3), this.hugCenter.y + 2.0, this.hugCenter.z + 0.3);
       this.scene.add(mesh);
       this.endingFeathers.push(mesh);
     }
-
-    bus.emit('audio:music', { state: 'PEACEFUL', track: 'm12' });
-    bus.emit('audio:voice', { ids: ['vo_mother_home'] });
-    this.onShowCredits?.(true);
-    this.onSaveProgress?.();
   }
 
   enterFreeRoam(): void {
     this.stage = 'FREE_ROAM';
+    this.restoreParents();
     for (const f of this.endingFeathers) this.scene.remove(f);
     this.endingFeathers.length = 0;
     this.onShowCredits?.(false);
@@ -1125,8 +1355,51 @@ export class StoryDirector {
         break;
       }
 
+      case 'OUTRO_SACRIFICE': {
+        this.updateOutroSacrifice(unscaledDt);
+        break;
+      }
+
+      case 'OUTRO_RELIC': {
+        this.animateRelic(unscaledDt, 0);
+        const d = Math.hypot(this.player.position.x - this.relicPos.x, this.player.position.z - this.relicPos.z);
+        if (d < 4.2) {
+          bus.emit('story:prompt', { visible: true, key: 'HOLD T', text: 'TO REWIND THE WORLD', highlight: true });
+          if (holdingTimeReverse) {
+            // Beat 4 begins: lock the hero facing the stone, clockwork sky opens overhead
+            this.stage = 'CLIMAX_TWIST';
+            this.stageTimer = 0;
+            this.player.controlsLocked = true;
+            this.player.flying = false;
+            this.player.yaw = Math.atan2(this.relicPos.x - this.player.position.x, this.relicPos.z - this.player.position.z);
+            this.onHudVisibleChange?.(false);
+            if (this.eclipseGroup) {
+              this.eclipseGroup.position.copy(this.relicPos);
+              this.eclipseGroup.visible = true;
+            }
+            bus.emit('story:letterbox', { active: true });
+            bus.emit('audio:voice', { ids: ['vo_father_rewind'], interrupt: true });
+          }
+        } else if (this.stageTimer % 1 < unscaledDt) {
+          bus.emit('story:prompt', { visible: false });
+        }
+        break;
+      }
+
       case 'CLIMAX_TWIST': {
         this.animateEclipseVortex(unscaledDt, 1 + this.rebirthHoldProgress * 2.5);
+        this.animateRelic(unscaledDt, this.rebirthHoldProgress);
+        // Slow push-in from behind the hero, tilting up to the clockwork rings as the rewind builds
+        {
+          const p = this.player.position, r = this.relicPos, k = this.rebirthHoldProgress;
+          _csCamPos.set(p.x + (p.x - r.x) * 0.9 + 3.5, p.y + 3.2 + k * 4, p.z + (p.z - r.z) * 0.9 + 3.5);
+          _csCamLook.set(r.x, r.y + 2.6 + k * 14, r.z);
+          this.camera.setCutscenePose(_csCamPos, _csCamLook);
+          if (k > 0.05) {
+            _vfxPos.set(r.x, r.y + 2.75, r.z);
+            this.vfx.fx.converge(_vfxPos, k > 0.5 ? 'ARC' : 'HOLY', unscaledDt, 3 + k * 4, 0.5);
+          }
+        }
         if (this.rebirthPinchActive) {
           this.rebirthPinchTimer -= unscaledDt;
           if (this.rebirthPinchTimer <= 0) {
@@ -1171,22 +1444,175 @@ export class StoryDirector {
       }
 
       case 'ENDING_ORBIT': {
-        this.endingOrbitAngle += unscaledDt * 0.22;
-        const p = this.player.position;
-        _csCamPos.set(p.x + Math.sin(this.endingOrbitAngle) * 11, p.y + 4.8, p.z + Math.cos(this.endingOrbitAngle) * 11);
-        _csCamLook.set(p.x, p.y + 1.8, p.z + 6);
-        this.camera.setCutscenePose(_csCamPos, _csCamLook);
-        for (let i = 0; i < this.endingFeathers.length; i++) {
-          const f = this.endingFeathers[i];
-          f.position.y += unscaledDt * 0.95;
-          f.position.x += Math.sin(this.stageTimer * 1.4 + i * 2) * unscaledDt * 0.65;
-          f.rotation.y += unscaledDt * 0.9;
-        }
+        this.updateOutroHome(unscaledDt);
         break;
       }
 
       default:
         break;
+    }
+  }
+
+  /** Beats 1–2 timeline: knockback, devastation beam, parents' barrier, crack, shatter, dragon to ash. */
+  private updateOutroSacrifice(dt: number): void {
+    const t = this.stageTimer;
+    const p = this.player;
+    const { smoothstep } = THREE.MathUtils;
+    // Knockback + fall, then the hero struggles up behind the barrier
+    const knock = smoothstep(t, 0, 0.55);
+    p.position.copy(this.heroKnockFrom);
+    p.position.z += knock * 6;
+    p.position.y = this.terrain.getTerrainHeight(p.position.x, p.position.z, p.position.y + 2);
+    if (t < 0.8) { p.cutscenePose = 'falling'; p.cutscenePoseProgress = t / 0.8; }
+    else if (t < 2.6) { p.cutscenePose = 'fallen'; p.cutscenePoseProgress = 1; }
+    else if (t < 3.8) { p.cutscenePose = 'getting_up'; p.cutscenePoseProgress = (t - 2.6) / 1.2; }
+    else p.cutscenePose = 'none';
+
+    const beam = this.rebirthBeamMesh, core = this.beamCore;
+    const fire = smoothstep(t, 1.0, 1.35);
+    const exhaust = 1 - smoothstep(t, 6.4, 7.3);
+    if (beam && core) {
+      const on = t > 1.0 && exhaust > 0.01;
+      beam.visible = core.visible = on;
+      if (on) {
+        const target = t > 1.3 ? this.shieldPos : p.position;
+        _vfxPos.set(target.x, target.y + 2.2, target.z);
+        const len = this.beamFrom.distanceTo(_vfxPos) * fire;
+        for (const m of [beam, core]) {
+          m.position.copy(this.beamFrom);
+          m.lookAt(_vfxPos);
+        }
+        const w = (1.9 + Math.sin(this.elapsed * 40) * 0.15) * exhaust;
+        beam.scale.set(w, w, Math.max(0.01, len));
+        core.scale.set(w * 0.45, w * 0.45, Math.max(0.01, len));
+        if (t > 1.3) {
+          this.vfx.fx.trail(_vfxPos, 'FIRE', dt, { rate: 260 * exhaust, size: 1.1, life: 0.4, jitter: 1.4, smoke: true });
+          this.vfx.fx.trail(_vfxPos, 'HOLY', dt, { rate: 120 * exhaust, size: 0.7, life: 0.3, jitter: 1.8, smoke: false });
+        }
+        if (Math.floor(t * 6) !== Math.floor((t - dt) * 6)) bus.emit('camera:trauma', { amount: 0.28 * exhaust });
+      }
+    }
+    if (t > 1.0 && t - dt <= 1.0) {
+      bus.emit('audio:sfx', { name: 'boss_roar', pitch: 0.6 });
+      bus.emit('camera:trauma', { amount: 1.0 });
+    }
+
+    // Beat 2: spirit flame streaks forward and ignites into Mother & Father holding the dome
+    if (t > 1.15 && t - dt <= 1.15) {
+      this.wisps.enterClimaxShield(this.shieldPos, this.beamFrom);
+      bus.emit('audio:voice', { ids: ['vo_mother_shield', 'vo_father_shield'], interrupt: true });
+      bus.emit('audio:sfx', { name: 'parents_grace' });
+    }
+    const appear = smoothstep(t, 1.35, 2.0);
+    const crack = smoothstep(t, 2.8, 6.2);
+    if (!this.sacrificeShattered) {
+      this.wisps.setClimaxBarrier(appear, crack);
+      for (const npc of [this.fatherAnim, this.motherAnim]) {
+        if (!npc) continue;
+        npc.root.visible = appear > 0.01;
+        npc.setSpiritOpacity(0.62 * appear * (0.85 + 0.15 * Math.sin(this.elapsed * 23)));
+        npc.shieldStrain = crack;
+        npc.update(dt);
+      }
+      if (t > 6.2) {
+        // Shatter into hundreds of drifting golden-blue light petals
+        this.sacrificeShattered = true;
+        this.wisps.setClimaxBarrier(0, 0);
+        this.wisps.setVisible(false);
+        for (const npc of [this.fatherAnim, this.motherAnim]) if (npc) npc.root.visible = false;
+        _vfxPos.set(this.shieldPos.x, this.shieldPos.y + 2, this.shieldPos.z);
+        this.vfx.spawnSparks(_vfxPos, 0xffe28a, 220, 9, 1.3, 2.6, -1.2);
+        this.vfx.spawnSparks(_vfxPos, 0x7ae8ff, 200, 8, 1.2, 2.8, -1.0);
+        this.vfx.flashSpellLight(_vfxPos, 0xfff0c8, 40, 30, 1.2);
+        bus.emit('audio:sfx', { name: 'ice_shatter' });
+        bus.emit('camera:trauma', { amount: 0.6 });
+      }
+    } else {
+      // Petals wash gently over the hero
+      _vfxPos.set(p.position.x, p.position.y + 3.2, p.position.z - 1.5);
+      this.vfx.fx.trail(_vfxPos, 'HOLY', dt, { rate: 50, size: 0.4, life: 1.6, jitter: 2.4, smoke: false });
+      this.vfx.fx.trail(_vfxPos, 'ARC', dt, { rate: 30, size: 0.35, life: 1.6, jitter: 2.4, smoke: false });
+    }
+    if (t > 7.0 && !this.dragonAshed) {
+      this.dragonAshed = true;
+      _vfxPos.set(this.beamFrom.x, this.beamFrom.y - 2, this.beamFrom.z - 3);
+      this.vfx.spawnSparks(_vfxPos, 0x3a2a24, 160, 7, 2.2, 3.0, 1.5);
+      this.vfx.spawnSparks(_vfxPos, 0xff6a22, 120, 10, 1.4, 2.0, 2);
+      this.vfx.fx.burst(_vfxPos, 'DARK', { count: 60, size: 3, life: 2.2, speed: 4, smoke: 1 });
+      this.onDragonAsh?.();
+      bus.emit('audio:sfx', { name: 'boss_roar', pitch: 0.45 });
+    }
+
+    // Camera: low side angle, drifting toward the hero as the dome fails
+    const arena = ZONES[4].arenaCenter!;
+    const drift = smoothstep(t, 5.5, 8.5);
+    _csCamPos.set(arena.x + 12.5 - drift * 7, arena.y + 5.2 - drift * 2.2, arena.z + 24 + drift * 2);
+    _csCamLook.set(arena.x, arena.y + 4.5 - drift * 2.5, arena.z + 4 + drift * 12);
+    this.camera.setCutscenePose(_csCamPos, _csCamLook);
+
+    if (t > 9.0) this.enterOutroRelic();
+  }
+
+  /** Beats 5–6: winged descent at the gate, walk home, family embrace, golden 360° orbit, credits. */
+  private updateOutroHome(dt: number): void {
+    const t = this.stageTimer;
+    const p = this.player;
+    const { smoothstep } = THREE.MathUtils;
+    this.animateButterflies();
+    const c = this.hugCenter;
+    // Descent (0–2.2s)
+    const land = smoothstep(t, 0, 2.2);
+    const walk = smoothstep(t, 2.4, 6.6);
+    const hug = smoothstep(t, 6.4, 7.6);
+    if (t > 2.2 && p.flying) {
+      p.flying = false; // wings fold gently on touchdown
+      _vfxPos.copy(p.position);
+      this.vfx.fx.groundRing(_vfxPos, 'HOLY', 1.4, { count: 20, size: 0.4, life: 0.6 });
+    }
+    const z = THREE.MathUtils.lerp(this.heroHomeStart.z, c.z - 0.05, walk);
+    p.position.set(0, this.terrain.getTerrainHeight(0, z) + (1 - land) * 4.0, z);
+    p.yaw = 0;
+    const walking = t > 2.4 && walk < 0.985;
+    p.cutsceneWalkSpeed = walking ? 2.6 * (1 - Math.abs(walk - 0.5) * 0.6) : 0;
+    p.cutsceneHug = hug;
+
+    // Parents: mother waves as the hero nears, both step in and embrace
+    for (const [npc, target, startX] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+      if (!npc) continue;
+      if (t > 3.2 && t < 5.8) npc.setGesture(npc === this.motherAnim ? 'wave' : 'talk');
+      else npc.setGesture('idle');
+      const step = smoothstep(t, 5.9, 7.2);
+      const sx = THREE.MathUtils.lerp(startX, target.x, step);
+      const sz = THREE.MathUtils.lerp(c.z + 1.6, target.z, step);
+      npc.root.position.set(sx, this.terrain.getTerrainHeight(sx, sz), sz);
+      npc.hugBlend = hug;
+      npc.update(dt, p.position);
+    }
+
+    // Camera: wide gate shot -> tracking -> slow golden backlit 360° orbit
+    if (t < 6.5) {
+      const k = smoothstep(t, 0, 6.5);
+      _csCamPos.set(3.2 - k * 1.2, p.position.y + 2.0 + (1 - land) * 1.5, p.position.z - 5.5 + k * 1.0);
+      _csCamLook.set(0, p.position.y + 1.4, p.position.z + 4);
+    } else {
+      this.endingOrbitAngle += dt * 0.34;
+      const a = this.endingOrbitAngle + Math.PI * 0.85;
+      _csCamPos.set(c.x + Math.sin(a) * 5.4, c.y + 2.1 + Math.sin(this.endingOrbitAngle * 0.5) * 0.4, c.z + 0.2 + Math.cos(a) * 5.4);
+      _csCamLook.set(c.x, c.y + 1.35, c.z + 0.2);
+    }
+    this.camera.setCutscenePose(_csCamPos, _csCamLook);
+
+    if (t > 8.2 && this.endingFeathers.length === 0) this.spawnEndingFeathers();
+    for (let i = 0; i < this.endingFeathers.length; i++) {
+      const f = this.endingFeathers[i];
+      f.position.y += dt * 0.8;
+      f.position.x += Math.sin(this.stageTimer * 1.4 + i * 2) * dt * 0.5;
+      f.rotation.y += dt * 0.9;
+      f.rotation.z = Math.sin(this.stageTimer * 2 + i) * 0.4;
+    }
+    if (t > 10.5 && !this.creditsShown) {
+      this.creditsShown = true;
+      this.onShowCredits?.(true);
     }
   }
 

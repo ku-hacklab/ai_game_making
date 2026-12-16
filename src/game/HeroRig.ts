@@ -354,17 +354,127 @@ export class HeroRig {
     this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
   }
 
-  /** Defensive Arcane Ward / Parry guard pose layered cleanly over locomotion. */
-  guard(weight: number) {
+  /**
+   * Seraphic flight layer over the airborne pose: streamlined trailing legs, chest leaning into speed,
+   * knees tucking on climbs, arms swept back on Aerial Dash. `fwd` 0..1 = cruise fraction.
+   */
+  fly(weight: number, fwd: number, vy: number, dash: number, dt: number) {
+    if (weight <= 0.001) return;
+    const climb = smoothstep(vy, 2, 10), dive = smoothstep(-vy, 3, 12);
+    const hover = Math.sin(this.time * 3.2) * (1 - fwd);
+    const lean = 0.12 + fwd * 0.32 + dive * 0.25 - climb * 0.18 + dash * 0.2;
+    this.blend(this.chest, weight, lean, 0, 0);
+    this.blend(this.head, weight, -lean * 0.8, 0, 0);
+    for (const l of this.limbs) {
+      const sway = Math.sin(this.time * 2.6 + l.side) * 0.08 * (1 - dash);
+      this.blend(l.thigh, weight, 0.18 + fwd * 0.22 - climb * 0.55 + sway + (l.side > 0 ? -0.08 : 0.06), 0, 0, 'ZXY');
+      this.blend(l.knee, weight, 0.35 + climb * 0.75 + hover * 0.05 - dash * 0.2, 0, 0);
+      this.blend(l.ankle, weight, 0.55 + dash * 0.2, -l.side * 0.32, 0);
+      const back = dash * 0.9 + dive * 0.5 + fwd * 0.25;
+      this.blend(l.arm, weight, 0.1 + back * 0.6, 0, -l.side * (1.05 - fwd * 0.2 + dash * 0.15 - hover * 0.06));
+      this.blend(l.elbow, weight, 0.4, -l.side * (0.35 - dash * 0.2), 0, 'YXZ');
+    }
+    void dt;
+  }
+
+  /**
+   * Reunion embrace (Outro Beat 6): arms come down out of the bind pose, swing forward and wrap
+   * inward at the elbows while the chest leans in and the head tilts against the other person.
+   */
+  hug(weight: number, tilt = 1) {
+    if (weight <= 0.001) return;
+    const breathe = Math.sin(this.time * 2.1) * 0.03;
+    this.blend(this.chest, weight, 0.16 + breathe, 0, 0);
+    this.blend(this.head, weight, 0.22, 0.12 * tilt, 0.16 * tilt);
+    for (const l of this.limbs) {
+      this.blend(l.arm, weight, 0, -l.side * (1.22 + breathe), -l.side * (0.28 + (l.side > 0 ? 0.08 : -0.04)));
+      this.blend(l.elbow, weight, 0, -l.side * 1.1, 0, 'YXZ');
+      this.blend(l.wrist, weight, 0, -l.side * 0.25, 0, 'YZX');
+    }
+  }
+
+  /** Spirit shield stance (Outro Beat 2): both arms raised forward-up, palms pushing the barrier. */
+  shield(weight: number, strain: number) {
+    if (weight <= 0.001) return;
+    const shake = Math.sin(this.time * 37) * 0.025 * strain;
+    this.blend(this.chest, weight, -0.08 + strain * 0.1, 0, shake);
+    this.blend(this.head, weight, -0.2, 0, 0);
+    for (const l of this.limbs) {
+      this.blend(l.arm, weight, 0, -l.side * (1.05 + shake), l.side * (0.55 - strain * 0.15));
+      this.blend(l.elbow, weight, 0, -l.side * (0.25 + strain * 0.25), 0, 'YXZ');
+      this.blend(l.wrist, weight, 0, 0, l.side * 0.6, 'YZX');
+    }
+  }
+
+  /**
+   * Snappy Bloodborne/DMC-style directional Quickstep:
+   * Immediately drops center of mass (-0.28m crouch), leans sharply into local dodge direction
+   * (sidestep sway, forward duck-slip, or quick back-hop), tucks elbows/weapon tightly, snaps upright cleanly.
+   */
+  quickstep(localX: number, localZ: number, t: number): void {
+    const p = T.MathUtils.clamp(t, 0, 1);
+    // Sharp immediate crouch-in (first 15%), hold low, crisp snap upright over final 30%
+    const env = smoothstep(p, 0, 0.14) * (1 - smoothstep(p, 0.68, 1.0));
+    if (env <= 0.001) return;
+
+    // Drop pelvis -0.28m in world space (-0.28 / 1.65 ≈ -0.17 in unit rig space)
+    this.hips.position.y -= (0.28 / this.scale) * env;
+    const pitchLean = localZ >= 0 ? 0.34 + localZ * 0.24 : -0.16; // forward duck-slip vs back-hop
+    const bankRoll = -localX * 0.42; // sharp lean into sidestep direction
+    const yawTwist = localX * 0.32;
+    this.blend(this.hips, env, pitchLean * 0.35, yawTwist * 0.4, bankRoll * 0.45);
+    this.blend(this.chest, env, pitchLean, yawTwist, bankRoll);
+    this.blend(this.head, env, -pitchLean * 0.65, -yawTwist * 0.55, -bankRoll * 0.4);
+
+    // Braced athletic knees + tightly tucked elbows/weapon
+    const right = this.limbs[0], left = this.limbs[1];
+    this.blend(right.thigh, env, -0.58 - localZ * 0.18, 0, 0.08, 'ZXY');
+    this.blend(right.knee, env, 1.05, 0, 0);
+    this.blend(left.thigh, env, -0.52 + localZ * 0.14, 0, -0.08, 'ZXY');
+    this.blend(left.knee, env, 0.98, 0, 0);
+
+    this.blend(right.arm, env, -0.35, 0.45, 1.15, 'YXZ');
+    this.blend(right.elbow, env, 0.85, 1.05, 0, 'YXZ');
+    this.blend(right.wrist, env, 1.15, -0.35, 0.18, 'YZX');
+    this.blend(left.arm, env, -0.42, -0.45, -1.08, 'YXZ');
+    this.blend(left.elbow, env, 0.78, -1.05, 0, 'YXZ');
+  }
+
+  /**
+   * Sekiro-style Weapon-Up Guard & Active Deflect Riposte:
+   * - Braced knees, lead shoulder forward, weapon raised diagonally (~50°) across upper chest/face
+   * - `flick` (0..1): crisp upward/outward active deflect flick on Right-Click tap
+   * - `deflectSnap` (0..1): decisive outward riposte snap on Perfect Parry contact
+   * - `blockRecoil` (0..1): slight backward jolt on normal block impact
+   */
+  guard(weight: number, flick = 0, deflectSnap = 0, blockRecoil = 0) {
     if (weight <= 0.001) return;
     const right = this.limbs[0], left = this.limbs[1];
-    this.blend(this.chest, weight, 0.08, -0.34, 0);
-    this.blend(this.head, weight, -0.05, 0.28, 0);
-    this.blend(right.arm, weight, -1.25, 0.55, 1.32, 'YXZ');
-    this.blend(right.elbow, weight, 0.72, 0.92, 0, 'YXZ');
-    this.blend(right.wrist, weight, 1.45, -0.45, 0.25, 'YZX');
-    this.blend(left.arm, weight, -0.65, -0.35, -1.15);
-    this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
+
+    // Knees braced, lead shoulder turned forward, slight forward lean into incoming blows
+    this.hips.position.y -= (0.09 / this.scale) * weight;
+    const chestPitch = 0.14 - blockRecoil * 0.14 + deflectSnap * 0.08;
+    const chestYaw = -0.38 + deflectSnap * 0.56 - blockRecoil * 0.16;
+    this.blend(this.chest, weight, chestPitch, chestYaw, deflectSnap * 0.12);
+    this.blend(this.head, weight, -0.08, 0.32 - deflectSnap * 0.35, 0);
+
+    // Slight athletic knee brace
+    this.blend(right.thigh, weight * 0.55, -0.32, 0, 0.06, 'ZXY');
+    this.blend(right.knee, weight * 0.55, 0.58, 0, 0);
+    this.blend(left.thigh, weight * 0.55, -0.28, 0, -0.06, 'ZXY');
+    this.blend(left.knee, weight * 0.55, 0.52, 0, 0);
+
+    // Weapon arm raised high in front of upper chest/face, angled ~50° diagonally across guard line
+    const armLift = -1.62 - flick * 0.28 + deflectSnap * 0.36 + blockRecoil * 0.24;
+    const armAcross = 0.68 - flick * 0.22 - deflectSnap * 0.95 + blockRecoil * 0.18;
+    this.blend(right.arm, weight, armLift, armAcross, 1.38 - deflectSnap * 0.25, 'YXZ');
+    this.blend(right.elbow, weight, 0.62, 1.12 - deflectSnap * 0.65 + blockRecoil * 0.18, 0, 'YXZ');
+    // Wrist angles blade ~50° diagonally (0.87 rad) across guard line; snaps outward on deflect
+    this.blend(right.wrist, weight, 1.28 - flick * 0.26 - deflectSnap * 0.48, -0.62 + deflectSnap * 0.75, 0.87 - deflectSnap * 0.65, 'YZX');
+
+    // Off-hand braced near hilt/chest for two-handed parry stability
+    this.blend(left.arm, weight, -0.95, -0.52 - deflectSnap * 0.2, -1.05);
+    this.blend(left.elbow, weight, 0.72, -1.08, 0, 'YXZ');
   }
 
   /** Procedural cutscene poses (lying on bed, getting up, falling from blast, unconscious). Zero allocations. */

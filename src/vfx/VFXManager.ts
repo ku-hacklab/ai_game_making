@@ -26,6 +26,16 @@ interface SparkItem {
   maxAge: number;
   gravity: number;
   baseScale: number;
+  /** When true, spark is razor-thin (0.015m) and cools white-hot -> orange -> dying ember! */
+  coolToEmber: boolean;
+}
+
+interface SilhouetteAfterimage {
+  group: THREE.Group;
+  mat: THREE.MeshBasicMaterial;
+  age: number;
+  maxAge: number;
+  active: boolean;
 }
 
 interface ShardItem {
@@ -112,6 +122,11 @@ const _dummy = new THREE.Object3D();
 const _zeroScale = new THREE.Matrix4().makeScale(0, 0, 0);
 const _lookTarget = new THREE.Vector3();
 const _tmpCol = new THREE.Color();
+const _whiteHot = new THREE.Color(0xfff7df);
+const _fieryOrange = new THREE.Color(0xff7b1c);
+const _dyingEmber = new THREE.Color(0x4a1204);
+const _parryRight = new THREE.Vector3();
+const _parryUp = new THREE.Vector3(0, 1, 0);
 
 /**
  * AAA 60 FPS Visceral Impact Director & Pooled Instanced VFX Engine:
@@ -149,6 +164,10 @@ export class VFXManager {
   // Pool of 4 bright dynamic non-shadow PointLights for spell illumination
   private readonly spellLights: SpellLightSlot[] = [];
   private lightCursor = 0;
+
+  // Pool of 2 dark silhouette afterimage ghosts for Perfect Dodge (DMC5 / Wukong style, zero runtime allocations!)
+  private readonly afterimages: SilhouetteAfterimage[] = [];
+  private afterimageCursor = 0;
 
   // ImpactDirector direct bindings
   private engine: Engine | null = null;
@@ -194,6 +213,7 @@ export class VFXManager {
         maxAge: 0.5,
         gravity: -16,
         baseScale: 1,
+        coolToEmber: false,
       });
       this.sparkMesh.setMatrixAt(i, _zeroScale);
       this.sparkMesh.setColorAt(i, _tmpCol.setHex(0xffffff));
@@ -409,14 +429,48 @@ export class VFXManager {
       },
     );
 
-    // Baseball Perfect Parry star-flare spectacle!
-    bus.on('combat:perfectParry', ({ position }) => {
-      this.spawnStarFlare(position, 0xfff2aa, 1.8, 10.5, 0.34);
-      this.spawnSparks(position, 0xffe066, 60, 20, 1.35, 0.65, -16);
-      this.spawnRing(position, 0xfff0a0, 0.8, 12.5, 0.38);
-      this.spawnRing(position, 0xffb833, 0.4, 19.0, 0.52);
-      this.flashSpellLight(position, 0xffd24c, 32, 42, 0.45);
-      this.triggerImpact('LIGHT', position);
+    // 10. Pool of 2 Dark Silhouette Afterimage Ghosts for Perfect Dodge (zero GC allocations!)
+    const silBodyGeo = new THREE.CapsuleGeometry(0.24, 0.72, 4, 8);
+    silBodyGeo.translate(0, 0.88, 0);
+    const silHeadGeo = new THREE.SphereGeometry(0.17, 8, 6);
+    silHeadGeo.translate(0, 1.44, 0.06);
+    const silGeo = mergeGeometries([silBodyGeo, silHeadGeo], false);
+    silBodyGeo.dispose();
+    silHeadGeo.dispose();
+    for (let i = 0; i < 2; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x0b0d14,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(silGeo, mat);
+      const group = new THREE.Group();
+      group.add(mesh);
+      group.visible = false;
+      scene.add(group);
+      this.afterimages.push({ group, mat, age: 0, maxAge: 0.28, active: false });
+    }
+
+    // Sekiro-Style Grounded Perfect Parry: ZERO giant rings/explosions/B&W blackout!
+    // Directional tangential razor-thin spark shower + pinpoint 0.35m 65ms contact glint + subtle +0.35 bloom accent
+    bus.on('combat:perfectParry', ({ position, tangent }) => {
+      this.spawnParrySparkShower(position, tangent, 30, 13.5, 0.22, 0.45);
+      this.spawnStarFlare(position, 0xfff7df, 0.14, 0.35, 0.065);
+      this.flashSpellLight(position, 0xffd288, 10, 14, 0.14);
+      this.engine?.pulseBloom(0.35);
+    });
+
+    // Normal Weapon Block: 6-8 tiny dull sparks spraying off weapon blade
+    bus.on('combat:normalBlock', ({ position }) => {
+      this.spawnParrySparkShower(position, undefined, 7, 7.5, 0.14, 0.28);
+    });
+
+    // Perfect Dodge (Near-Miss): 1-2 dark silhouette afterimages + brief dark edge vignette pulse (ZERO explosions!)
+    bus.on('combat:perfectDodge', ({ position, yaw, dirX, dirZ }) => {
+      this.spawnDodgeAfterimage(position, yaw, dirX, dirZ, 0.0);
+      this.spawnDodgeAfterimage(position, yaw, dirX, dirZ, 0.45);
+      this.engine?.pulseDodgeVignette(0.24);
     });
   }
 
@@ -492,9 +546,72 @@ export class VFXManager {
       s.maxAge = lifetime * (0.65 + Math.random() * 0.6);
       s.gravity = gravity;
       s.baseScale = scale * (0.7 + Math.random() * 0.7);
+      s.coolToEmber = false;
       this.sparkMesh.setColorAt(this.sparkCursor === 0 ? MAX_SPARKS - 1 : this.sparkCursor - 1, s.color);
     }
     if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Sekiro-style directional tangential spark shower from weapon clash point:
+   * 24-36 razor-thin high-velocity spark needles arcing under -18 m/s² gravity,
+   * cooling white-hot (#fff7df) -> fiery orange (#ff7b1c) -> dying ember over 0.22-0.45s.
+   */
+  spawnParrySparkShower(
+    origin: THREE.Vector3,
+    tangent: THREE.Vector3 | undefined,
+    count = 30,
+    speed = 13.5,
+    minLife = 0.22,
+    maxLife = 0.45,
+  ): void {
+    if (tangent && tangent.lengthSq() > 0.001) {
+      _parryRight.copy(tangent).normalize();
+    } else {
+      _parryRight.set(1, 0.35, 0).normalize();
+    }
+    for (let i = 0; i < count; i++) {
+      const idx = this.sparkCursor;
+      const s = this.sparks[idx];
+      this.sparkCursor = (this.sparkCursor + 1) % MAX_SPARKS;
+      s.active = true;
+      s.pos.copy(origin);
+      // Fan tangentially along the clash plane (both sides of blade deflection) with tight vertical arc
+      const side = Math.random() < 0.72 ? 1 : -1;
+      const fanSpread = (Math.random() - 0.5) * 1.15;
+      const upKick = (Math.random() - 0.22) * 0.85;
+      const spd = speed * (0.45 + Math.random() * 0.9);
+      s.vel
+        .set(
+          _parryRight.x * side + (Math.random() - 0.5) * 0.55 + fanSpread * -_parryRight.z,
+          _parryRight.y * 0.65 + upKick + _parryUp.y * 0.18,
+          _parryRight.z * side + (Math.random() - 0.5) * 0.55 + fanSpread * _parryRight.x,
+        )
+        .normalize()
+        .multiplyScalar(spd);
+      s.color.copy(_whiteHot);
+      s.age = 0;
+      s.maxAge = minLife + Math.random() * (maxLife - minLife);
+      s.gravity = -18.0;
+      s.baseScale = 0.24 + Math.random() * 0.14; // 0.22m-0.38m stretched razor needles
+      s.coolToEmber = true;
+      this.sparkMesh.setColorAt(idx, _whiteHot);
+    }
+    if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
+  }
+
+  /** Spawns a dark semi-transparent silhouette afterimage ghost for Perfect Dodge (dissolves over 0.28s). */
+  private spawnDodgeAfterimage(pos: THREE.Vector3, yaw: number, dirX: number, dirZ: number, backOffset: number): void {
+    const slot = this.afterimages[this.afterimageCursor];
+    this.afterimageCursor = (this.afterimageCursor + 1) % this.afterimages.length;
+    slot.active = true;
+    slot.age = 0;
+    slot.maxAge = 0.28;
+    slot.group.visible = true;
+    slot.group.position.set(pos.x - dirX * backOffset, pos.y - 0.22, pos.z - dirZ * backOffset);
+    // Slight evasive crouch-lean silhouette matching Quickstep stance
+    slot.group.rotation.set(0.28, yaw, -dirX * 0.22, 'YXZ');
+    slot.mat.opacity = backOffset > 0 ? 0.3 : 0.48;
   }
 
   /** Tumbling 3D refractive crystal ice shards (1 draw call for up to 120 shards!). */
@@ -727,8 +844,9 @@ export class VFXManager {
       }
     }
 
-    // Update Instanced Sparks (velocity-stretched streaks!)
+    // Update Instanced Sparks (velocity-stretched streaks + white-hot -> orange -> ember cooling!)
     let sparksDirty = false;
+    let sparkColorsDirty = false;
     for (let i = 0; i < MAX_SPARKS; i++) {
       const s = this.sparks[i];
       if (!s.active) continue;
@@ -741,16 +859,46 @@ export class VFXManager {
       }
       s.vel.y += s.gravity * dt;
       s.pos.addScaledVector(s.vel, dt);
-      const life = 1 - s.age / s.maxAge;
-      const spd = Math.min(3.5, Math.max(0.5, s.vel.length() * 0.14));
+      const t = s.age / s.maxAge;
+      const life = 1 - t;
       _dummy.position.copy(s.pos);
       _lookTarget.copy(s.pos).add(s.vel);
       _dummy.lookAt(_lookTarget);
-      _dummy.scale.set(s.baseScale * life, s.baseScale * life, s.baseScale * life * spd);
+      if (s.coolToEmber) {
+        // Razor-thin 0.015m spark needle cooling white-hot -> fiery orange -> dying ember
+        const thin = 0.08 * (0.35 + life * 0.65);
+        const len = s.baseScale * Math.min(2.2, Math.max(0.55, s.vel.length() * 0.14));
+        _dummy.scale.set(thin, thin, len);
+        if (t < 0.45) {
+          _tmpCol.copy(_whiteHot).lerp(_fieryOrange, t / 0.45);
+        } else {
+          _tmpCol.copy(_fieryOrange).lerp(_dyingEmber, (t - 0.45) / 0.55);
+        }
+        this.sparkMesh.setColorAt(i, _tmpCol);
+        sparkColorsDirty = true;
+      } else {
+        const spd = Math.min(3.5, Math.max(0.5, s.vel.length() * 0.14));
+        _dummy.scale.set(s.baseScale * life, s.baseScale * life, s.baseScale * life * spd);
+      }
       _dummy.updateMatrix();
       this.sparkMesh.setMatrixAt(i, _dummy.matrix);
     }
     if (sparksDirty) this.sparkMesh.instanceMatrix.needsUpdate = true;
+    if (sparkColorsDirty && this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
+
+    // Update Perfect Dodge Silhouette Afterimages (dissolve smoothly over 0.28s)
+    for (let i = 0; i < this.afterimages.length; i++) {
+      const a = this.afterimages[i];
+      if (!a.active) continue;
+      a.age += unscaledDt;
+      if (a.age >= a.maxAge) {
+        a.active = false;
+        a.group.visible = false;
+        continue;
+      }
+      const remain = 1 - a.age / a.maxAge;
+      a.mat.opacity = 0.46 * remain * remain;
+    }
 
     // Update Instanced 3D Crystal Shards
     let shardsDirty = false;

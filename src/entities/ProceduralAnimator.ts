@@ -250,13 +250,15 @@ export class ProceduralAnimator {
         break;
       }
       case 'parry': {
-        tYaw = -0.35;
-        tPitch = -0.06;
-        wRotX = 0.15;
-        wRotY = 0.95;
-        wRotZ = 1.15;
-        wPosZ = this.height * 0.34;
-        wPosY = this.height * 0.65;
+        // Sekiro-style weapon-up guard: angled ~50° diagonally across upper chest/face
+        tYaw = -0.38;
+        tPitch = 0.12;
+        tBobY = -0.09;
+        wRotX = -0.22;
+        wRotY = 0.72;
+        wRotZ = 0.87;
+        wPosZ = this.height * 0.36;
+        wPosY = this.height * 0.74;
         break;
       }
       case 'windup': {

@@ -34,12 +34,16 @@ export interface PlayerLike {
   readonly maxStamina: number;
   aether: number;
   readonly flasks: number;
+  /** Optional HUD status: wings unlocked / in flight / Parents' Grace ready. */
+  readonly unlockedFlight?: boolean;
+  readonly parentsGraceReady?: boolean;
   /** Input lock used by cutscenes. */
   controlsLocked: boolean;
   flying: boolean;
   readonly lockedTarget: CombatTarget | null;
   /** Gold = parryable, crimson = must dodge, cyan = projectile. */
   receiveAttack(damage: number, telegraph: Telegraph, attackerPos: THREE.Vector3, isProjectile?: boolean): AttackResult;
+  tryPerfectDodge?(): boolean;
   addStylePoints(actionKey: string, basePts: number): void;
   spendAether(cost: number): boolean;
 }
@@ -60,6 +64,8 @@ export interface StoryPlayer extends PlayerLike {
   cutscenePose: HeroCutscenePose;
   cutscenePoseProgress: number;
   cutsceneWalkSpeed: number;
+  /** 0..1 reunion-hug layer over the locked cutscene pose. */
+  cutsceneHug: number;
   /** Clamp box while inside the prologue house, null outdoors. */
   interiorBounds: {
     minX: number; maxX: number; minZ: number; maxZ: number; floorY: number;

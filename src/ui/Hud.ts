@@ -11,6 +11,7 @@ export interface HudState extends MapState {
   posture: number; notches: readonly number[]; segments: number;
   hits: number; damage: number; rank: string; time: number;
   paused: boolean; cutscene: boolean;
+  /** 0 locked, 1 wings ready, 2 flying */ wing: number; /** Parents' Grace ready */ grace: boolean;
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -19,6 +20,15 @@ const runes: Record<string, string> = {
   Stamina: 'M14 2 5 14H11L10 22 20 9H13Z',
   Aether: 'M12 2 20 12 12 22 4 12Z M12 6V18',
 };
+const WING_SVG = `<svg viewBox="0 0 48 48"><path d="M6 30C14 14 30 8 44 8 38 12 34 16 33 19 38 18 41 18 43 19 37 22 33 25 31 27 35 27 38 28 39 29 31 31 25 34 22 40 18 34 12 31 6 30Z" fill="currentColor" opacity=".9"/><path d="M8 30C18 25 26 20 40 10" stroke="#1a1207" stroke-width="1.2" fill="none" opacity=".55"/></svg>`;
+/** Twin-Soul Flame crest: Father's gold flame and Mother's sky-blue flame entwined around one ember. */
+const SOUL_SVG = `<svg viewBox="0 0 48 48"><defs>
+<linearGradient id="sg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4"/><stop offset=".55" stop-color="#ffc94d"/><stop offset="1" stop-color="#ff8a1e" stop-opacity=".2"/></linearGradient>
+<linearGradient id="sb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e9fbff"/><stop offset=".55" stop-color="#5fdcff"/><stop offset="1" stop-color="#2a7dff" stop-opacity=".2"/></linearGradient>
+<filter id="sglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g filter="url(#sglow)"><path d="M24 44C13 42 10 32 15 24 18 19 17 13 14 6 22 10 27 18 25 26 24 31 27 35 31 33 29 39 27 42 24 44Z" fill="url(#sg)"/>
+<path d="M24 44C35 42 38 32 33 24 30 19 31 13 34 6 26 10 21 18 23 26 24 31 21 35 17 33 19 39 21 42 24 44Z" fill="url(#sb)" opacity=".92"/>
+<ellipse cx="24" cy="36" rx="3.4" ry="4.2" fill="#fffbe8"/></g></svg>`;
 function meter(name: string) {
   return `<div class="meter ${name}" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     ${runes[name] ? `<svg viewBox="0 0 24 24"><path d="${runes[name]}"/></svg>` : ''}
@@ -59,7 +69,7 @@ export class Hud {
   private hidden = false;
   private debugLock = false;
   private state: HudState = {
-    hp: 120, maxHP: 120, stamina: 100, maxStamina: 100, aether: 0, flasks: 0,
+    hp: 120, maxHP: 120, stamina: 100, maxStamina: 100, aether: 0, flasks: 0, wing: 0, grace: false,
     quick: null, quickCount: 0, orbs: [], zone: '', objective: '', prompt: '',
     x: 0, z: 0, yaw: 0, facing: Math.PI, points: [], lock: false, targetX: 0, targetY: 0,
     boss: false, bossName: 'Frostfang', epithet: 'Warden of the Frozen Vale', bossHP: 650,
@@ -69,6 +79,10 @@ export class Hud {
   private preview: HudState = { ...this.state };
   private bars: Meter[];
   private slots: HTMLElement[];
+  private wingEl!: HTMLElement;
+  private soulEl!: HTMLElement;
+  private lastWing = -1;
+  private lastGrace: boolean | null = null;
   private sliders: HTMLInputElement[];
   private labels: Record<string, HTMLElement> = {};
   private lastNotches?: readonly number[];
@@ -91,7 +105,9 @@ export class Hud {
         <button class="flask" title="Inventory (I)" aria-label="Open inventory"></button></section>
       <section class="boss"><h2></h2><p></p>${meter('Boss')}${meter('Posture')}</section>
       <section class="compass"><div><canvas></canvas></div><h3></h3><p aria-live="polite"></p></section>
-      <section class="spells">${[1,2,3,4].map(n => `<div><kbd>${n}</kbd><span></span><i></i><b></b></div>`).join('')}</section>
+      <section class="spells">${[1,2,3,4].map(n => `<div><kbd>${n}</kbd><span></span><i></i><b></b></div>`).join('')}
+        <div class="wing" title="Seraphic Wings [F]"><kbd>F</kbd><span>${WING_SVG}</span></div>
+        <div class="soul" title="Parents' Spirit Flame">${SOUL_SVG}</div></section>
       <div class="dot"></div><div class="reticle"></div><div class="prompt" aria-live="polite"></div>
       <section class="feedback"><div class="combo"><b></b><span></span></div>
       <div class="hints"><kbd>LMB</kbd> Attack &nbsp; <kbd>I</kbd> Inventory<br><kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump</div></section>`;
@@ -104,7 +120,9 @@ export class Hud {
       openBag();
     };
     this.bars = [...root.querySelectorAll<HTMLElement>('.meter')].map(el => new Meter(el));
-    this.slots = [...root.querySelectorAll<HTMLElement>('.spells div')];
+    this.slots = [...root.querySelectorAll<HTMLElement>('.spells div')].slice(0, 4);
+    this.wingEl = root.querySelector<HTMLElement>('.spells .wing')!;
+    this.soulEl = root.querySelector<HTMLElement>('.spells .soul')!;
     this.map = new Minimap(root.querySelector('canvas')!);
     this.debug.id = 'hud-debug';
     this.debug.hidden = true;
@@ -223,6 +241,14 @@ export class Hud {
       this.lastCount = s.quickCount;
       this.labels['.flask'].innerHTML = `${icon('flask')} ${s.flasks}
         ${s.quick && s.quick !== 'flask' ? icon(s.quick) + s.quickCount : ''}<kbd>Q</kbd>`;
+    }
+    if (s.wing !== this.lastWing) {
+      this.lastWing = s.wing;
+      this.wingEl.dataset.state = String(s.wing ?? 0);
+    }
+    if (s.grace !== this.lastGrace) {
+      this.lastGrace = s.grace;
+      this.soulEl.classList.toggle('ready', !!s.grace);
     }
     for (let i = 0; i < 4; i++) {
       const orb = s.orbs[i], el = this.slots[i];

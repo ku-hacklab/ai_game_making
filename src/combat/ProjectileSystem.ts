@@ -436,30 +436,27 @@ export class ProjectileSystem {
         }
       }
 
-      // 2. Check Player collision (or Reflected Owner collision)
+      // 2. Check Player collision (or Near-Miss Perfect Dodge within +1.1m, or Reflected Owner collision)
       if (!remove && !p.reflected) {
         const distPlayer = p.pos.distanceTo(_playerCenter);
         if (distPlayer < p.radius + 0.95) {
           const res = player.receiveAttack(p.damage, p.telegraph, p.pos, true);
           if (res === 'PERFECT_PARRY' && p.owner) {
-            // Baseball Perfect Parry: bat projectile straight back at 2.2x velocity!
+            // Sekiro-style Weapon Deflect: bat projectile straight back at 2.2x velocity!
             p.reflected = true;
             p.age = 0;
             const reflSpd = Math.max(24, p.vel.length() * 2.2);
             _ownerCenter.set(p.owner.position.x, p.owner.position.y + p.owner.height * 0.5, p.owner.position.z);
             p.vel.subVectors(_ownerCenter, p.pos).normalize().multiplyScalar(reflSpd);
             this.setEmissiveTint(p, 0xffd24c, 2.4);
-            this.vfx.spawnRing(p.pos, 0xffd24c, 0.6, 5.5, 0.28);
-            this.vfx.flashSpellLight(p.pos, 0xffd24c, 22, 24, 0.25);
-            bus.emit('vfx:comboBanner', {
-              title: 'BASEBALL PARRY!',
-              subtitle: 'PROJECTILE RETURNED AT 2.2x VELOCITY',
-              color: '#ffd24c',
-            });
-          } else {
+            this.vfx.flashSpellLight(p.pos, 0xffd24c, 12, 16, 0.16);
+          } else if (res !== 'DODGED') {
             this.spawnImpactVfx(p, true);
             remove = true;
           }
+        } else if (distPlayer < p.radius + 0.95 + 1.1) {
+          // Tight +1.1m near-miss window during quickstep i-frames triggers Perfect Dodge!
+          player.tryPerfectDodge?.();
         }
       } else if (!remove && p.reflected && p.owner) {
         _ownerCenter.set(p.owner.position.x, p.owner.position.y + p.owner.height * 0.5, p.owner.position.z);

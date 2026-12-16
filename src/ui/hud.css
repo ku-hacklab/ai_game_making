@@ -159,3 +159,13 @@
 /* Cutscenes: keep the skip hint above the letterbox bar, hide the free-fly button */
 body.cinematic .story-overlay > .so-skip { bottom: calc(10vh + 14px) }
 body.cinematic .so-inspect { display: none }
+
+/* Wings + Twin-Soul crest: compact, sit at the end of the hotbar */
+#hud .spells .wing, #hud .spells .soul { width: 42px; height: 42px; align-self: end }
+#hud .spells .wing span { width: 80%; color: #ffe29a; transition: color .25s, filter .25s, opacity .25s }
+#hud .spells .wing[data-state="0"] { display: none }
+#hud .spells .wing[data-state="2"] span { color: #8fefff; filter: drop-shadow(0 0 5px #5fdcff) }
+#hud .spells .soul svg { width: 100%; opacity: .55; transition: opacity .4s }
+#hud .spells .soul.ready svg { opacity: 1; animation: soulpulse 1.8s ease-in-out infinite }
+@keyframes soulpulse { 50% { filter: drop-shadow(0 0 6px #ffd56b) brightness(1.25); transform: scale(1.06) } }
+@media (prefers-reduced-motion: reduce) { #hud .spells .soul.ready svg { animation: none } }

@@ -12,6 +12,10 @@ import { ZONES } from '../world/WorldMapConfig';
 const _breathO = new THREE.Vector3();
 const _breathD = new THREE.Vector3();
 import { bus } from '../core/EventBus';
+import { BossRig } from './BossRig';
+
+const _skyP = new THREE.Vector3();
+const _skyT = new THREE.Vector3();
 
 interface SkyLightningBolt {
   mesh: THREE.Mesh;
@@ -48,7 +52,16 @@ export class BossIgnisRex extends EnemyBase {
   private movePhase: 'IDLE' | 'WINDUP' | 'ACTIVE' | 'RECOVER' = 'IDLE';
   private moveTimer = 0;
   private breathTick = 0;
-  private aerialAngle = 0;
+  /** Closed Catmull-Rom sky circuit (arena-relative): low swoops, high climbs, wide banking turns. */
+  private readonly skyPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(22, 13, 0), new THREE.Vector3(14, 7, 18), new THREE.Vector3(-6, 5.5, 24),
+    new THREE.Vector3(-24, 12, 10), new THREE.Vector3(-20, 18, -14), new THREE.Vector3(0, 21, -24),
+    new THREE.Vector3(18, 15, -18), new THREE.Vector3(8, 9, -4), new THREE.Vector3(-10, 11, 6),
+    new THREE.Vector3(-4, 16, 22), new THREE.Vector3(16, 19, 12),
+  ], true, 'centripetal');
+  private skyU = 0;
+  private bank = 0;
+  private emberTick = 0;
   private ascentMeteorTimer = 2.5;
 
   onTriggerParentsClimax?: (ignisPos: THREE.Vector3) => void;
@@ -70,6 +83,17 @@ export class BossIgnisRex extends EnemyBase {
       isAerial: false,
       isBoss: true,
     });
+
+    const limbs = (this.animator as { limbs?: unknown }).limbs;
+    if (limbs instanceof BossRig) {
+      limbs.onDownstroke = () => {
+        if (!this.engaged || this.phase < 2) return;
+        bus.emit('audio:sfx', { name: 'wing_thump' });
+        // Downdraft pushes dust/sparks outward beneath the dragon
+        _skyP.set(this.position.x, Math.max(this.position.y - 8, ZONES[4].arenaCenter!.y), this.position.z);
+        this.vfx.fx.groundRing(_skyP, 'FIRE', 5.5, { count: 26, size: 0.9, life: 0.6 });
+      };
+    }
 
     // 180° Sweeping Inferno Breath Cone
     const coneGeo = new THREE.ConeGeometry(5.5, 24, 14, 1, true);
@@ -297,16 +321,24 @@ export class BossIgnisRex extends EnemyBase {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
 
     if (this.movePhase === 'IDLE') {
-      this.yaw = targetYaw;
+      if (this.phase < 2) this.yaw = targetYaw;
       if (this.phase >= 2) {
-        // 3D Aerial Dogfight circling high above shattered Colosseum!
-        this.aerialAngle += dt * (this.phase === 3 ? 0.95 : 0.65);
-        const tx = arena.x + Math.cos(this.aerialAngle) * 20;
-        const tz = arena.z + Math.sin(this.aerialAngle) * 20;
-        const ty = arena.y + 12 + Math.sin(this.aerialAngle * 1.5) * 4;
-        this.position.x += (tx - this.position.x) * Math.min(1, dt * 2.5);
-        this.position.y += (ty - this.position.y) * Math.min(1, dt * 2.5);
-        this.position.z += (tz - this.position.z) * Math.min(1, dt * 2.5);
+        // Sweeping Catmull-Rom sky circuit: heads along the tangent, banks into turns, swoops low.
+        const pathLen = 170;
+        const spd = this.phase === 3 ? 24 : 17;
+        this.skyU = (this.skyU + (dt * spd) / pathLen) % 1;
+        this.skyPath.getPointAt(this.skyU, _skyP);
+        this.skyPath.getTangentAt(this.skyU, _skyT);
+        _skyP.add(arena);
+        const k = Math.min(1, dt * 3.2);
+        this.position.x += (_skyP.x - this.position.x) * k;
+        this.position.y += (_skyP.y - this.position.y) * k;
+        this.position.z += (_skyP.z - this.position.z) * k;
+        const pathYaw = Math.atan2(_skyT.x, _skyT.z);
+        let dy = pathYaw - this.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += dy * Math.min(1, dt * 4);
+        this.bank += (THREE.MathUtils.clamp(-dy * 2.2, -0.6, 0.6) - this.bank) * Math.min(1, dt * 3);
         this.animator.setPose('hover', 0.6);
       } else {
         // Ground Phase 1 pursuit
@@ -378,8 +410,16 @@ export class BossIgnisRex extends EnemyBase {
       this.position.z = arena.z + (offZ / r) * 32;
     }
 
+    if (this.phase < 2 || this.movePhase !== 'IDLE') this.bank *= Math.max(0, 1 - dt * 4);
     this.animator.root.position.copy(this.position);
-    this.animator.root.rotation.y = this.yaw;
+    this.animator.root.rotation.set(0, this.yaw, this.bank, 'YXZ');
+    // Dragon aura: billowing heat-ash embers rising off the body
+    this.emberTick += dt;
+    if (this.emberTick > 0.05) {
+      this.emberTick = 0;
+      _skyP.set(this.position.x + (Math.random() - 0.5) * 7, this.position.y + 3 + Math.random() * 6, this.position.z + (Math.random() - 0.5) * 7);
+      this.vfx.fx.trail(_skyP, 'FIRE', 0.05, { rate: 120, size: 0.35, life: 1.1, jitter: 1.2, smoke: true });
+    }
     this.animator.update(dt, 8, 0);
     void terrain;
   }

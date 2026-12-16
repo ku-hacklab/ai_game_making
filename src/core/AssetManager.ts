@@ -225,8 +225,9 @@ export class AssetManager {
     const scale = spec.targetSize / axisDim;
 
     rawScene.scale.multiplyScalar(scale);
-    // wpn_2_rift_blade.glb is exported tip-down (handle at 86% Y); flip upright BEFORE computing Box3 & grip pivot!
-    if (spec.key === 'wpn_2_rift_blade') {
+    // Both wpn_2_rift_blade.glb and wpn_3_solar_greatsword.glb are exported tip-down (handle near top);
+    // flip them upright BEFORE computing Box3 & grip pivot so blade always extends along +Y!
+    if (spec.key === 'wpn_2_rift_blade' || spec.key === 'wpn_3_solar_greatsword') {
       rawScene.rotation.z = Math.PI;
     }
     rawScene.updateMatrixWorld(true);
@@ -242,8 +243,8 @@ export class AssetManager {
       const gripFrac: Record<string, number> = {
         wpn_0_club: 0.17,
         wpn_1_frost_club: 0.14,
-        wpn_2_rift_blade: 0.14, // flipped from 0.86 -> 1 - 0.86 = 0.14
-        wpn_3_solar_greatsword: 0.31,
+        wpn_2_rift_blade: 0.14,       // flipped from 0.86 -> 1 - 0.86 = 0.14
+        wpn_3_solar_greatsword: 0.12, // flipped from 0.88 (handle between 80%-96%) -> 1 - 0.88 = 0.12
       };
       const pivotFrac = gripFrac[spec.key] ?? 0.16;
       rawScene.position.x -= scaledCenter.x;

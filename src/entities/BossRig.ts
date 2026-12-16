@@ -74,6 +74,12 @@ export class BossRig {
   private readonly joints: Joint[];
   private flap = 0;
   private stride = 0;
+  private prevBeat = 0;
+  /** Per-instance dragon vertex-skinning uniforms (Ignis Rex only). */
+  readonly dragon: { uFlap: { value: number }; uAmp: { value: number }; uTime: { value: number };
+    uRage: { value: number }; uTurn: { value: number } } | null = null;
+  /** Fired once per wing downstroke (air-thump audio / dust). */
+  onDownstroke?: () => void;
 
   /** Returns null when the model has no layout or is already skinned. */
   static attach(key: string, model: THREE.Object3D): BossRig | null {
@@ -81,10 +87,10 @@ export class BossRig {
     let mesh: THREE.Mesh | null = null;
     model.traverse((o) => { if (!mesh && o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)) mesh = o; });
     if (!layout || !mesh) return null;
-    return new BossRig(layout, mesh);
+    return new BossRig(layout, mesh, key);
   }
 
-  private constructor(layout: { joints: Joint[]; weigh: Weigh }, source: THREE.Mesh) {
+  private constructor(layout: { joints: Joint[]; weigh: Weigh }, source: THREE.Mesh, key: string) {
     this.joints = layout.joints;
     const root = new THREE.Bone();
     this.bones.push(root);
@@ -106,7 +112,12 @@ export class BossRig {
     }
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(ids, 4));
     geo.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-    const skin = new THREE.SkinnedMesh(geo, source.material);
+    let material = source.material;
+    if (key === 'boss_ignis_rex' && !Array.isArray(material)) {
+      material = material.clone();
+      (this as { dragon: BossRig['dragon'] }).dragon = injectDragonShader(material);
+    }
+    const skin = new THREE.SkinnedMesh(geo, material);
     skin.position.copy(source.position);
     skin.quaternion.copy(source.quaternion);
     skin.scale.copy(source.scale);
@@ -127,6 +138,7 @@ export class BossRig {
    */
   flight(phase: number, amp: number, turn: number): void {
     const beat = Math.sin(phase);
+    this.driveDragon(phase, amp, turn, 0);
     for (let i = 0; i < this.joints.length; i++) {
       const j = this.joints[i], b = this.bones[i + 1], side = j.side;
       switch (j.part) {
@@ -158,6 +170,7 @@ export class BossRig {
     this.flap += dt * (airborne ? 7 : moving ? 4.5 : 2.4) * (1 - dead);
     this.stride += dt * (moving ? 2.2 + speed * 1.1 : 1.2);
     const f = Math.sin(this.flap), s = Math.sin(this.stride);
+    this.driveDragon(this.flap, airborne ? 1 : moving ? 0.45 : 0.25, 0, Math.max(wind, strike * 0.6));
     for (let i = 0; i < this.joints.length; i++) {
       const j = this.joints[i], b = this.bones[i + 1], side = j.side;
       switch (j.part) {
@@ -184,4 +197,70 @@ export class BossRig {
       }
     }
   }
+
+  private driveDragon(phase: number, amp: number, turn: number, rage: number): void {
+    const beat = Math.sin(phase);
+    if (this.prevBeat <= 0 && beat > 0 && amp > 0.6) this.onDownstroke?.();
+    this.prevBeat = beat;
+    const d = this.dragon;
+    if (!d) return;
+    d.uFlap.value = phase;
+    d.uAmp.value += (amp - d.uAmp.value) * 0.1;
+    d.uTime.value = performance.now() * 0.001;
+    d.uTurn.value += (turn - d.uTurn.value) * 0.1;
+    d.uRage.value += (rage - d.uRage.value) * 0.15;
+  }
+}
+
+/**
+ * Dragon vertex-skinning layer on top of the 4-bone BossRig: travelling wing wave with
+ * shoulder->wingtip phase lag (power downstroke, folded upstroke), S-wave spine undulation
+ * whipping the tail and swaying the neck into turns, plus flickering magma fissures that
+ * widen and blaze during windups/roars. Coordinates are raw GLB space (facing +Z, ~1 unit).
+ */
+function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']> {
+  const u = { uFlap: { value: 0 }, uAmp: { value: 0 }, uTime: { value: 0 }, uRage: { value: 0 }, uTurn: { value: 0 } };
+  mat.customProgramCacheKey = () => 'ignis-dragon-skin';
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uFlap; uniform float uAmp; uniform float uTime; uniform float uRage; uniform float uTurn;
+        varying vec3 vDragonLocal;`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        {
+          vDragonLocal = position;
+          float ax = abs(position.x);
+          float wingW = smoothstep(0.17, 0.34, ax) * smoothstep(0.33, 0.45, position.y);
+          float span = max(0.0, ax - 0.17);
+          // Tip lags the shoulder: extra bend = wave(at span) - wave(at shoulder)
+          float lagWave = sin(uFlap - span * 7.0) - sin(uFlap);
+          transformed.y += wingW * span * lagWave * 0.5 * uAmp;
+          transformed.z -= wingW * span * span * cos(uFlap - span * 7.0) * 0.6 * uAmp;
+          // Travelling S-wave along the spine: tail whips, neck sways and leans into turns
+          float tailW = smoothstep(-0.1, -0.42, position.z);
+          float neckW = smoothstep(0.1, 0.36, position.z) * smoothstep(0.32, 0.46, position.y);
+          float wave = sin(uTime * 2.3 - position.z * 9.0);
+          transformed.x += tailW * wave * 0.07 * (-position.z) * 2.5 + neckW * (sin(uTime * 1.5 + position.z * 6.0) * 0.012 + uTurn * 0.07 * position.z * 3.0);
+          transformed.y += tailW * sin(uTime * 1.7 - position.z * 6.0) * 0.02;
+          // Neck pulls back before breath / roar
+          transformed.z -= neckW * uRage * 0.05;
+          transformed.y += neckW * uRage * 0.025;
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime; uniform float uRage;
+        varying vec3 vDragonLocal;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 q = vDragonLocal * vec3(38.0, 44.0, 36.0);
+          float crack = abs(sin(q.x + sin(q.y * 0.7 + q.z * 0.5) * 2.2) * sin(q.z * 0.8 + sin(q.x * 0.6) * 1.8));
+          float fissure = pow(1.0 - crack, 10.0 - uRage * 5.0);
+          float chest = smoothstep(0.2, 0.0, abs(vDragonLocal.x)) * smoothstep(0.05, 0.3, vDragonLocal.z) * smoothstep(0.2, 0.42, vDragonLocal.y);
+          float flick = 0.7 + 0.3 * sin(uTime * 6.0 + q.x * 0.3) * sin(uTime * 3.7 + q.z * 0.2);
+          totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * fissure * flick * (0.35 + uRage * 1.8 + chest * (0.6 + uRage * 3.0));
+        }`);
+  };
+  mat.needsUpdate = true;
+  return u;
 }

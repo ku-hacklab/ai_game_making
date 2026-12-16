@@ -21,6 +21,7 @@ import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
 export type { CombatTarget } from '../game/PlayerLike';
 import type { ParticleFX, FxPalette } from '../vfx/ParticleFX';
+import { FeatherWings } from '../vfx/FeatherWings';
 
 const _slashP = new THREE.Vector3();
 import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
@@ -77,7 +78,7 @@ export class PlayerController implements StoryPlayer {
   unlockedTimeReverse = false;
   private weaponMesh: THREE.Object3D | null = null;
   private wingGroup: THREE.Group | null = null;
-  private readonly wingFeathers: THREE.Mesh[] = [];
+  private wings: FeatherWings | null = null;
   private slashArcMesh: THREE.Mesh;
   private slashArcMat: THREE.ShaderMaterial;
   private slashArcTimer = 0;
@@ -85,10 +86,17 @@ export class PlayerController implements StoryPlayer {
   fx: ParticleFX | null = null;
   private slashPalette: FxPalette = 'FIRE';
 
-  // Dodge / Aerial Dash
+  // Quickstep Dodge / Perfect Dodge / Aerial Dash
   private dodgeTimer = 0;
+  private dodgeElapsed = 0;
   private dodgeCooldown = 0;
+  private dodgeLocalX = 0;
+  private dodgeLocalZ = 1;
+  private perfectDodgeTriggeredThisStep = false;
+  private counterBuffTimer = 0;
   private readonly dodgeDir = new THREE.Vector3();
+  private readonly _contactPos = new THREE.Vector3();
+  private readonly _contactTangent = new THREE.Vector3();
   iFrameTimer = 0;
   /** Post-hit grace so overlapping hazards/breath ticks can't chain-kill. */
   private hurtGraceTimer = 0;
@@ -104,6 +112,7 @@ export class PlayerController implements StoryPlayer {
   /** Camera pitch (CameraController.pitch) so flight climbs/dives where the player looks. */
   camPitch = 0.24;
   private flightBank = 0;
+  private flyBlend = 0;
   private flightNose = 0;
   private flightLiftTimer = 0;
   private lastSpaceTapTime = -1;
@@ -122,10 +131,12 @@ export class PlayerController implements StoryPlayer {
   private readonly hitThisSwing = new Set<string>();
   private guardBlend = 0;
 
-  // Parry / Ward
+  // Sekiro Weapon Guard & Active Deflect (ZERO magic circles or geometric wards!)
   private parryWindowTimer = 0;
+  private parryFlickTimer = 0;
+  private deflectSnapTimer = 0;
+  private blockRecoilTimer = 0;
   blocking = false;
-  private parryGlowMesh: THREE.Mesh;
 
   // Style Rank & Parents' Grace
   stylePoints = 0;
@@ -196,21 +207,6 @@ export class PlayerController implements StoryPlayer {
     this.slashArcMesh = new THREE.Mesh(arcGeo, this.slashArcMat);
     this.slashArcMesh.position.y = 1.12;
     this.animator.root.add(this.slashArcMesh);
-
-    // Arcane Ward / Parry sacred rune shield (textured with texMagicRuneCircle — ZERO plain geometric ring!)
-    const shieldGeo = new THREE.PlaneGeometry(1.9, 1.9);
-    const shieldMat = new THREE.MeshBasicMaterial({
-      color: 0xffd24c,
-      map: vfxTex?.texMagicRuneCircle ?? null,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.parryGlowMesh = new THREE.Mesh(shieldGeo, shieldMat);
-    this.parryGlowMesh.position.set(0, 1.05, 0.72);
-    this.animator.root.add(this.parryGlowMesh);
 
     // Parents' Grace golden-blue aura ring beneath hero
     const auraGeo = new THREE.RingGeometry(0.65, 1.15, 28);
@@ -286,48 +282,12 @@ export class PlayerController implements StoryPlayer {
     if (this.weaponMesh) this.weaponMesh.visible = visible;
   }
 
-  /** Builds 14 articulated curved GLSL glowing golden-cyan Seraphic Plasma Feathers on hero's back! */
+  /** Sculpted multi-tier feathered wings (alpha-cutout feather cards, 1 draw call) on the hero's back. */
   private buildSeraphicWings(): void {
-    const group = new THREE.Group();
-    const featherShape = new THREE.Shape();
-    featherShape.moveTo(0, 0);
-    featherShape.bezierCurveTo(0.16, 0.35, 0.14, 1.25, 0, 1.95);
-    featherShape.bezierCurveTo(-0.14, 1.25, -0.16, 0.35, 0, 0);
-    const geo = new THREE.ShapeGeometry(featherShape, 8);
-    // Curve the feather gracefully backward
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      pos.setZ(i, -Math.pow(y * 0.5, 2) * 0.24);
-    }
-    geo.computeVertexNormals();
-
-    for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < 7; i++) {
-        const t = i / 6;
-        const mat = new THREE.MeshBasicMaterial({
-          color: i % 2 === 0 ? 0xffd56b : 0x52e5ff,
-          transparent: true,
-          opacity: 0.9,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        });
-        const f = new THREE.Mesh(geo, mat);
-        f.position.set(side * (0.14 + t * 0.18), 0.12 - t * 0.22, -0.08);
-        const fanAngle = side * (0.48 + t * 1.12);
-        f.rotation.set(-0.22 + t * 0.18, side * 0.35, -fanAngle);
-        f.scale.setScalar(1.15 - t * 0.36);
-        f.userData.baseRotZ = -fanAngle;
-        f.userData.side = side;
-        f.userData.idx = i;
-        this.wingFeathers.push(f);
-        group.add(f);
-      }
-    }
-    group.visible = false;
-    this.wingGroup = group;
-    this.animator.attachWings(group);
+    this.wings = new FeatherWings();
+    this.wingGroup = this.wings.group;
+    this.wingGroup.visible = false;
+    this.animator.attachWings(this.wingGroup);
   }
 
   recomputeStats(refill = false): void {
@@ -386,7 +346,51 @@ export class PlayerController implements StoryPlayer {
     });
   }
 
-  /** Attempts to absorb an incoming attack — checks Dodge i-frames, Baseball Perfect Parry, Arcane Ward, and Parents' Grace! */
+  /** Computes exact 3D world contact point on the hero's raised weapon blade (zero allocations). */
+  private getWeaponContactPoint(out: THREE.Vector3): THREE.Vector3 {
+    if (this.handGrip) {
+      this.handGrip.updateMatrixWorld(true);
+      out.set(0, 0.34, 0).applyMatrix4(this.handGrip.matrixWorld);
+      return out;
+    }
+    const fwdX = Math.sin(this.yaw);
+    const fwdZ = Math.cos(this.yaw);
+    return out.set(this.position.x + fwdX * 0.72, this.position.y + 1.24, this.position.z + fwdZ * 0.72);
+  }
+
+  /**
+   * Near-miss Perfect Dodge trigger (called when an enemy strike/projectile sweeps within +1.1m
+   * during the first 160ms of a Quickstep Dodge i-frame window).
+   */
+  tryPerfectDodge(): boolean {
+    if (this.inspectMode || this.iFrameTimer <= 0 || this.dodgeTimer <= 0 || this.perfectDodgeTriggeredThisStep) {
+      return false;
+    }
+    if (this.dodgeElapsed > PLAYER_PHYSICS.perfectDodgeWindowSec) return false;
+    this.perfectDodgeTriggeredThisStep = true;
+    // Instant 100% Stamina refund + +15 Aether + +25 Style + 1.5s +25% Counter-Strike Buff
+    this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER_PHYSICS.dodgeStaminaCost);
+    this.staminaRegenDelay = 0;
+    this.aether = Math.min(this.maxAether, this.aether + 15);
+    this.counterBuffTimer = PLAYER_PHYSICS.counterBuffDuration;
+    this.addStylePoints('perfect_dodge', 25);
+
+    bus.emit('combat:perfectDodge', {
+      position: this.position.clone(),
+      yaw: this.yaw,
+      dirX: this.dodgeDir.x,
+      dirZ: this.dodgeDir.z,
+    });
+    bus.emit('combat:hitstop', {
+      duration: PLAYER_PHYSICS.perfectDodgeSlowMoDuration,
+      timeScale: PLAYER_PHYSICS.perfectDodgeSlowMoScale,
+    });
+    bus.emit('camera:fovSurge', { delta: -4.0, duration: 0.18 });
+    bus.emit('audio:sfx', { name: 'dodge_perfect' });
+    return true;
+  }
+
+  /** Attempts to absorb an incoming attack — checks Quickstep i-frames (Perfect Dodge), Sekiro Weapon Parry, Normal Block, and Parents' Grace! */
   receiveAttack(
     damage: number,
     telegraph: 'GOLD' | 'CRIMSON' | 'CYAN',
@@ -395,33 +399,62 @@ export class PlayerController implements StoryPlayer {
   ): 'DODGED' | 'PERFECT_PARRY' | 'BLOCKED' | 'PARENTS_GRACE' | 'HIT' {
     if (this.hurtGraceTimer > 0 && damage > 0) return 'DODGED';
     if (this.inspectMode || this.iFrameTimer > 0) {
-      if (!this.inspectMode) this.addStylePoints('perfect_dodge', 12);
+      if (!this.inspectMode) {
+        this.tryPerfectDodge();
+      }
       return 'DODGED';
     }
 
     const cfg = DIFFICULTY_TABLE[this.difficulty];
 
-    // Baseball Perfect Parry against GOLD strikes or projectiles
+    // Sekiro-Style Weapon Perfect Parry against GOLD strikes or projectiles
     if (telegraph === 'GOLD' && this.parryWindowTimer > 0) {
       this.parryWindowTimer = 0;
+      this.deflectSnapTimer = 0.24;
       this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerParry);
       this.stamina = Math.min(this.maxStamina, this.stamina + 20);
       this.addStylePoints('perfect_parry', 35);
-      bus.emit('combat:perfectParry', { position: this.position.clone().add(new THREE.Vector3(0, 1.1, 0)), reflectedProjectile: isProjectile });
+
+      const contact = this.getWeaponContactPoint(this._contactPos).clone();
+      // Tangential spark direction along clash plane (perpendicular to attacker->hero vector, angled up-right)
+      this._contactTangent.subVectors(this.position, attackerPos);
+      this._contactTangent.y = 0;
+      if (this._contactTangent.lengthSq() > 0.001) {
+        this._contactTangent.normalize();
+        const tx = -this._contactTangent.z;
+        const tz = this._contactTangent.x;
+        this._contactTangent.set(tx, 0.45, tz).normalize();
+      } else {
+        this._contactTangent.set(1, 0.45, 0).normalize();
+      }
+
+      bus.emit('combat:perfectParry', {
+        position: contact,
+        reflectedProjectile: isProjectile,
+        weaponTier: this.weaponTier,
+        tangent: this._contactTangent.clone(),
+      });
       bus.emit('combat:hitstop', { duration: PLAYER_PHYSICS.parrySlowMoDuration, timeScale: PLAYER_PHYSICS.parrySlowMoScale });
-      bus.emit('audio:sfx', { name: 'parry_perfect' });
-      bus.emit('camera:trauma', { amount: 0.45 });
+      bus.emit('camera:fovSurge', { delta: -3.5, duration: 0.11 });
+      bus.emit('camera:trauma', { amount: 0.28 });
+      bus.emit('audio:sfx', {
+        name: this.weaponTier === 0 ? 'parry_wood' : 'parry_steel',
+        pitch: 0.96 + Math.random() * 0.08,
+      });
       return 'PERFECT_PARRY';
     }
 
-    // Arcane Ward Block (non-Crimson only)
+    // Normal Weapon Block (held early against non-Crimson hits: weapon recoils, dull sparks, muted thud)
     if (telegraph !== 'CRIMSON' && this.blocking && this.stamina >= 10) {
       this.stamina = Math.max(0, this.stamina - PLAYER_PHYSICS.blockStaminaCost);
       this.staminaRegenDelay = cfg.staminaDelay;
+      this.blockRecoilTimer = 0.18;
       const reduced = Math.round(damage * (1 - PLAYER_PHYSICS.blockDamageReduction));
       this.hp = Math.max(1, this.hp - reduced);
+      const contact = this.getWeaponContactPoint(this._contactPos).clone();
+      bus.emit('combat:normalBlock', { position: contact, weaponTier: this.weaponTier });
       bus.emit('audio:sfx', { name: 'parry_block' });
-      bus.emit('camera:trauma', { amount: 0.25 });
+      bus.emit('camera:trauma', { amount: 0.18 });
       return 'BLOCKED';
     }
 
@@ -544,6 +577,10 @@ export class PlayerController implements StoryPlayer {
     if (this.hurtGraceTimer > 0) this.hurtGraceTimer = Math.max(0, this.hurtGraceTimer - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (this.parryWindowTimer > 0) this.parryWindowTimer = Math.max(0, this.parryWindowTimer - dt);
+    if (this.parryFlickTimer > 0) this.parryFlickTimer = Math.max(0, this.parryFlickTimer - dt);
+    if (this.deflectSnapTimer > 0) this.deflectSnapTimer = Math.max(0, this.deflectSnapTimer - dt);
+    if (this.blockRecoilTimer > 0) this.blockRecoilTimer = Math.max(0, this.blockRecoilTimer - dt);
+    if (this.counterBuffTimer > 0) this.counterBuffTimer = Math.max(0, this.counterBuffTimer - dt);
     if (this.comboResetTimer > 0) {
       this.comboResetTimer -= dt;
       if (this.comboResetTimer <= 0) this.comboStep = 0;
@@ -603,13 +640,15 @@ export class PlayerController implements StoryPlayer {
     }
 
     if (this.controlsLocked || this.hp <= 0) {
+      this.flightBank = this.flightNose = 0;
       this.animator.root.position.copy(this.position);
-      this.animator.root.rotation.y = this.yaw;
+      this.animator.root.rotation.set(0, this.yaw, 0, 'YXZ');
       if (this.heroRig) {
         if (this.cutscenePose !== 'none' && this.cutscenePose !== 'standing') {
           this.heroRig.cutscenePose(this.cutscenePose, this.cutscenePoseProgress, dt);
         } else {
           this.heroRig.update(this.cutsceneWalkSpeed, 0, true, dt);
+          if (this.cutsceneHug > 0.001) this.heroRig.hug(this.cutsceneHug, 1);
         }
       } else {
         this.animator.update(dt, this.cutsceneWalkSpeed, 0);
@@ -659,14 +698,15 @@ export class PlayerController implements StoryPlayer {
       }
     }
 
-    // Handle Parry / Block (Right-Click)
+    // Handle Sekiro Weapon Guard & Active Deflect (Right-Click)
     this.blocking = input.rightMouseDown && this.attackPhase === 'NONE' && this.dodgeTimer <= 0;
     if (input.consumeBuffer('parry') && this.dodgeTimer <= 0) {
-      // Allow parry cancel from recovery!
+      // Allow deflect cancel from recovery!
       if (this.attackPhase === 'RECOVERY') this.attackPhase = 'NONE';
       if (this.attackPhase === 'NONE') {
         this.parryWindowTimer = cfg.parryWindowSec;
-        this.animator.setPose('parry', 0.25);
+        this.parryFlickTimer = 0.16;
+        this.animator.setPose('parry', 0.22);
       }
     }
 
@@ -678,16 +718,36 @@ export class PlayerController implements StoryPlayer {
     const hasMove = _moveDir.lengthSq() > 0.001;
     if (hasMove) _moveDir.normalize();
 
-    // Handle Dodge-Dash (can cancel ANY melee recovery frame!)
+    // Handle Snappy Directional Quickstep Dodge (can cancel ANY melee recovery frame!)
     if (!this.flying && input.consumeBuffer('dodge') && this.dodgeCooldown <= 0 && (this.attackPhase === 'NONE' || this.attackPhase === 'RECOVERY')) {
       if (this.spendStamina(PLAYER_PHYSICS.dodgeStaminaCost)) {
         this.attackPhase = 'NONE';
         this.dodgeTimer = PLAYER_PHYSICS.dodgeDuration;
+        this.dodgeElapsed = 0;
+        this.perfectDodgeTriggeredThisStep = false;
         this.dodgeCooldown = PLAYER_PHYSICS.dodgeCooldown;
         this.iFrameTimer = PLAYER_PHYSICS.dodgeIFrames;
-        if (hasMove) this.dodgeDir.copy(_moveDir);
-        else this.dodgeDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-        this.yaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+        const fwdX = Math.sin(this.yaw);
+        const fwdZ = Math.cos(this.yaw);
+        const rightX = -fwdZ;
+        const rightZ = fwdX;
+        if (hasMove) {
+          this.dodgeDir.copy(_moveDir);
+          if (this.lockedTarget) {
+            // Keep facing locked target while banking cleanly into sidestep/forward/backstep!
+            this.dodgeLocalX = THREE.MathUtils.clamp(_moveDir.x * rightX + _moveDir.z * rightZ, -1, 1);
+            this.dodgeLocalZ = THREE.MathUtils.clamp(_moveDir.x * fwdX + _moveDir.z * fwdZ, -1, 1);
+          } else {
+            this.yaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+            this.dodgeLocalX = 0;
+            this.dodgeLocalZ = 1;
+          }
+        } else {
+          // Quick back-hop if no directional key is held
+          this.dodgeDir.set(-fwdX, 0, -fwdZ);
+          this.dodgeLocalX = 0;
+          this.dodgeLocalZ = -1;
+        }
         this.animator.setPose('dodge', PLAYER_PHYSICS.dodgeDuration);
         bus.emit('audio:sfx', { name: 'dodge' });
       }
@@ -726,8 +786,12 @@ export class PlayerController implements StoryPlayer {
     if (!Number.isFinite(this.yaw)) this.yaw = Math.PI;
 
     // Sync transform & WorldMorph wind-wake uniforms
+    if (!this.flying) {
+      this.flightBank *= Math.max(0, 1 - dt * 8);
+      this.flightNose *= Math.max(0, 1 - dt * 8);
+    }
     this.animator.root.position.copy(this.position);
-    this.animator.root.rotation.y = this.yaw;
+    this.animator.root.rotation.set(this.flightNose, this.yaw, this.flightBank, 'YXZ');
     WorldMorphUniforms.uPlayerPos.value.copy(this.position);
     WorldMorphUniforms.uPlayerVel.value.copy(this.velocity);
 
@@ -741,9 +805,22 @@ export class PlayerController implements StoryPlayer {
         const tNorm = Math.min(1, this.attackTimer / Math.max(0.05, total));
         this.heroRig.attack(this.activeSwingStage, tNorm);
       }
-      const wantGuard = this.blocking || this.parryWindowTimer > 0 ? 1 : 0;
-      this.guardBlend += (wantGuard - this.guardBlend) * Math.min(1, dt * 18);
-      if (this.guardBlend > 0.01) this.heroRig.guard(this.guardBlend);
+      if (this.dodgeTimer > 0) {
+        this.heroRig.quickstep(this.dodgeLocalX, this.dodgeLocalZ, 1 - this.dodgeTimer / PLAYER_PHYSICS.dodgeDuration);
+      }
+      this.flyBlend += ((this.flying ? 1 : 0) - this.flyBlend) * Math.min(1, dt * 7);
+      if (this.flyBlend > 0.01) {
+        this.heroRig.fly(this.flyBlend, Math.min(1, hSpeed / 20), this.velocity.y, this.aerialDashTimer > 0 ? 1 : 0, dt);
+      }
+      const wantGuard = this.blocking || this.parryWindowTimer > 0 || this.deflectSnapTimer > 0 || this.blockRecoilTimer > 0 ? 1 : 0;
+      // Snappy ~75ms transition into weapon-up guard stance
+      this.guardBlend += (wantGuard - this.guardBlend) * Math.min(1, dt * 28);
+      if (this.guardBlend > 0.01) {
+        const flick = this.parryFlickTimer > 0 ? Math.sin((this.parryFlickTimer / 0.16) * Math.PI) : 0;
+        const deflect = this.deflectSnapTimer > 0 ? Math.sin((this.deflectSnapTimer / 0.24) * Math.PI) : 0;
+        const recoil = this.blockRecoilTimer > 0 ? Math.sin((this.blockRecoilTimer / 0.18) * Math.PI) : 0;
+        this.heroRig.guard(this.guardBlend, flick, deflect, recoil);
+      }
     } else {
       if (this.attackPhase === 'NONE' && this.dodgeTimer <= 0) {
         if (this.flying) this.animator.setPose('fly', 0.4);
@@ -809,7 +886,9 @@ export class PlayerController implements StoryPlayer {
           if (dot < Math.cos(wpn.arcRad * 0.55) && dist > t.radius + 0.8) continue;
         }
         this.hitThisSwing.add(t.id);
-        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier * this.levelDamageMult);
+        const counterMult = this.counterBuffTimer > 0 ? PLAYER_PHYSICS.counterBuffDamageMult : 1.0;
+        if (this.counterBuffTimer > 0) this.counterBuffTimer = 0; // Consume +25% Counter-Strike buff on hit
+        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier * this.levelDamageMult * counterMult);
         t.takeDamage(dmg, frame.postureDamage, _toEnemy, frame.knockback, 'melee');
         const cfg = DIFFICULTY_TABLE[this.difficulty];
         this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerHit);
@@ -851,15 +930,14 @@ export class PlayerController implements StoryPlayer {
 
     if (this.dodgeTimer > 0) {
       this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
-      // Front-loaded burst: full 18 m/s, eases to run speed in the last 30% so recovery blends instead of sliding.
-      const k = this.dodgeTimer / PLAYER_PHYSICS.dodgeDuration;
-      const spd = PLAYER_PHYSICS.walkSpeed + (PLAYER_PHYSICS.dodgeSpeed - PLAYER_PHYSICS.walkSpeed) * Math.min(1, k / 0.3);
+      this.dodgeElapsed += dt;
+      // Snappy ease-out Quickstep: full 16.5 m/s peak burst, rapidly braking to 0 over the final 60ms so it stops on a dime!
+      const brakeTail = PLAYER_PHYSICS.dodgeBrakeTailSec;
+      const spd = this.dodgeTimer < brakeTail
+        ? PLAYER_PHYSICS.dodgeSpeed * Math.pow(this.dodgeTimer / brakeTail, 1.6)
+        : PLAYER_PHYSICS.dodgeSpeed;
       this.velocity.x = this.dodgeDir.x * spd;
       this.velocity.z = this.dodgeDir.z * spd;
-      _slashP.copy(this.position).y += 0.9;
-      this.fx?.trail(_slashP, 'ARC', dt, { rate: 90, size: 0.5, life: 0.22, jitter: 0.35, smoke: false });
-      _slashP.y += 0.5;
-      this.fx?.trail(_slashP, 'HOLY', dt, { rate: 40, size: 0.35, life: 0.18, jitter: 0.5, smoke: false });
     } else if (this.attackPhase === 'NONE') {
       const targetSpd = (sprinting ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus);
       const tx = hasMove ? moveDir.x * targetSpd : 0;
@@ -925,8 +1003,6 @@ export class PlayerController implements StoryPlayer {
       const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y + 1.2);
       if (this.position.y <= groundY) {
         if (this.wasAirborne && this.airPeakVy < -6) {
-          // Landing compression is handled by HeroRig; add a dust puff + thud scaled by impact.
-          this.fx?.groundRing(this.position, 'DARK', 0.6 + Math.min(1.2, -this.airPeakVy * 0.06), { count: 14, size: 0.5, life: 0.45 });
           bus.emit('audio:sfx', { name: 'footstep', intensity: 0.7 });
         }
         this.position.y = groundY;
@@ -969,17 +1045,37 @@ export class PlayerController implements StoryPlayer {
     hasMove: boolean,
     terrain: TerrainSystem,
   ): void {
-    // Spacebar = Aerial Dash Surge (42 m/s exponential decay, FOV surge, sonic ring, i-frames!)
-    if (input.consumeBuffer('jump') && this.aerialDashTimer <= 0 && this.spendStamina(PLAYER_PHYSICS.aerialDashStamina)) {
+    // ROOT CAUSES (old build): movement used the flat camera-forward only (no pitch), Space was bound to
+    // Aerial Dash so nothing held ascends, and the F lift was lerped away instantly. Rebuilt as true 3D flight:
+    // W/S follow camera pitch (look up + W climbs, look down + W dives), A/D strafe with ±28° bank,
+    // hold Space/E ascend, hold C descend, Shift or double-tap Space = Aerial Dash Surge.
+    const axes = input.getMoveAxes();
+    const climb = THREE.MathUtils.clamp((0.2 - this.camPitch) * 1.6, -1.2, 1.2);
+    const cosC = Math.cos(climb), sinC = Math.sin(climb);
+
+    let spaceDash = false;
+    if (input.consumeBuffer('jump')) {
+      const now = performance.now() * 0.001;
+      spaceDash = now - this.lastSpaceTapTime < 0.3;
+      this.lastSpaceTapTime = spaceDash ? -1 : now;
+    }
+    const wantDash = input.consumeBuffer('dodge') || spaceDash;
+    if (wantDash && this.aerialDashTimer <= 0 && this.spendStamina(PLAYER_PHYSICS.aerialDashStamina)) {
       this.aerialDashTimer = PLAYER_PHYSICS.aerialDashDuration;
       this.iFrameTimer = PLAYER_PHYSICS.aerialDashIFrames;
-      if (hasMove) this.aerialDashDir.copy(moveDir);
-      else this.aerialDashDir.set(Math.sin(this.yaw), 0.12, Math.cos(this.yaw)).normalize();
-      if (input.keys.has('KeyE')) this.aerialDashDir.y += 0.5;
+      if (hasMove) {
+        this.aerialDashDir.set(0, 0, 0)
+          .addScaledVector(_fwd, axes.z * cosC).addScaledVector(_right, axes.x);
+        this.aerialDashDir.y = axes.z * sinC;
+      } else {
+        this.aerialDashDir.set(_fwd.x * cosC, sinC, _fwd.z * cosC);
+      }
+      if (input.keys.has('Space') || input.keys.has('KeyE')) this.aerialDashDir.y += 0.5;
       if (input.keys.has('KeyC')) this.aerialDashDir.y -= 0.45;
+      if (this.aerialDashDir.lengthSq() < 0.001) this.aerialDashDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       this.aerialDashDir.normalize();
       this.yaw = Math.atan2(this.aerialDashDir.x, this.aerialDashDir.z);
-      bus.emit('camera:fovSurge', { delta: 15, duration: 0.44 });
+      bus.emit('camera:fovSurge', { delta: 14, duration: 0.45 });
       bus.emit('camera:trauma', { amount: 0.42 });
       bus.emit('audio:sfx', { name: 'sonic_boom' });
       this.addStylePoints('aerial_dash', 16);
@@ -992,17 +1088,32 @@ export class PlayerController implements StoryPlayer {
       const spd = PLAYER_PHYSICS.flightCruiseSpeed + (PLAYER_PHYSICS.aerialDashSpeed - PLAYER_PHYSICS.flightCruiseSpeed) * decay;
       this.velocity.copy(this.aerialDashDir).multiplyScalar(spd);
     } else {
-      let vy = 0;
-      if (input.keys.has('KeyE')) vy += PLAYER_PHYSICS.flightVerticalSpeed;
-      if (input.keys.has('KeyC')) vy -= PLAYER_PHYSICS.flightVerticalSpeed;
-      const tx = hasMove ? moveDir.x * PLAYER_PHYSICS.flightCruiseSpeed : 0;
-      const tz = hasMove ? moveDir.z * PLAYER_PHYSICS.flightCruiseSpeed : 0;
-      const lerp = Math.min(1, dt * 6.5);
+      const cruise = PLAYER_PHYSICS.flightCruiseSpeed * (input.isSprinting() ? 1.35 : 1);
+      // Forward follows the camera pitch; strafe stays level.
+      const tx = (_fwd.x * axes.z * cosC + _right.x * axes.x) * cruise;
+      const tz = (_fwd.z * axes.z * cosC + _right.z * axes.x) * cruise;
+      let ty = axes.z * sinC * cruise;
+      if (input.keys.has('Space') || input.keys.has('KeyE')) ty += PLAYER_PHYSICS.flightVerticalSpeed;
+      if (input.keys.has('KeyC')) ty -= PLAYER_PHYSICS.flightVerticalSpeed;
+      if (this.flightLiftTimer > 0) {
+        this.flightLiftTimer -= dt;
+        ty = Math.max(ty, 11.0);
+      }
+      const lerp = Math.min(1, dt * 5.5);
       this.velocity.x += (tx - this.velocity.x) * lerp;
-      this.velocity.y += (vy - this.velocity.y) * lerp;
+      this.velocity.y += (ty - this.velocity.y) * lerp;
       this.velocity.z += (tz - this.velocity.z) * lerp;
-      if (hasMove) this.lerpYaw(Math.atan2(moveDir.x, moveDir.z), dt * 8);
+      // Face where the camera looks while flying forward; face travel when only strafing/back.
+      if (axes.z > 0.1) this.lerpYaw(Math.atan2(_fwd.x, _fwd.z), dt * 8);
+      else if (hasMove) this.lerpYaw(Math.atan2(moveDir.x, moveDir.z), dt * 6);
     }
+
+    // Aerodynamic body roll (±28°) + nose pitch into climbs/dives.
+    const bankTarget = -axes.x * 0.49;
+    const hSpd = Math.hypot(this.velocity.x, this.velocity.z);
+    const noseTarget = THREE.MathUtils.clamp(-Math.atan2(this.velocity.y, Math.max(4, hSpd)) * 0.55 + Math.min(0.35, hSpd * 0.012), -0.6, 0.6);
+    this.flightBank += (bankTarget - this.flightBank) * Math.min(1, dt * 6);
+    this.flightNose += (noseTarget - this.flightNose) * Math.min(1, dt * 5);
 
     this.position.addScaledVector(this.velocity, dt);
     this.position.x = THREE.MathUtils.clamp(this.position.x, -195, 195);
@@ -1010,11 +1121,16 @@ export class PlayerController implements StoryPlayer {
     this.position.y = Math.min(165, this.position.y);
 
     const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y);
-    if (this.position.y <= groundY + 0.15 && this.velocity.y < 0) {
+    // Cushion: bleed descent speed in the last 2m so touchdown settles instead of slamming.
+    const alt = this.position.y - groundY;
+    if (alt < 2 && this.velocity.y < 0 && this.aerialDashTimer <= 0) this.velocity.y *= Math.max(0.4, 1 - dt * 6);
+    if (alt < 0) this.position.y = groundY;
+    if (alt <= 0.15 && this.velocity.y < 0.5 && this.flightLiftTimer <= 0) {
       this.position.y = groundY;
       this.velocity.y = 0;
       this.flying = false;
       this.grounded = true;
+      this.aerialDashTimer = 0;
     }
 
     // Low-altitude (< 6m) flight over river triggers water spray wake!
@@ -1074,12 +1190,6 @@ export class PlayerController implements StoryPlayer {
       this.slashArcMat.uniforms.uOpacity.value = 0;
     }
 
-    // Parry / Ward glow
-    const shieldMat = this.parryGlowMesh.material as THREE.MeshBasicMaterial;
-    const shieldAlpha = this.parryWindowTimer > 0 ? 0.9 : this.blocking ? 0.42 : 0;
-    shieldMat.opacity += (shieldAlpha - shieldMat.opacity) * Math.min(1, dt * 18);
-    this.parryGlowMesh.scale.setScalar(this.parryWindowTimer > 0 ? 1.18 : 0.95);
-
     // Parents' Grace golden-blue aura when Rank >= A
     const auraMat = this.graceAuraMesh.material as THREE.MeshBasicMaterial;
     const auraTarget = this.parentsGraceReady ? 0.48 : 0;
@@ -1093,23 +1203,19 @@ export class PlayerController implements StoryPlayer {
     const csMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
     csMat.opacity = this.grounded && !this.inspectMode ? 0.56 : 0.0;
 
-    // Seraphic Wings animation: flare wider on acceleration/boost, tuck gracefully during dives!
-    if (this.wingGroup) {
+    // Seraphic Wings: fold on ground, hover beats, deep climb strokes, dive tuck, dash flare + wingtip ribbons
+    if (this.wingGroup && this.wings) {
       this.wingGroup.visible = this.unlockedFlight;
       if (this.wingGroup.visible) {
-        const t = performance.now() * 0.004;
-        const speedMag = this.velocity.length();
-        const dashFlare = this.aerialDashTimer > 0 ? 0.45 : Math.min(0.28, speedMag * 0.012);
-        const diveTuck = this.flying && this.velocity.y < -3 ? -0.28 : 0;
-        const flapAmp = this.flying ? 0.36 : 0.1;
-        const flapSpeed = this.flying ? 3.2 : 0.95;
-        for (let i = 0; i < this.wingFeathers.length; i++) {
-          const f = this.wingFeathers[i];
-          const side = f.userData.side as number;
-          const idx = f.userData.idx as number;
-          const baseZ = f.userData.baseRotZ as number;
-          f.rotation.z = baseZ + side * (Math.sin(t * flapSpeed - idx * 0.22) * flapAmp + diveTuck - dashFlare * 0.5);
-          f.scale.setScalar((1.22 - idx * 0.06) * (1 + dashFlare * 0.55));
+        const dash = this.aerialDashTimer > 0 ? this.aerialDashTimer / PLAYER_PHYSICS.aerialDashDuration : 0;
+        const hs = Math.hypot(this.velocity.x, this.velocity.z);
+        this.wings.update(dt, { flying: this.flying, speed: Math.min(1, hs / 24), vy: this.velocity.y, dash });
+        if (this.flying && (dash > 0.05 || hs > 20) && this.fx) {
+          for (const tip of this.wings.tips) {
+            _slashP.copy(tip);
+            this.wingGroup.localToWorld(_slashP);
+            this.fx.trail(_slashP, dash > 0.05 ? 'HOLY' : 'ARC', dt, { rate: 70, size: 0.3, life: 0.35, jitter: 0.04, smoke: false });
+          }
         }
       }
     }

@@ -75,6 +75,8 @@ export class Engine {
   private damageFlash = 0;
   private graceFlash = 0;
   private waterDrops = 0;
+  private dodgeVignettePulse = 0;
+  private baseVignette = 0.3;
   private readonly _projShock = new THREE.Vector3();
 
   // DRS & telemetry
@@ -302,6 +304,16 @@ export class Engine {
     this.waterDrops = Math.max(this.waterDrops, Math.min(1.0, intensity));
   }
 
+  /** Subtle brief bloom accent (e.g. +0.35 on Sekiro Perfect Parry) with zero B&W blackout. */
+  pulseBloom(boost = 0.35): void {
+    this.bloomBoost = Math.max(this.bloomBoost, boost);
+  }
+
+  /** Faint brief dark edge vignette pulse on Perfect Dodge. */
+  pulseDodgeVignette(amount = 0.24): void {
+    this.dodgeVignettePulse = Math.max(this.dodgeVignettePulse, amount);
+  }
+
   setSlashFocus(amount: number): void {
     this.uberPass.uniforms.uSlashFocus.value = amount;
   }
@@ -313,7 +325,8 @@ export class Engine {
   setBiomeGrade(tint: THREE.Color, exposure = 1.08, vignette = 0.3): void {
     (this.uberPass.uniforms.uBiomeTint.value as THREE.Color).copy(tint);
     this.uberPass.uniforms.uExposure.value = exposure;
-    this.uberPass.uniforms.uVignette.value = vignette;
+    this.baseVignette = vignette;
+    this.uberPass.uniforms.uVignette.value = vignette + this.dodgeVignettePulse;
   }
 
   onUpdate(fn: (dt: number, unscaledDt: number, t: number) => void): void {
@@ -404,6 +417,10 @@ export class Engine {
     if (this.waterDrops > 0) {
       this.waterDrops = Math.max(0, this.waterDrops - unscaledDt * 0.28);
       u.uWaterDrops.value = this.waterDrops;
+    }
+    if (this.dodgeVignettePulse > 0) {
+      this.dodgeVignettePulse = Math.max(0, this.dodgeVignettePulse - unscaledDt * 1.6);
+      u.uVignette.value = this.baseVignette + this.dodgeVignettePulse;
     }
   }
 
