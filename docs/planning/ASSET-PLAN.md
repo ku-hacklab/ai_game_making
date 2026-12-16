@@ -19,12 +19,12 @@ Model with HD + Texture ≈ 25 credits. 14 P0 assets × 25 ≈ 350; allow 3× fo
 | 3 | `npc_father`, `npc_mother` | 15k each | for Act 0 + silhouettes | GLB received, see inventory |
 | 4 | `prop_wardrobe` | 5k | slatted door for POV scene | GLB received, see inventory |
 | 5 | `boss_frostfang` | 25k | Boss 1 | GLB received, see inventory |
-| 6 | `boss_ignis_rex` | 30k | Final boss; most important visual | ☐ |
-| 7 | `mob_ice_crawler` | 8k | scale/tint variants reused as other mobs | ☐ |
-| 8 | `env_village_house` | 5k | reused burnt via shader morph | ☐ |
+| 6 | `boss_ignis_rex` | 30k | Final boss; most important visual | GLB received, see inventory |
+| 7 | `mob_ice_crawler` | 8k | scale/tint variants reused as other mobs | GLB received, see inventory |
+| 8 | `env_village_house` | 5k | reused burnt via shader morph | GLB received, see inventory |
 | 9 | `env_tree_oak`, `env_tree_snow_pine` | 5k | instanced | ☐ |
 | 10 | `env_ice_pillar` | 4k | destructible arena pillar | ☐ |
-| 11 | `env_hearthfire_shrine` | 4k | save point | ☐ |
+| 11 | `env_hearthfire_shrine` | 4k | save point | GLB received, see inventory |
 | 12 | `env_gothic_bridge` | 8k | Zone 1 landmark | ☐ |
 
 ## P1 assets (integrate after M3 gate)
