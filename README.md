@@ -22,7 +22,7 @@ Open the URL printed by Vite. F3 toggles FPS, draw calls, triangles and resoluti
 
 ## Project map
 
-- [Dev log](docs/dev-log.md) · [Asset inventory](docs/assets.md)
+- [Game design](docs/game-design.md) · [Dev log](docs/dev-log.md) · [Asset inventory](docs/assets.md)
 - [Thai rules summary](docs/rules-summary.md) · [Contributor instructions](AGENTS.md)
 - `src/main.ts` starts the scene. `src/core/Engine.ts` owns the renderer, frame loop and dynamic resolution.
 - Static models live in `public/models/`. Vite copies the full directory into each build. Use relative URLs for itch.io.
