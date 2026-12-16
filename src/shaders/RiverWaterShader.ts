@@ -51,7 +51,8 @@ export function createRiverWaterMaterial(textures: BakedTextures): THREE.ShaderM
         vec3 pos = position;
         vec4 wp = modelMatrix * vec4(pos, 1.0);
 
-        wp.y += sin(wp.x * 0.45 + uTime * 2.4) * 0.04 + cos(wp.z * 0.55 - uTime * 1.9) * 0.032;
+        // Subtle organic surface undulation (zero high-frequency stripe banding)
+        wp.y += sin(wp.x * 0.18 + wp.z * 0.14 + uTime * 1.45) * 0.025 + cos(wp.z * 0.22 - uTime * 1.1) * 0.018;
 
         vCutWall = 0.0;
         if (uRiverCutAmount > 0.001) {
@@ -98,49 +99,48 @@ export function createRiverWaterMaterial(textures: BakedTextures): THREE.ShaderM
       varying float vCutWall;
 
       void main() {
-        // 1. Dual scrolling Sobel normal maps along flow UV
-        vec2 uv1 = vUv * vec2(2.4, 18.0) + vec2(uTime * 0.03, -uTime * 0.36);
-        vec2 uv2 = vUv * vec2(5.5, 41.4) + vec2(-uTime * 0.06, -uTime * 0.56);
+        // 1. Smooth dual-scrolling baked tileable Sobel normal ripples along arc-length UVs (ZERO zebra stripes)
+        vec2 uv1 = vUv * vec2(1.8, 1.0) + vec2(uTime * 0.02, -uTime * 0.22);
+        vec2 uv2 = vUv * vec2(3.4, 2.1) + vec2(-uTime * 0.035, -uTime * 0.34);
         vec3 n1 = texture2D(uWaterNormal, uv1).xyz * 2.0 - 1.0;
         vec3 n2 = texture2D(uWaterNormal, uv2).xyz * 2.0 - 1.0;
-        vec3 N = normalize(vec3((n1.x + n2.x) * 0.42, 1.0, (n1.y + n2.y) * 0.42) + vec3(0.00001));
+        vec3 N = normalize(vec3((n1.x + n2.x) * 0.36, 1.0, (n1.y + n2.y) * 0.36) + vec3(0.00001));
 
         vec3 V = normalize(cameraPosition - vWorldPos + vec3(0.00001));
         vec3 L = normalize(uSunDir + vec3(0.00001));
         vec3 R = reflect(-V, N);
 
-        // 2. Beer-Lambert Depth Absorption + Refracted Riverbed Pebbles & Caustics in Shallows
+        // 2. Dark Reflective Glacial Teal-Obsidian (#0b2633 deep -> translucent #245566 shallows) + subtle caustics
         float depth = max(vDepth, 0.0);
-        float shallowMask = exp(-depth * 1.55);
-        vec3 bedPebbles = texture2D(uPebbleTex, vWorldPos.xz * 0.25 + N.xz * 0.14).rgb * vec3(0.55, 0.62, 0.56);
-        float c1 = texture2D(uNoiseTex, vWorldPos.xz * 0.24 + vec2(uTime * 0.08, -uTime * 0.15)).r;
-        float c2 = texture2D(uNoiseTex, vWorldPos.xz * 0.38 - vec2(uTime * 0.11, uTime * 0.09)).g;
-        float caustic = pow(max(c1 * c2 * 2.4, 0.0001), 2.3) * smoothstep(1.35, 0.08, depth);
-        vec3 shallowCol = mix(vec3(0.14, 0.38, 0.36), bedPebbles + vec3(0.32, 0.48, 0.42) * caustic, 0.65);
-        vec3 deepCol = vec3(0.02, 0.075, 0.12);
+        float shallowMask = exp(-depth * 1.35);
+        vec3 bedPebbles = texture2D(uPebbleTex, vWorldPos.xz * 0.22 + N.xz * 0.1).rgb * vec3(0.32, 0.44, 0.48);
+        float c1 = texture2D(uNoiseTex, vWorldPos.xz * 0.18 + vec2(uTime * 0.05, -uTime * 0.11)).r;
+        float c2 = texture2D(uNoiseTex, vWorldPos.xz * 0.29 - vec2(uTime * 0.07, uTime * 0.06)).g;
+        float caustic = pow(max(c1 * c2 * 2.1, 0.0001), 2.5) * smoothstep(1.1, 0.08, depth) * 0.45;
+        vec3 shallowCol = mix(vec3(0.141, 0.333, 0.400), bedPebbles + vec3(0.22, 0.38, 0.42) * caustic, 0.42);
+        vec3 deepCol = vec3(0.043, 0.149, 0.200);
         vec3 waterBody = mix(deepCol, shallowCol, shallowMask);
 
-        // 3. Schlick Fresnel reflecting Physical Sky Dome (horizon <-> zenith + sun reflection)
+        // 3. Schlick Fresnel reflecting Physical Sky Dome (horizon <-> zenith)
         float NdotV = max(dot(N, V), 0.0);
         float fresnel = 0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0001), 5.0);
         vec3 skyRefl = mix(uSkyColor, uSkyTopColor, pow(max(clamp(R.y, 0.0, 1.0), 0.0001), 0.65));
-        vec3 col = mix(waterBody, skyRefl * 1.15, clamp(fresnel * 0.88, 0.0, 0.94));
+        vec3 col = mix(waterBody, skyRefl * 0.95, clamp(fresnel * 0.82, 0.0, 0.90));
 
         // 4. Crisp GGX Specular Sun Glints
         vec3 H = normalize(L + V + vec3(0.00001));
         float NdotH = max(dot(N, H), 0.0);
-        float specSharp = pow(max(NdotH, 0.0001), 160.0) * 2.6;
-        float specBroad = pow(max(NdotH, 0.0001), 28.0) * 0.35;
+        float specSharp = pow(max(NdotH, 0.0001), 180.0) * 2.1;
+        float specBroad = pow(max(NdotH, 0.0001), 32.0) * 0.24;
         col += uSunColor * (specSharp + specBroad);
 
-        // 5. Organic Shoreline, Bridge-Pier & Cleave Foam
-        float foamNoise = texture2D(uFoamMask, vWorldPos.xz * 0.2 + vec2(0.0, -uTime * 0.22)).r;
-        float bankFoam = smoothstep(0.54, 0.05, depth) * smoothstep(0.3, 0.72, foamNoise);
-        // Subtle turbulence foam around Gothic Bridge piers at (-62, 68)
-        float pierD = min(length(vWorldPos.xz - vec2(-68.0, 68.5)), length(vWorldPos.xz - vec2(-56.0, 67.5)));
-        float pierFoam = smoothstep(2.4, 0.5, pierD) * foamNoise;
+        // 5. Soft Noise-Broken Foam ONLY at banks (aDepth < 0.35) & Bridge Piers + Cleave wall
+        float foamNoise = texture2D(uFoamMask, vWorldPos.xz * 0.18 + vec2(0.0, -uTime * 0.16)).r;
+        float bankFoam = smoothstep(0.35, 0.04, depth) * smoothstep(0.38, 0.76, foamNoise) * 0.72;
+        float pierD = min(length(vWorldPos.xz - vec2(-62.0, 62.5)), length(vWorldPos.xz - vec2(-62.0, 73.5)));
+        float pierFoam = smoothstep(2.2, 0.45, pierD) * smoothstep(0.35, 0.75, foamNoise) * 0.75;
         float totalFoam = clamp(bankFoam + pierFoam + vCutWall * (0.65 + 0.35 * foamNoise), 0.0, 1.0);
-        col = mix(col, vec3(0.92, 0.96, 1.0), totalFoam * 0.88);
+        col = mix(col, vec3(0.86, 0.93, 0.98), totalFoam * 0.82);
 
         // 6. Frozen Glacial Sheet Overlay ([1] Glacial Sovereign)
         if (uFreezeStrength > 0.001 && uFreezeRadius > 0.1) {
@@ -152,11 +152,12 @@ export function createRiverWaterMaterial(textures: BakedTextures): THREE.ShaderM
 
         // 7. Subtle River Gorge Valley Mist
         float camDist = length(cameraPosition - vWorldPos);
-        float mist = clamp(smoothstep(22.0, 130.0, camDist) * uMistDensity * 0.85, 0.0, 0.62);
+        float mist = clamp(smoothstep(28.0, 145.0, camDist) * uMistDensity * 0.65, 0.0, 0.52);
         col = mix(col, uMistColor, mist);
 
-        float alpha = smoothstep(0.02, 0.18, depth);
-        alpha = clamp(max(alpha, totalFoam * 0.92), 0.0, 0.96);
+        // Smooth shoreline alpha fade (never cuts harshly into banks)
+        float alpha = smoothstep(0.0, 0.25, depth);
+        alpha = clamp(max(alpha, totalFoam * 0.85), 0.0, 0.95);
 
         gl_FragColor = vec4(max(col, vec3(0.0)), alpha);
       }

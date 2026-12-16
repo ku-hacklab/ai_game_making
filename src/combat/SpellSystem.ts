@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPELL_CONFIG } from './CombatConstants';
 import type { PlayerController } from './PlayerController';
 import type { Engine } from '../core/Engine';
@@ -114,7 +115,7 @@ export class SpellSystem {
 
   private readonly iceMat: THREE.ShaderMaterial;
   private readonly flameMat: THREE.ShaderMaterial;
-  private readonly lanceGeo: THREE.ConeGeometry;
+  private readonly lanceGeo: THREE.BufferGeometry;
   private readonly runeGeo: THREE.PlaneGeometry;
 
   private cleaveFocusActive = false;
@@ -147,14 +148,13 @@ export class SpellSystem {
     this.vfx = vfx;
     this.slicer = slicer;
     this.iceMat = createIceFresnelMaterial();
-    this.flameMat = createPhoenixFlameMaterial();
-    this.lanceGeo = new THREE.ConeGeometry(0.55, 5.2, 6);
+    this.flameMat = createPhoenixFlameMaterial(vfx.vfxTex.texNoiseErode);
+    this.lanceGeo = this.buildFacetedCrystalCluster(0.52, 5.2);
     this.lanceGeo.rotateX(Math.PI / 2);
     this.runeGeo = new THREE.PlaneGeometry(1, 1);
 
-    // Pre-allocated InstancedMesh for 36 colossal translucent GLSL ice spires (1 draw call total!)
-    const spireGeo = new THREE.ConeGeometry(0.95, 1.0, 5);
-    spireGeo.translate(0, 0.5, 0);
+    // Pre-allocated InstancedMesh for 36 sculpted faceted irregular Fresnel ice crystal clusters (ZERO plain cones!)
+    const spireGeo = this.buildFacetedCrystalCluster(0.88, 1.0);
     this.spireMesh = new THREE.InstancedMesh(spireGeo, this.iceMat, MAX_SPIRES);
     this.spireMesh.frustumCulled = false;
     this.spireMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -176,15 +176,16 @@ export class SpellSystem {
     this.spireMesh.instanceMatrix.needsUpdate = true;
     scene.add(this.spireMesh);
 
-    // Pre-allocated 3D Razor Laser Preview Planes for Dimension Cleave drag lines (up to 3 lines)
-    const laserGeo = new THREE.PlaneGeometry(36, 0.28);
+    // Pre-allocated 3D UV-Eroded Plasma Razor Preview Planes for Dimension Cleave drag lines (up to 3 lines)
+    const laserGeo = new THREE.PlaneGeometry(36, 0.42);
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(
         laserGeo,
         new THREE.MeshBasicMaterial({
           color: 0x38e8ff,
+          map: vfx.vfxTex.texSparkStreak,
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.92,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -194,6 +195,28 @@ export class SpellSystem {
       scene.add(m);
       this.previewLasers.push(m);
     }
+  }
+
+  /** Builds a sculpted asymmetric 3-shard faceted crystal cluster (ZERO plain untextured cones!). */
+  private buildFacetedCrystalCluster(radius: number, height: number): THREE.BufferGeometry {
+    const makeCrystalPrism = (r: number, h: number, tiltX: number, tiltZ: number, ox: number, oz: number) => {
+      const g = new THREE.OctahedronGeometry(r, 0);
+      g.scale(0.68, h * 0.55 / Math.max(0.01, r), 0.58);
+      g.translate(0, h * 0.5, 0);
+      g.rotateX(tiltX);
+      g.rotateZ(tiltZ);
+      g.translate(ox, 0, oz);
+      return g.index ? g.toNonIndexed() : g;
+    };
+    const cMain = makeCrystalPrism(radius, height, 0.05, -0.04, 0, 0);
+    const cSideA = makeCrystalPrism(radius * 0.62, height * 0.68, 0.28, 0.24, radius * 0.45, radius * 0.22);
+    const cSideB = makeCrystalPrism(radius * 0.55, height * 0.56, -0.24, -0.26, -radius * 0.42, -radius * 0.24);
+    const merged = mergeGeometries([cMain, cSideA, cSideB], false);
+    cMain.dispose();
+    cSideA.dispose();
+    cSideB.dispose();
+    merged.computeVertexNormals();
+    return merged;
   }
 
   getHudState() {
@@ -575,7 +598,7 @@ export class SpellSystem {
     spin: number,
     vertical = false,
   ): void {
-    const mat = createSacredRuneMaterial(colorHex);
+    const mat = createSacredRuneMaterial(colorHex, this.vfx.vfxTex.texMagicRuneCircle);
     const mesh = new THREE.Mesh(this.runeGeo, mat);
     if (!vertical) {
       mesh.rotation.x = -Math.PI / 2;
@@ -608,6 +631,7 @@ export class SpellSystem {
       this.pendingSheatheTimer -= unscaledDt;
       if (this.pendingSheatheTimer <= 0) {
         bus.emit('audio:sfx', { name: 'cleave_sheathe' });
+        this.vfx.spawnStarFlare(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0x6ef6ff, 2.4, 16.0, 0.36);
         this.vfx.spawnSparks(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0x52f2ff, 140, 26, 1.4, 0.85, -14);
         this.vfx.spawnSparks(this.pendingSheathePos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xff5a26, 60, 22, 1.25, 0.8, -16);
         this.vfx.spawnClouds(this.pendingSheathePos, 0xd8c8b4, 24, 12, 1.6, 5.5, 1.2, 1.8);

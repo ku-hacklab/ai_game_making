@@ -10,7 +10,7 @@ export type Quality = 'SMOOTH' | 'HIGH' | 'ULTRA';
 
 const SHADOW_SIZE: Record<Quality, number> = { SMOOTH: 1024, HIGH: 2048, ULTRA: 2048 };
 const DPR_STEPS = [1.25, 1.0, 0.85, 0.75];
-const SHADOW_EXTENT = 48; // Tight ±48m frustum snapped to exact shadow-texel increments
+const SHADOW_EXTENT = 45; // Tight ±45m frustum snapped to exact shadow-texel increments
 
 export interface EngineStats {
   fps: number;
@@ -34,8 +34,8 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.14, 780);
-  readonly sun = new THREE.DirectionalLight(0xffe1b5, 3.2);
-  readonly hemi = new THREE.HemisphereLight(0x8bb8e8, 0x3a3228, 0.65);
+  readonly sun = new THREE.DirectionalLight(0xffe1b5, 3.4);
+  readonly hemi = new THREE.HemisphereLight(0x8bb8e8, 0x342c24, 0.45);
   readonly composer: EffectComposer;
   readonly bloomPass: UnrealBloomPass;
   readonly uberPass: ShaderPass;
@@ -44,6 +44,7 @@ export class Engine {
   private envRT: THREE.WebGLRenderTarget | null = null;
 
   private lastFrameMs = 0;
+  private running = false;
   private readonly updaters: Array<(dt: number, unscaledDt: number, t: number) => void> = [];
   private readonly sunOffset = new THREE.Vector3(46, 54, 34);
   private readonly focusPos = new THREE.Vector3(0, 4, 140);
@@ -120,7 +121,7 @@ export class Engine {
     this.sun.shadow.camera.near = 2;
     this.sun.shadow.camera.far = 195;
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.045;
+    this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
 
     // Post-processing pipeline: RenderPass -> Half-Res Bloom -> UberPostShader
@@ -364,6 +365,8 @@ export class Engine {
   }
 
   start(): void {
+    if (this.running) return;
+    this.running = true;
     this.lastFrameMs = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);

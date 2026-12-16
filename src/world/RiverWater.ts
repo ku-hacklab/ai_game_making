@@ -34,15 +34,20 @@ export class RiverWater {
     const indices: number[] = [];
 
     const pt = new THREE.Vector3();
+    const prevPt = new THREE.Vector3();
     const tan = new THREE.Vector3();
     const side = new THREE.Vector3();
+    let arcLen = 0;
 
     for (let i = 0; i <= lenSegs; i++) {
       const t = i / lenSegs;
       curve.getPoint(t, pt);
+      if (i > 0) arcLen += pt.distanceTo(prevPt);
+      prevPt.copy(pt);
       curve.getTangent(t, tan);
       side.set(-tan.z, 0, tan.x).normalize();
 
+      const vCoord = arcLen / 10.0; // Smooth world arc-length UVs (1 tile = 10 meters)
       for (let j = 0; j <= widSegs; j++) {
         const u = j / widSegs;
         const offset = (u - 0.5) * 2 * halfWidth;
@@ -52,7 +57,7 @@ export class RiverWater {
         const depth = Math.max(0, WATER_Y - bedY);
 
         verts.push(wx, WATER_Y, wz);
-        uvs.push(u, t);
+        uvs.push(u, vCoord);
         depths.push(depth);
       }
     }
