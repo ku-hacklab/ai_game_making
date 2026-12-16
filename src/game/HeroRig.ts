@@ -13,12 +13,18 @@ export class HeroRig {
   private limbs = [-1, 1].map(side => {
     const arm = this.joint('arm', this.chest, side * 0.127, 0.751, 0);
     const elbow = this.joint('elbow', arm, side * 0.27, 0.74, 0);
+    const wrist = this.joint('wrist', elbow, side * 0.38, 0.738, 0);
     const thigh = this.joint('thigh', this.hips, side * 0.055, 0.47, -0.01);
     const knee = this.joint('knee', thigh, side * 0.08, 0.265, -0.01);
     const ankle = this.joint('ankle', knee, side * 0.108, 0.06, -0.01);
-    return { side, arm, elbow, thigh, knee, ankle, z: 0, lift: 0, floor: 0, slope: 0 };
+    return {
+      side, arm, elbow, wrist, thigh, knee, ankle, z: 0, lift: 0, floor: 0, slope: 0,
+      anchor: new T.Vector3(), planted: false, heading: 0, yaw: 0, x: 0, correction: 0,
+    };
   });
 
+  private previousYaw = 0;
+  private stopped = 1;
   private time = 0;
   private cycle = 0;
   private speed = 0;
@@ -61,6 +67,13 @@ export class HeroRig {
         const arm = smoothstep(x, 0.085, 0.16) * smoothstep(y, 0.64, 0.70);
         const elbow = smoothstep(x, 0.235, 0.30);
         const head = smoothstep(y, 0.812, 0.858) * (1 - arm);
+        // Only four influences per vertex. The wrist is well outside the torso.
+        const hand = smoothstep(x, 0.345, 0.405);
+        if (hand > 0) {
+          add(limb.elbow, 1 - hand);
+          add(limb.wrist, hand);
+          continue;
+        }
         add(this.head, head);
         add(this.chest, 1 - arm - head);
         add(limb.arm, arm * (1 - elbow));
@@ -97,16 +110,55 @@ export class HeroRig {
     this.reset();
   }
 
-  private pose(bone: T.Bone, pitch: number, yaw = 0, roll = 0) {
-    this.offset.setFromEuler(this.angles.set(pitch, yaw, roll, 'XYZ'));
+  private pose(bone: T.Bone, pitch: number, yaw = 0, roll = 0, order: T.EulerOrder = 'XYZ') {
+    this.offset.setFromEuler(this.angles.set(pitch, yaw, roll, order));
     bone.quaternion.copy(this.rest.get(bone)!).multiply(this.offset);
   }
 
   reset() {
     this.time = this.cycle = this.speed = this.air = this.landing = 0;
     this.wasGrounded = true;
+    this.previousYaw = this.root.rotation.y;
+    this.stopped = 1;
+    for (const leg of this.limbs) {
+      leg.planted = false;
+      leg.correction = leg.x = leg.yaw = 0;
+    }
     this.pelvisY = this.root.position.y;
     this.update(0, 0, true, 0);
+  }
+
+  // Store a world-space ankle target at touchdown. Convert it back to the
+  // current hip frame each tick so a changing stride or heading can't drag it.
+  private plant(leg: typeof this.limbs[number], contact: boolean, anticipation: number, dt: number) {
+    const yaw = this.root.rotation.y;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const p = this.root.position;
+    const hip = leg.thigh.position.x;
+    const restZ = this.hips.position.z;
+    if (contact && !leg.planted) {
+      const x = hip + leg.x;
+      const z = restZ + leg.z + leg.correction;
+      leg.anchor.set(p.x + (cos * x + sin * z) * this.scale, 0,
+        p.z + (cos * z - sin * x) * this.scale);
+      leg.heading = yaw + leg.yaw;
+    }
+    leg.planted = contact;
+    if (contact) {
+      const dx = (leg.anchor.x - p.x) / this.scale;
+      const dz = (leg.anchor.z - p.z) / this.scale;
+      // Allow a pivot on sharp reversals instead of crossing the legs.
+      leg.x = T.MathUtils.clamp(cos * dx - sin * dz - hip, -0.042, 0.042);
+      leg.correction = T.MathUtils.clamp(sin * dx + cos * dz - restZ, -0.245, 0.245) - leg.z;
+      leg.yaw = T.MathUtils.clamp(leg.heading - yaw, -0.48, 0.48);
+    } else {
+      const release = this.stopped > 0 ? 6 + 38 * smoothstep(this.stopped, 0.08, 0.19) : 30;
+      leg.x = damp(leg.x, anticipation * 0.036, release, dt);
+      leg.correction = damp(leg.correction, 0, release, dt);
+      leg.yaw = damp(leg.yaw, anticipation * 0.22, release, dt);
+    }
+    leg.z += leg.correction;
   }
 
   // Point sample for the visual sole, independent of the controller's wide footprint.
@@ -121,7 +173,7 @@ export class HeroRig {
     let slope = 0;
     const sin = Math.sin(this.root.rotation.y);
     const cos = Math.cos(this.root.rotation.y);
-    const lateral = leg.thigh.position.x * this.scale;
+    const lateral = (leg.thigh.position.x + leg.x) * this.scale;
     const forward = (leg.z + 0.01) * this.scale;
     const x = p.x + cos * lateral + sin * forward;
     const z = p.z - sin * lateral + cos * forward;
@@ -157,12 +209,17 @@ export class HeroRig {
     this.time += dt;
     // Resolved horizontal velocity includes wall slides. Only travel advances phase.
     const length = lerp(1.96, 2.68, run);
+    this.stopped = speed < 0.01 && grounded ? this.stopped + dt : 0;
+    if (this.stopped > 0.32) this.cycle = 0;
     if (grounded) this.cycle = (this.cycle + speed * dt / length) % 1;
     const breath = Math.sin(this.time * 2.5) * (1 - move);
     const swing = Math.sin(tau * this.cycle);
     const twist = swing * stride;
     const contact = lerp(0.37, 0.27, run);
     const span = length * contact / this.scale;
+    const turnRate = dt ? (this.root.rotation.y - this.previousYaw) / dt : 0;
+    this.previousYaw = this.root.rotation.y;
+    const pivot = smoothstep(Math.abs(turnRate), 5, 14);
     let support = Infinity;
     for (const leg of this.limbs) {
       // Center stance on the zero crossing. During contact dz/distance = -1.
@@ -173,6 +230,18 @@ export class HeroRig {
       leg.z = move * (phase < contact
         ? span * (0.5 - phase / contact)
         : -0.5 * span * Math.cos(Math.PI * recovery));
+      // Aim the swinging foot into a turn before it takes weight. A fast
+      // reversal needs a short pivot step instead of a locked, twisted ankle.
+      const anticipation = T.MathUtils.clamp(turnRate / 3, -1, 1) *
+        smoothstep(recovery, 0.45, 0.9) * stride;
+      const stance = grounded && phase < contact;
+      this.plant(leg, stance && this.stopped < 0.08 && pivot === 0, anticipation, dt);
+      if (stance) {
+        leg.lift += 0.28 * pivot;
+        // Let the other foot settle first, then recover the last support foot.
+        const settle = T.MathUtils.clamp((this.stopped - 0.08) / 0.2, 0, 1);
+        leg.lift += 0.24 * Math.sin(Math.PI * settle);
+      }
       this.sample(leg, grounded, dt);
       // Allow the swing foot to clear a higher tread without raising the pelvis.
       support = Math.min(support, leg.floor + leg.lift * 0.36);
@@ -182,29 +251,43 @@ export class HeroRig {
     this.pelvisY = grounded ? damp(this.pelvisY, Math.min(y, support), 28, dt) : y;
     const walkDrop = 0.035 - 0.029 * Math.cos(2 * tau * this.cycle);
     const runDrop = 0.05 + 0.018 * Math.cos(2 * tau * this.cycle);
-    const drop = stride * lerp(walkDrop, runDrop, run) +
+    let drop = stride * lerp(walkDrop, runDrop, run) +
       0.032 * this.landing + 0.003 * (1 - breath);
+    // Keep planted legs within reach, including the first accelerating step.
+    for (const leg of this.limbs) {
+      if (!leg.planted && this.stopped === 0) continue;
+      const reach = Math.sqrt(0.41 ** 2 - leg.x ** 2 - leg.z ** 2);
+      drop = Math.max(drop, 0.41 - reach);
+    }
     this.hips.position.y = 0.47 - drop + (this.pelvisY - y) / this.scale;
     const lean = 0.025 + stride * (0.08 + run * 0.15) + this.air * 0.13 +
       this.landing * 0.22 + breath * 0.018;
     this.pose(this.chest, lean, 0.13 * twist, 0.025 * twist);
     this.pose(this.head, -lean * 0.7, -0.1 * twist);
 
-    for (const { side, arm, elbow, thigh, knee, ankle, z, lift, floor, slope } of this.limbs) {
+    for (const { side, arm, elbow, wrist, thigh, knee, ankle, x, yaw, z, lift, floor, slope } of this.limbs) {
       const down = 0.41 - drop + (this.pelvisY - floor) / this.scale -
         lift * (0.065 + run * 0.075);
-      const bend = Math.acos(Math.min(1, Math.hypot(z, down) / 0.41));
-      const angle = -Math.atan2(z, down) - bend;
+      const bend = Math.acos(Math.min(1, Math.hypot(x, z, down) / 0.41));
+      const angle = -Math.atan2(z, Math.hypot(x, down)) - bend;
+      const roll = Math.atan2(x, down) * (1 - this.air);
       const lead = side > 0;
-      this.pose(thigh, lerp(angle, lead ? -0.52 - rise * 0.74 : 0.18 - rise * 0.3, this.air));
+      this.pose(thigh, lerp(angle, lead ? -0.52 - rise * 0.74 : 0.18 - rise * 0.3, this.air), 0, roll, 'ZXY');
       this.pose(knee, lerp(2 * bend, lead ? 0.85 : 0.72 + rise * 0.84, this.air));
       // Fixed toe-in offsets cancel the outward angle sculpted into the boots.
-      this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32, 0.24, this.air), -side * 0.32);
+      this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32, 0.24, this.air), yaw - side * 0.32, -roll);
 
-      const pump = move * (0.19 + 0.2 * run + side * swing * (0.36 + 0.1 * run));
-      this.pose(arm, lerp(0.08 + pump, lead ? 0.82 : -0.75, this.air), 0,
+      // Swing from the shoulder. Flex on the forward stroke, extend behind
+      // the body and twist along the forearm so the palms face the thighs.
+      const stroke = side * Math.sin(tau * this.cycle - 0.24);
+      const pump = move * (0.13 + 0.17 * run + stroke * (0.45 + 0.22 * run));
+      this.pose(arm, lerp(0.04 + pump, lead ? 0.82 : -0.75, this.air), 0,
         -side * (1.37 - 0.035 * breath - this.air * (0.62 - rise * 0.32)));
-      this.pose(elbow, 0, -side * lerp(0.22 + move * (0.46 + 0.65 * run), 0.7, this.air));
+      const flex = 0.18 + move * (0.27 + 0.56 * run - stroke * 0.21);
+      this.pose(elbow, side * 0.65, -side * lerp(flex, 0.7, this.air), 0, 'YXZ');
+      const follow = side * Math.sin(tau * this.cycle - 0.65) * stride;
+      this.pose(wrist, side * (0.83 + 0.13 * follow), side * (0.06 + 0.15 * follow),
+        side * (0.06 - 0.09 * follow), 'YZX');
     }
   }
 }
