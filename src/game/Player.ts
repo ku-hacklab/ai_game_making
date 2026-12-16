@@ -34,7 +34,7 @@ export class Player {
     const hero = scene.getObjectByProperty('isMesh', true);
     if (!(hero instanceof T.Mesh)) throw new Error('Missing hero mesh');
     if (hero.material instanceof T.MeshStandardMaterial) hero.material.normalMap = null;
-    this.rig = new HeroRig(hero);
+    this.rig = new HeroRig(hero, this.root, this.blocks, scale);
     this.body.add(scene);
   }
 
