@@ -1,0 +1,21 @@
+{
+  "name": "emberbound",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "zip": "npm run build && cd dist && zip -qr ../emberbound-web.zip ."
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

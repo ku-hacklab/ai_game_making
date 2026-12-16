@@ -1,0 +1,14 @@
+# Dev Log
+
+บันทึก library, เครื่องมือ, การตัดสินใจสำคัญ (ต้องระบุ library ที่ใช้ทุกตัว)
+
+## Libraries
+- three (3D rendering) — npm
+- vite (build/dev server) — npm, dev
+- typescript — npm, dev
+- @types/three — npm, dev
+- Audio: Web Audio API (synthesized, no library). Physics: custom collision (Rapier only if needed)
+
+## Log
+- 2026-12-16: สร้าง repo, AGENTS.md, CLAUDE.md, docs/rules-summary.md, docs/planning/*
+- 2026-12-16 M0: scaffold Vite + TS strict + three.js, `Engine.ts` (sun shadow, DRS, F3 overlay), placeholder cube scene, `base: './'`; `npm run build` passes
