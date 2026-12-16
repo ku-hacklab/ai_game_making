@@ -13,6 +13,18 @@ if [ -z "$HOST" ]; then
   HOST=127.0.0.1
 fi
 
+# Stop a previous dev server of this project that still holds the port.
+for pid in $(ss -ltnpH "sport = :$PORT" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+  if [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$PWD" ]; then
+    echo "Stopping previous dev server (pid $pid) on port $PORT"
+    kill "$pid" 2>/dev/null || true
+    for _ in $(seq 1 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    kill -9 "$pid" 2>/dev/null || true
+  else
+    echo "Port $PORT is used by another program (pid $pid); not touching it." >&2
+  fi
+done
+
 [ -d node_modules ] || npm install
 
 echo "Dev server: http://$HOST:$PORT/"

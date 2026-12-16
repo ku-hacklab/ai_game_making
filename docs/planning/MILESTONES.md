@@ -30,16 +30,13 @@ Token budget (team $100, check `/usage` + team usage page each gate): M0 3% · M
 **Gate:** itch.io link plays the cube; Tripo jobs queued. Record external checks in [the dev log](../dev-log.md). Local builds alone do not prove this gate.
 
 ## M1 — Combat greybox (T+1.5 → +6 h)
-- [x] `InputManager` (150 ms buffer, pointer lock), player controls in `Duel.ts` (walk/sprint/dodge i-frames/jump)
-- [x] Camera in `Arena.ts` (spring 3rd-person, collision, lock-on diamond, trauma shake)
-- [x] 3-hit combo, parry window (180 ms / 270 ms STORY), stamina, HP, hit-stop
-- [x] Sentinel state machine in `Duel.ts` + telegraph rings (gold/red/cyan) on a training dummy that attacks
-- [x] HUD: HP/Stamina/Aether, boss bar, style rank stub; title screen, pause, **restart**, difficulty
-- [x] `AudioEngine` v0: master compressor, hit, parry, dodge SFX, one music loop
-- [x] Postprocessing in `Engine.ts` (grade + vignette + impact frame) + bloom half-res + DRS
-
-M1 loads the unrigged hero and club using a model-specific rig with a geometric fallback. General asset loading and bosses remain in M2.
-
+- [ ] `InputManager` (150 ms buffer, pointer lock), `PlayerController` (walk/sprint/dodge i-frames/jump)
+- [ ] `CameraController` (spring 3rd-person, collision, lock-on diamond, trauma shake)
+- [ ] 3-hit combo, parry window (180 ms / 270 ms STORY), stamina, HP, hit-stop
+- [ ] `EnemyBase` state machine + telegraph rings (gold/red/cyan) on a training dummy that attacks
+- [ ] HUD: HP/Stamina/Aether, boss bar, style rank stub; title screen, pause, **restart**, difficulty
+- [ ] `AudioEngine` v0: master compressor, hit, parry, dodge SFX, one music loop
+- [ ] `UberPostShader` v0 (grade + vignette + impact frame) + bloom half-res + DRS
 **Gate:** you can fight the dummy for 2 min and parry feels good (tune before moving on — this is 30% of the score).
 
 ## M2 — Vertical slice (T+6 → +12 h)

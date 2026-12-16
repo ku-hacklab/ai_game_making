@@ -1,41 +1,20 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffa340' d='M16 0L29 16L16 32L3 16Z'/%3E%3C/svg%3E" />
-  <title>EMBERBOUND · Rewind the World</title>
-  <link rel="stylesheet" href="/src/style.css" />
-</head>
-<body>
-  <canvas id="game"></canvas>
-  <div id="hud" hidden>
-    <section id="vitals">
-      <label>HEALTH <meter id="hp" max="100"></meter></label>
-      <label>STAMINA <meter id="stamina" max="100"></meter></label>
-      <label>AETHER <meter id="aether" max="100"></meter></label>
-    </section>
-    <div id="enemy">TRAINING SENTINEL <meter id="boss" max="180"></meter></div>
-    <div id="rank">Style <b id="style">D</b></div>
-    <div id="hint"></div><div id="event"></div>
-    <div id="help">WASD Move · Shift Sprint · Click / J Strike · Right click / K Parry · Space Dodge · Q Jump · E Lock · P Pause</div>
-  </div>
-  <main id="menu">
-    <div id="panel">
-      <div id="chapter">◆ &nbsp; THE TRAINING GROUNDS</div>
-      <h1 id="title">Emberbound</h1>
-      <div id="subtitle">Rewind the World</div>
-      <p id="goal">Defeat the sentinel. Chain three strikes. Defend when the two rings meet.</p>
-      <div id="guide"><span>◆ Gold · Parry</span> <span>◆ Red · Dodge</span> <span>◆ Cyan · Jump</span></div>
-      <div id="difficulty"><button id="story" aria-pressed="true">Story</button><button id="hard" aria-pressed="false">Emberbound</button></div>
-      <button class="primary" id="play">Start training</button>
-      <button id="restart" hidden>Restart</button>
-      <button id="back" hidden>Title</button>
-      <button id="audio">Sound on</button>
-    </div>
-  </main>
-  <div id="fps"></div>
-  <div id="err" hidden>Unable to render the arena. Reload with WebGL 2 enabled.</div>
-  <script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EMBERBOUND: REWIND THE WORLD</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0908; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; }
+      #fps { position: fixed; top: 8px; left: 8px; color: #ffd79a; font: 12px monospace; display: none; white-space: pre; }
+      #err { position: fixed; inset: 0; display: none; place-items: center; color: #ffd79a; font: 18px Georgia, serif; text-align: center; background: #0b0908; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="fps"></div>
+    <div id="err">WebGL is not available. Please use a recent Chrome, Edge or Firefox with hardware acceleration enabled.</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

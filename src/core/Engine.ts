@@ -1,11 +1,5 @@
 import * as THREE from 'three';
 
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-
 export type Quality = 'SMOOTH' | 'HIGH' | 'ULTRA';
 
 const SHADOW_SIZE: Record<Quality, number> = { SMOOTH: 512, HIGH: 1024, ULTRA: 2048 };
@@ -17,9 +11,7 @@ export class Engine {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
   readonly sun = new THREE.DirectionalLight(0xffd79a, 2.4);
-  private readonly clock = new THREE.Timer();
-  private readonly composer: EffectComposer;
-  readonly impact = { value: 0 };
+  private readonly clock = new THREE.Clock();
   private readonly fpsEl: HTMLElement;
   private updaters: Array<(dt: number, t: number) => void> = [];
   private dprStep = 0;
@@ -37,27 +29,6 @@ export class Engine {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.45, 1.1));
-    const grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, impact: { value: 0 } },
-      vertexShader: `varying vec2 vUv;
-        void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform sampler2D tDiffuse;
-        uniform float impact;
-        varying vec2 vUv;
-        void main(){
-          vec2 p=vUv-.5;
-          vec3 c=texture2D(tDiffuse,vUv).rgb*vec3(1.04,.97,.94);
-          gl_FragColor=vec4(c*(1.-.85*dot(p,p))+impact*.18,1.);
-        }`,
-    });
-    grade.uniforms.impact = this.impact;
-    this.composer.addPass(grade);
-    this.composer.addPass(new OutputPass());
-    this.renderer.info.autoReset = false;
 
     this.scene.background = new THREE.Color(0x87b8e6);
     this.scene.fog = new THREE.FogExp2(0xbcd4e6, 0.006);
@@ -103,7 +74,6 @@ export class Engine {
   private applyDpr(): void {
     const dpr = Math.min(devicePixelRatio, DPR_STEPS[this.dprStep]);
     this.renderer.setPixelRatio(dpr);
-    this.composer.setPixelRatio(dpr);
     this.resize();
   }
 
@@ -111,7 +81,6 @@ export class Engine {
     const w = innerWidth;
     const h = innerHeight;
     this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -120,14 +89,11 @@ export class Engine {
     this.applyDpr();
     const loop = () => {
       requestAnimationFrame(loop);
-      this.clock.update();
-      const elapsed = this.clock.getDelta();
-      const dt = Math.min(elapsed, 0.05);
-      const t = this.clock.getElapsed();
+      const dt = Math.min(this.clock.getDelta(), 0.05);
+      const t = this.clock.elapsedTime;
       for (const fn of this.updaters) fn(dt, t);
-      this.renderer.info.reset();
-      this.composer.render(dt);
-      this.measure(elapsed);
+      this.renderer.render(this.scene, this.camera);
+      this.measure(dt);
     };
     loop();
   }
