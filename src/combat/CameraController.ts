@@ -47,6 +47,8 @@ export class CameraController {
   private readonly cutsceneLook = new THREE.Vector3();
   private cutsceneRoll = 0;
   private cutsceneFov: number | null = null;
+  /** Follow the cutscene pose exactly (timeline cameras) instead of easing towards it. */
+  private cutsceneExact = false;
   private readonly orbitCenter = new THREE.Vector3(0, 6.5, 140);
   private orbitAngle = 0;
   private room: CameraRoom | null = null;
@@ -72,12 +74,18 @@ export class CameraController {
     if (room) this.distance = Math.min(this.distance, 3.4);
   }
 
-  setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false, roll = 0, fov: number | null = null): void {
+  setCutscenePose(pos: THREE.Vector3, lookAt: THREE.Vector3, snap = false, roll = 0, fov: number | null = null, exact = false): void {
     this.mode = 'CUTSCENE';
     this.cutscenePos.copy(pos);
     this.cutsceneLook.copy(lookAt);
     this.cutsceneRoll = roll;
     this.cutsceneFov = fov;
+    this.cutsceneExact = exact;
+    if (exact && fov !== null && (snap || Math.abs(this.camera.fov - fov) > 0.01)) {
+      // A cut must not zoom on its first frames; timeline FOV is already smooth between keys.
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     if (snap) {
       this.curPos.copy(pos);
       this.curLook.copy(lookAt);
@@ -102,6 +110,7 @@ export class CameraController {
 
   setGameplayMode(snapTarget?: THREE.Vector3): void {
     this.mode = 'GAMEPLAY';
+    this.cutsceneExact = false;
     this.cutsceneRoll = 0;
     this.cutsceneFov = null;
     if (snapTarget) {
@@ -174,8 +183,13 @@ export class CameraController {
     }
 
     if (this.mode === 'CUTSCENE') {
-      this.curPos.lerp(this.cutscenePos, Math.min(1, unscaledDt * 5.2));
-      this.curLook.lerp(this.cutsceneLook, Math.min(1, unscaledDt * 6.0));
+      if (this.cutsceneExact) {
+        this.curPos.copy(this.cutscenePos);
+        this.curLook.copy(this.cutsceneLook);
+      } else {
+        this.curPos.lerp(this.cutscenePos, Math.min(1, unscaledDt * 5.2));
+        this.curLook.lerp(this.cutsceneLook, Math.min(1, unscaledDt * 6.0));
+      }
       this.camera.position.copy(this.curPos);
       this.camera.lookAt(this.curLook);
       if (Math.abs(this.cutsceneRoll) > 0.0005) {

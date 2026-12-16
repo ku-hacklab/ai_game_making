@@ -307,6 +307,7 @@ async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
   wisps = new DualWispGuide(engine.scene, textures);
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
+  if (import.meta.env.DEV) Object.assign(window, { story });
 
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);

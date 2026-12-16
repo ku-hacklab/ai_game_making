@@ -51,6 +51,9 @@ export class PrologueHouse {
   private readonly beams = new THREE.Group();
   private readonly windowLight: THREE.PointLight; // castShadow = false!
   private readonly hearthLight: THREE.PointLight; // castShadow = false!
+  /** Soft morning fill on the shaded front of the house (exterior only, no shadow). */
+  private readonly porchLight: THREE.PointLight;
+  private readonly terrain: TerrainSystem;
   private readonly lantern = new THREE.Group();
   private readonly flames: THREE.Mesh[] = [];
   private readonly doorGlowMesh: THREE.Mesh;
@@ -66,6 +69,7 @@ export class PrologueHouse {
   private readonly chimney = [0, 6.75, 1.6] as const;
 
   constructor(scene: THREE.Scene, assets: AssetManager, terrain: TerrainSystem) {
+    this.terrain = terrain;
     const cx = 0;
     const cz = 152;
     // The yard slopes up behind the house. Sit the floor above the highest ground under the room,
@@ -83,7 +87,7 @@ export class PrologueHouse {
     // Key world anchors. The GLB's front door is at x = 0, the room's door at x = 1.5 (swapped behind a fade).
     this.bedPos.set(cx - 2.35, this.floorY + 0.46, cz + 1.45);
     this.bedStandPos.set(cx - 1.15, this.floorY, cz + 1.35);
-    this.windowLookPos.set(cx - 1.6, this.floorY, cz - 2.2);
+    this.windowLookPos.set(cx - 2.45, this.floorY, cz - 2.75);
     this.tablePos.set(cx + 0.7, this.floorY, cz + 0.35);
     this.doorInsidePos.set(cx + 1.5, this.floorY, cz - 2.9);
     this.doorOutsidePos.set(cx, terrain.getTerrainHeight(cx, cz - 5.2), cz - 5.2);
@@ -260,8 +264,17 @@ export class PrologueHouse {
     for (const x of [0.1, 0.36, 0.62]) f.lathe(x > 0.5 ? glaze : clay, bowl, [x, 1.305, 3.12]);
     for (const x of [-0.62, -0.32, -0.02, 0.28]) f.cyl(linen, 0.13, 0.13, 0.016, [x, 1.88, 3.2], [1.42, 0, 0], 20);
     f.lathe(clay, jug, [0.66, 1.745, 3.12]);
-    f.box(wood, [0.07, 0.85, 0.03], [-2.35, 1.62, 3.2], [0, 0, 0.75], 0.012);
-    f.box(beamWood, [0.28, 0.05, 0.05], [-2.6, 1.38, 3.2], [0, 0, 0.75], 0.012);
+    // Wooden toy sword resting on two pegs: blade, guard, grip and pommel along one axis
+    {
+      const a = 0.38; // tilt from vertical
+      const dx = -Math.sin(a), dy = Math.cos(a);
+      const at = (d: number, z: number): [number, number, number] => [-2.35 + dx * d, 1.66 + dy * d, z];
+      f.box(wood, [0.075, 0.7, 0.024], at(0.17, 3.19), [0, 0, a], 0.01);
+      f.box(beamWood, [0.26, 0.05, 0.05], at(-0.2, 3.19), [0, 0, a], 0.012);
+      f.cyl(beamWood, 0.022, 0.022, 0.2, at(-0.32, 3.19), [0, 0, a], 8);
+      f.ball(beamWood, 0.034, at(-0.44, 3.19));
+      for (const d of [-0.12, 0.34]) f.cyl(iron, 0.013, 0.013, 0.1, [-2.35 + dx * d - 0.045, 1.66 + dy * d - 0.03, 3.25], [Math.PI / 2, 0, 0], 6);
+    }
     // Barrel, sack and broom beside the door
     f.lathe(wood, [[0.001, 0], [0.25, 0], [0.31, 0.22], [0.32, 0.42], [0.31, 0.62], [0.25, 0.84], [0.001, 0.84]], [3.28, 0, -2.75]);
     for (const y of [0.16, 0.68]) f.add(iron, new THREE.TorusGeometry(0.296, 0.014, 6, 24), [3.28, y, -2.75], [Math.PI / 2, 0, 0]);
@@ -398,6 +411,10 @@ export class PrologueHouse {
     this.hearthLight.castShadow = false;
     this.hearthLight.position.set(2.35, 1.1, -0.2);
     this.interiorGroup.add(this.hearthLight);
+    this.porchLight = new THREE.PointLight(0xfff1d6, 0, 26, 1.1);
+    this.porchLight.castShadow = false;
+    this.porchLight.position.set(5.5, 5.5, -10.5);
+    this.exteriorGroup.add(this.porchLight);
 
     // Doorway marker that guides the player in and out
     this.doorGlowMesh = new THREE.Mesh(
@@ -493,6 +510,16 @@ export class PrologueHouse {
   /** Ground tremor: sets the lantern swinging. */
   shake(amount: number): void {
     this.swing = Math.max(this.swing, amount);
+  }
+
+  /** Terrain height in house-local units (0 = room floor). */
+  groundLocal(x: number, z: number): number {
+    return this.terrain.getTerrainHeight(this.origin.x + x, this.origin.z + z) - this.floorY;
+  }
+
+  /** Morning fill on the front of the house for the opening establishing shot. */
+  setPorchFill(intensity: number): void {
+    this.porchLight.intensity = intensity;
   }
 
   setDoorHighlight(visible: boolean): void {

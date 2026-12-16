@@ -121,6 +121,32 @@ export class BossRig {
     skin.bind(new THREE.Skeleton(this.bones));
   }
 
+  /**
+   * Scripted flight (story flyovers). `phase` is the wingbeat angle (sin > 0 = downstroke),
+   * `amp` 0 (glide, wings spread) to 1 (full beat). Head and tail follow with a lag and lean into `turn`.
+   */
+  flight(phase: number, amp: number, turn: number): void {
+    const beat = Math.sin(phase);
+    for (let i = 0; i < this.joints.length; i++) {
+      const j = this.joints[i], b = this.bones[i + 1], side = j.side;
+      switch (j.part) {
+        case 'wing':
+          // Wings sweep forward a little on the downstroke, fold back on the upstroke.
+          b.rotation.set(0, side * (0.22 * Math.cos(phase) * amp - 0.06),
+            side * (0.1 + (0.62 * beat) * amp + 0.06 * (1 - amp)));
+          break;
+        case 'head':
+          b.rotation.set(-0.08 * Math.sin(phase - 0.9) * amp + 0.05, turn * 0.45, -turn * 0.12);
+          break;
+        case 'tail':
+          b.rotation.set(0.1 * Math.sin(phase - 1.8) * amp, -turn * 0.6 + 0.12 * Math.sin(phase * 0.5 - 2.4), 0);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
   pose(pose: AnimPose, t: number, dt: number, speed: number): void {
     const moving = pose === 'walk' || pose === 'run' || speed > 0.6;
     const airborne = pose === 'fly' || pose === 'hover';

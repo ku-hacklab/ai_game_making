@@ -348,7 +348,7 @@ export class CutsceneDirector {
     const fov = fov0 + (fov1 - fov0) * alpha;
 
     const shouldSnap = forceSnap || (enteredNewKey && Boolean(k0.snap));
-    this.camera.setCutscenePose(_camPos, _camLook, shouldSnap, roll, fov);
+    this.camera.setCutscenePose(_camPos, _camLook, shouldSnap, roll, fov, true);
   }
 
   private evalFade(keys: readonly FadeKey[], t: number): void {
@@ -407,7 +407,7 @@ export class CutsceneDirector {
     const k0 = keys[idx];
     const k1 = keys[Math.min(keys.length - 1, idx + 1)];
     this.player.cutscenePose = k0.pose;
-    if (k0.pose === 'getting_up' || k0.pose === 'falling') {
+    if (k0.pose === 'getting_up' || k0.pose === 'falling' || k0.pose === 'bed_rise') {
       if (k0.progress !== undefined && k1 !== k0 && k1.pose === k0.pose && k1.progress !== undefined && k1.t > k0.t) {
         const a = Math.max(0, Math.min(1, (t - k0.t) / (k1.t - k0.t)));
         this.player.cutscenePoseProgress = k0.progress + (k1.progress - k0.progress) * a;

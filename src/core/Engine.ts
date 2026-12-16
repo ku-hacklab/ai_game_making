@@ -169,6 +169,11 @@ export class Engine {
     });
     try {
       await this.renderer.compileAsync(this.scene, this.camera);
+      // The composer draws the scene into a linear render target, which needs its own program
+      // variants (output colour space). Without this, anything first seen in-game compiles then.
+      this.renderer.setRenderTarget(this.composer.readBuffer);
+      await this.renderer.compileAsync(this.scene, this.camera);
+      this.renderer.setRenderTarget(null);
       this.scene.traverse((o) => {
         const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
         if (!mat) return;

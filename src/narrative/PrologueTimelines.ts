@@ -17,7 +17,11 @@ export interface ParentKey {
   talk?: boolean;
 }
 
-/** Scene 3 blocking: supper -> Father runs out -> Mother says goodbye in the doorway -> both face the dragon. */
+/**
+ * Scene 3 blocking: supper -> Father runs out to the training yard -> Mother says goodbye in the
+ * doorway and joins him. Every key is chosen so both stay visible through the doorway (shot C)
+ * and then through the window (shot D) without popping between shots.
+ */
 export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
   mother: [
     { t: 0.0, x: 2.15, z: 0.5, yaw: -Math.PI * 0.5 },
@@ -25,21 +29,22 @@ export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
     { t: 3.8, x: 2.15, z: 0.5, yaw: -Math.PI * 0.5 },
     { t: 5.6, x: 2.15, z: 0.5, yaw: -Math.PI * 0.75 },
     { t: 6.5, x: 1.95, z: -0.9, yaw: Math.PI },
-    { t: 7.8, x: 1.45, z: -2.75, yaw: -0.75 },
-    { t: 8.2, x: 1.45, z: -2.75, yaw: -0.75, talk: true },
-    { t: 10.5, x: 1.45, z: -2.75, yaw: -0.75 },
-    { t: 11.5, x: 1.1, z: -5.0, yaw: Math.PI },
-    { t: 12.7, x: -1.9, z: -7.4, yaw: Math.PI },
-    { t: 99, x: -1.9, z: -7.4, yaw: Math.PI },
+    { t: 7.8, x: 1.8, z: -2.75, yaw: -0.7 },
+    { t: 8.2, x: 1.8, z: -2.75, yaw: -0.7, talk: true },
+    { t: 10.4, x: 1.8, z: -2.75, yaw: -0.7 },
+    { t: 11.0, x: 1.35, z: -4.6, yaw: Math.PI },
+    { t: 12.3, x: 3.2, z: -8.4, yaw: Math.PI },
+    { t: 13.2, x: 4.4, z: -10.6, yaw: Math.PI * 0.94 },
+    { t: 99, x: 4.4, z: -10.6, yaw: Math.PI * 0.94 },
   ],
   father: [
     { t: 0.0, x: 0.75, z: -0.95, yaw: -0.5 },
     { t: 5.3, x: 0.75, z: -0.95, yaw: -0.5, talk: true },
     { t: 5.9, x: 0.75, z: -0.95, yaw: Math.PI * 0.85 },
     { t: 7.1, x: 1.5, z: -3.1, yaw: Math.PI },
-    { t: 8.3, x: 0.9, z: -6.4, yaw: Math.PI },
-    { t: 9.4, x: -0.4, z: -7.8, yaw: Math.PI },
-    { t: 99, x: -0.4, z: -7.8, yaw: Math.PI },
+    { t: 8.0, x: 1.8, z: -6.2, yaw: Math.PI },
+    { t: 9.2, x: 3.0, z: -11.2, yaw: Math.PI * 1.04 },
+    { t: 99, x: 3.0, z: -11.2, yaw: Math.PI * 1.04 },
   ],
 };
 
@@ -52,13 +57,15 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
   const oy = house.floorY;
   const oz = house.origin.z;
 
-  const bx = house.bedPos.x;
-  const by = house.bedPos.y;
   const bz = house.bedPos.z;
 
   const sx = house.bedStandPos.x;
   const sy = house.bedStandPos.y;
   const sz = house.bedStandPos.z;
+  // Bed-edge spot the boy sits on and stands up from
+  const rx = house.origin.x - 1.45;
+  const ry = house.floorY;
+  const rz = bz - 0.05;
 
   const wx = house.windowLookPos.x;
   const wy = house.windowLookPos.y;
@@ -76,19 +83,22 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
   // SCENE 1: MORNING (~13s) — the cottage from outside, then waking up inside
   // =========================================================================
   const w = 4.6; // seconds of exterior before the cut indoors
+  // House-local helpers: room space (floor = 0) and yard space (ground under the point)
+  const R = (x: number, y: number, z: number): [number, number, number] => [ox + x, oy + y, oz + z];
+  const Y = (x: number, y: number, z: number): [number, number, number] => [ox + x, oy + house.groundLocal(x, z) + y, oz + z];
   const scene1Wake: CutsceneTimeline = {
     id: 'scene1_wake',
     duration: w + 8.2,
     cameraKeys: [
-      // Establishing shot: drift across the yard towards the front of the house
-      { t: 0.0, pos: [ox + 6.4, dyOut + 1.5, oz - 14.5], lookAt: [ox - 0.6, dyOut + 3.1, oz], fov: 50, snap: true },
-      { t: w - 0.01, pos: [ox + 2.6, dyOut + 2.1, oz - 11.6], lookAt: [ox, dyOut + 2.9, oz], fov: 46 },
-      // Inside, beside the bed
-      { t: w, pos: [ox - 0.35, oy + 1.4, bz - 1.35], lookAt: [bx + 0.1, by + 0.1, bz + 0.15], fov: 50, snap: true },
-      { t: w + 3.0, pos: [ox - 0.15, oy + 1.5, bz - 1.5], lookAt: [bx + 0.15, by + 0.3, bz + 0.1], fov: 50 },
-      // Boy on his feet, the room opens up behind him
-      { t: w + 5.4, pos: [sx - 0.75, oy + 1.75, oz + 3.0], lookAt: [ox + 0.5, oy + 1.2, oz - 1.4], fov: 58 },
-      { t: w + 8.2, pos: [sx - 0.55, oy + 1.8, oz + 2.95], lookAt: [ox + 1.1, oy + 1.2, oz - 3.0], fov: 60 },
+      // Establishing shot from the sunny side of the yard: house, sky, smoke and Mother at work
+      { t: 0.0, pos: Y(10.8, 1.25, -12.6), lookAt: Y(-0.4, 3.9, -1.2), fov: 52, snap: true },
+      { t: w - 0.01, pos: Y(8.4, 1.45, -11.4), lookAt: Y(-0.6, 3.6, -0.8), fov: 49 },
+      // Inside: the boy asleep, held until he is on his feet
+      { t: w, pos: R(-0.05, 1.5, -0.8), lookAt: R(-1.95, 0.72, 1.65), fov: 54, snap: true },
+      { t: w + 5.15, pos: R(-0.3, 1.45, -0.55), lookAt: R(-1.6, 0.98, 1.5), fov: 54 },
+      // Cut: standing, Father calls from the yard
+      { t: w + 5.16, pos: R(1.05, 1.62, -1.85), lookAt: R(-1.15, 1.22, 1.35), fov: 52, snap: true },
+      { t: w + 8.2, pos: R(0.75, 1.58, -1.45), lookAt: R(-1.15, 1.25, 1.35), fov: 50 },
     ],
     fadeKeys: [
       { t: 0.0, opacity: 1.0, color: '#060508' },
@@ -110,19 +120,21 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: 0.0, value: 0.0 },
     ],
     heroPoseKeys: [
-      { t: 0.0, pose: 'lying', progress: 0 },
-      { t: w + 2.9, pose: 'getting_up', progress: 0 },
-      { t: w + 5.0, pose: 'getting_up', progress: 1 },
-      { t: w + 5.05, pose: 'standing', progress: 1 },
+      { t: 0.0, pose: 'bed_rise', progress: 0 },
+      { t: w + 1.9, pose: 'bed_rise', progress: 0 },
+      { t: w + 5.7, pose: 'bed_rise', progress: 1 },
+      { t: w + 5.75, pose: 'standing', progress: 1 },
     ],
+    // The root stays on the floor at the bed's edge; bed_rise moves the body from the mattress onto it
     heroMoveKeys: [
-      { t: 0.0, pos: [bx, by, bz], yaw: Math.PI },
-      { t: w + 3.5, pos: [bx, by, bz], yaw: Math.PI },
-      { t: w + 5.0, pos: [sx, sy, sz], yaw: Math.PI * 0.82 },
+      { t: 0.0, pos: [rx, ry, rz], yaw: Math.PI * 0.5 },
+      { t: w + 5.75, pos: [rx, ry, rz], yaw: Math.PI * 0.5 },
+      { t: w + 6.7, pos: [sx, sy, sz], yaw: Math.PI * 0.8, walkSpeed: 0.7 },
       { t: w + 8.2, pos: [sx, sy, sz], yaw: Math.PI * 0.8 },
     ],
     events: [
       { t: 0.0, kind: 'action', name: 'showVillageMorning' },
+      { t: w, kind: 'action', name: 'porchFillOff' },
       { t: 0.0, kind: 'muffle', active: false },
       { t: 0.1, kind: 'sfx', name: 'bird_chirp', intensity: 0.9, pitch: 1.0 },
       { t: 0.4, kind: 'music', state: 'PEACEFUL' },
@@ -131,7 +143,7 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: w, kind: 'action', name: 'setupMorningInterior' },
       { t: w + 1.6, kind: 'sfx', name: 'bird_chirp', intensity: 0.4, pitch: 1.05 },
       {
-        t: w + 4.8,
+        t: w + 5.3,
         kind: 'subtitle',
         speaker: 'Father',
         text: 'Wake up, son! Today I will teach you how to wield a weapon.',
@@ -149,23 +161,22 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
     id: 'scene3_dragon',
     duration: 24.4,
     cameraKeys: [
-      // Supper: slow push-in across the table with the hearth behind Mother
-      { t: 0.0, pos: [ox - 2.5, oy + 1.95, oz + 2.75], lookAt: [tx + 0.5, oy + 1.0, tz - 0.4], fov: 54, snap: true },
-      { t: 4.39, pos: [ox - 1.9, oy + 1.75, oz + 2.45], lookAt: [tx + 0.6, oy + 1.08, tz - 0.5], fov: 50 },
-      // Father bolts for the door
-      { t: 5.6, pos: [ox - 1.75, oy + 1.65, oz + 1.5], lookAt: [ox + 1.3, oy + 1.2, oz - 2.4], fov: 56, snap: true },
-      { t: 7.99, pos: [ox - 1.55, oy + 1.6, oz + 1.1], lookAt: [ox + 1.4, oy + 1.25, oz - 2.8], fov: 54 },
-      // Mother stops in the doorway to say goodbye
-      { t: 8.0, pos: [ox - 0.1, oy + 1.5, oz - 1.15], lookAt: [ox + 1.42, oy + 1.38, oz - 2.75], fov: 44, snap: true },
-      { t: 11.59, pos: [ox + 0.1, oy + 1.5, oz - 1.3], lookAt: [ox + 1.4, oy + 1.36, oz - 2.9], fov: 42 },
-      // Over the boy's shoulder at the window
-      { t: 11.6, pos: [wx + 0.55, oy + 1.8, wz + 1.7], lookAt: [ox - 1.3, oy + 1.9, oz - 12.0], fov: 60, snap: true },
-      { t: 14.4, pos: [wx + 0.3, oy + 1.72, wz + 0.9], lookAt: [ox - 0.5, oy + 2.3, oz - 14.0], fov: 60 },
-      { t: 17.2, pos: [wx + 0.3, oy + 1.7, wz + 0.75], lookAt: [ox - 0.2, oy + 1.9, oz - 11.0], fov: 64 },
-      // Blast: thrown to the floor
-      { t: 18.0, pos: [wx + 0.95, oy + 1.25, wz + 1.75], lookAt: [wx - 0.1, oy + 1.0, wz - 0.5], fov: 72, roll: 0.18 },
-      { t: 20.4, pos: [wx + 1.35, oy + 0.5, wz + 2.0], lookAt: [wx, oy + 0.45, wz - 1.2], fov: 64, roll: 0.44 },
-      { t: 24.4, pos: [wx + 1.4, oy + 0.44, wz + 2.05], lookAt: [wx, oy + 0.42, wz - 1.4], fov: 60, roll: 0.48 },
+      // A: supper, slow push-in across the table with the hearth behind Mother
+      { t: 0.0, pos: R(-2.5, 1.95, 2.75), lookAt: [tx + 0.5, oy + 1.0, tz - 0.4], fov: 54, snap: true },
+      { t: 5.59, pos: R(-1.85, 1.75, 2.4), lookAt: [tx + 0.6, oy + 1.08, tz - 0.5], fov: 50 },
+      // B: Father bolts for the door
+      { t: 5.6, pos: R(-1.75, 1.65, 1.5), lookAt: R(1.3, 1.2, -2.4), fov: 56, snap: true },
+      { t: 7.99, pos: R(-1.55, 1.6, 1.1), lookAt: R(1.4, 1.25, -2.8), fov: 54 },
+      // C: behind the boy; Mother in the doorway, Father beyond her in the yard
+      { t: 8.0, pos: R(-0.3, 1.72, 1.95), lookAt: R(0.85, 1.25, -3.0), fov: 50, snap: true },
+      { t: 11.59, pos: R(-0.25, 1.68, 1.65), lookAt: R(0.9, 1.2, -3.2), fov: 48 },
+      // D: from behind the boy at the window; parents in the yard, Ignis Rex over the village
+      { t: 11.6, pos: R(-2.95, 1.55, -0.1), lookAt: R(4.6, 2.4, -16.0), fov: 52, snap: true },
+      { t: 17.25, pos: R(-2.85, 1.5, -0.5), lookAt: R(4.9, 2.8, -16.0), fov: 50 },
+      // E: blast, thrown to the floor under the window
+      { t: 17.9, pos: R(-0.55, 0.95, -0.45), lookAt: R(-2.0, 1.35, -3.3), fov: 66, roll: 0.16 },
+      { t: 20.4, pos: R(-0.5, 0.44, -0.6), lookAt: R(-1.95, 1.3, -3.35), fov: 62, roll: 0.42 },
+      { t: 24.4, pos: R(-0.5, 0.42, -0.62), lookAt: R(-1.95, 1.28, -3.4), fov: 60, roll: 0.48 },
     ],
     fadeKeys: [
       { t: 0.0, opacity: 1.0, color: '#07060a' },
@@ -202,9 +213,9 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
       { t: 0.0, pos: [hx, ty, tz], yaw: Math.PI * 0.5 },
       { t: 5.2, pos: [hx, ty, tz], yaw: Math.PI * 0.5 },
       { t: 5.9, pos: [hx, ty, tz], yaw: Math.PI * 0.78 },
-      { t: 10.6, pos: [hx, ty, tz], yaw: Math.PI * 1.08, walkSpeed: 2.6 },
-      { t: 11.9, pos: [wx, wy, wz], yaw: Math.PI },
-      { t: 17.4, pos: [wx, wy, wz], yaw: Math.PI },
+      { t: 11.25, pos: [hx, ty, tz], yaw: Math.PI * 1.12, walkSpeed: 2.9 },
+      { t: 12.35, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },
+      { t: 17.4, pos: [wx, wy, wz], yaw: Math.PI * 0.96 },
       { t: 20.0, pos: [wx + 0.15, wy, wz + 0.7], yaw: Math.PI * 0.82 },
     ],
     events: [
@@ -244,7 +255,7 @@ export function buildPrologueTimelines(house: PrologueHouse): PrologueTimelineSe
         color: '#a8e6ff',
       },
       // Ignis Rex swoops past & the village burns
-      { t: 12.2, kind: 'action', name: 'dragonPass' },
+      { t: 11.6, kind: 'action', name: 'dragonPass' },
       { t: 12.4, kind: 'sfx', name: 'boss_roar', intensity: 1.2 },
       { t: 12.6, kind: 'trauma', amount: 0.55 },
       { t: 13.0, kind: 'action', name: 'igniteVillage' },
