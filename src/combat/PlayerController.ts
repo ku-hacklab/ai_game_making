@@ -19,21 +19,8 @@ import { createSlashRibbonMaterial } from '../shaders/SpellShaders';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
-export interface CombatTarget {
-  id: string;
-  position: THREE.Vector3;
-  height: number;
-  radius: number;
-  alive: boolean;
-  isBoss?: boolean;
-  takeDamage: (
-    dmg: number,
-    postureDmg: number,
-    knockbackDir: THREE.Vector3,
-    knockbackForce: number,
-    source: 'melee' | 'ice' | 'cleave' | 'phoenix' | 'parry_reflect' | 'crush',
-  ) => void;
-}
+export type { CombatTarget } from '../game/PlayerLike';
+import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
 
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
@@ -44,7 +31,7 @@ const _toEnemy = new THREE.Vector3();
  * Hero Physics, 3-Hit Melee Combo, Dodge-Dash (i-frames), Arcane Ward & Baseball Perfect Parry,
  * Lock-On Strafe, Seraphic Flight & Aerial Dash Surge, Style Rank (C->SSS) & Parents' Grace.
  */
-export class PlayerController {
+export class PlayerController implements StoryPlayer {
   readonly position = new THREE.Vector3(0, 4, 140);
   readonly velocity = new THREE.Vector3();
   readonly animator: ProceduralAnimator;
@@ -129,7 +116,7 @@ export class PlayerController {
   private inWater = false;
 
   // Callbacks to external combat/spell systems
-  onMeleeHitCallback?: (target: CombatTarget, comboIndex: number, isHeavy: boolean) => void;
+  onMeleeHitCallback?: (target: CombatTarget, comboIndex: number, isHeavy: boolean, damage: number) => void;
   onCastSpell?: (slot: 1 | 2 | 3) => void;
   onInteractPressed?: () => void;
   onAerialDash?: (pos: THREE.Vector3, dir: THREE.Vector3) => void;
@@ -781,7 +768,7 @@ export class PlayerController {
         bus.emit('combat:hitstop', { duration: frame.hitStop, timeScale: 0.08 });
         bus.emit('camera:trauma', { amount: this.comboStep === 2 ? 0.42 : 0.16 });
         bus.emit('audio:sfx', { name: this.weaponTier >= 2 ? 'hit_blade' : this.comboStep === 2 ? 'hit_heavy' : 'hit_wood' });
-        this.onMeleeHitCallback?.(t, this.comboStep, this.comboStep === 2);
+        this.onMeleeHitCallback?.(t, this.comboStep, this.comboStep === 2, dmg);
       }
 
       if (this.attackTimer >= frame.windup + frame.active) {

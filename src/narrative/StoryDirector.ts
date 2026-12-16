@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
-import type { PlayerController, CombatTarget } from '../combat/PlayerController';
+import type { StoryPlayer, CombatTarget } from '../game/PlayerLike';
 import type { CameraController } from '../combat/CameraController';
 import type { DualWispGuide } from '../entities/DualWispGuide';
 import type { VFXManager } from '../vfx/VFXManager';
@@ -40,7 +40,7 @@ export class StoryDirector {
   private readonly scene: THREE.Scene;
   private readonly assets: AssetManager;
   private readonly terrain: TerrainSystem;
-  private readonly player: PlayerController;
+  private readonly player: StoryPlayer;
   private readonly camera: CameraController;
   private readonly wisps: DualWispGuide;
   private readonly vfx: VFXManager;
@@ -92,7 +92,7 @@ export class StoryDirector {
     scene: THREE.Scene,
     assets: AssetManager,
     terrain: TerrainSystem,
-    player: PlayerController,
+    player: StoryPlayer,
     camera: CameraController,
     wisps: DualWispGuide,
     vfx: VFXManager,

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPELL_CONFIG } from './CombatConstants';
-import type { PlayerController } from './PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import type { EnemyBase } from '../entities/EnemyBase';
 import type { Engine } from '../core/Engine';
 import type { TerrainSystem } from '../world/TerrainSystem';
@@ -70,7 +70,7 @@ export class TimeReverseSystem {
     unscaledDt: number,
     holdingRewind: boolean,
     canRewind: boolean,
-    player: PlayerController,
+    player: PlayerLike,
     bosses: readonly EnemyBase[],
     engine: Engine,
     terrain: TerrainSystem,

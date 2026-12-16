@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPELL_CONFIG } from './CombatConstants';
-import type { PlayerController } from './PlayerController';
+import type { PlayerLike } from '../game/PlayerLike';
 import type { Engine } from '../core/Engine';
 import type { InputManager, SliceLineScreen } from '../core/InputManager';
 import type { AudioEngine } from '../audio/AudioEngine';
@@ -248,7 +248,7 @@ export class SpellSystem {
     }
   }
 
-  castSlot(slot: 1 | 2 | 3, player: PlayerController, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
+  castSlot(slot: 1 | 2 | 3, player: PlayerLike, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
     if (slot === 1) this.castGlacialSovereign(player);
     else if (slot === 2) this.beginDimensionCleaveFocus(player);
     else if (slot === 3) this.castPhoenixInferno(player);
@@ -259,7 +259,7 @@ export class SpellSystem {
   // ===========================================================================
   // [1] GLACIAL SOVEREIGN — 8m + 12m Runes, Hyper-Velocity Lance, 22 Ice Spires (3.5-8.5m!)
   // ===========================================================================
-  private castGlacialSovereign(player: PlayerController): void {
+  private castGlacialSovereign(player: PlayerLike): void {
     const cfg = SPELL_CONFIG.ice;
     if (this.iceCd > 0 || !player.spendAether(cfg.aether)) return;
     this.iceCd = cfg.cooldown;
@@ -300,7 +300,7 @@ export class SpellSystem {
     });
   }
 
-  private detonateGlacialLance(lance: GlacialLance, player: PlayerController, enemies: readonly EnemyBase[]): void {
+  private detonateGlacialLance(lance: GlacialLance, player: PlayerLike, enemies: readonly EnemyBase[]): void {
     const cfg = SPELL_CONFIG.ice;
     const impactPos = lance.target;
 
@@ -371,7 +371,7 @@ export class SpellSystem {
   // ===========================================================================
   // [2] DIMENSION CLEAVE — FULL ANIME "SAKUGA" REALITY SLICING
   // ===========================================================================
-  beginDimensionCleaveFocus(player: PlayerController): void {
+  beginDimensionCleaveFocus(player: PlayerLike): void {
     const cfg = SPELL_CONFIG.cleave;
     if (this.cleaveFocusActive) return;
     if (this.cleaveCd > 0 || !player.spendAether(cfg.aether)) return;
@@ -389,7 +389,7 @@ export class SpellSystem {
 
   executeDimensionCleave(
     lines: SliceLineScreen[],
-    player: PlayerController,
+    player: PlayerLike,
     enemies: readonly EnemyBase[],
     enemyMgr: EnemyManager,
   ): void {
@@ -519,7 +519,7 @@ export class SpellSystem {
   // ===========================================================================
   // [3] PHOENIX INFERNO — 16m Sky Portal + 14m Multi-Segment Fire Phoenix + 18m Flame Pillars!
   // ===========================================================================
-  private castPhoenixInferno(player: PlayerController): void {
+  private castPhoenixInferno(player: PlayerLike): void {
     const cfg = SPELL_CONFIG.phoenix;
     if (this.phoenixCd > 0 || !player.spendAether(cfg.aether)) return;
     this.phoenixCd = cfg.cooldown;
@@ -611,7 +611,7 @@ export class SpellSystem {
     this.runeRings.push({ mesh, mat, age: 0, maxAge: duration, spin, targetScale: diameter });
   }
 
-  update(dt: number, unscaledDt: number, elapsed: number, player: PlayerController, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
+  update(dt: number, unscaledDt: number, elapsed: number, player: PlayerLike, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
     this.iceMat.uniforms.uTime.value = elapsed;
     this.flameMat.uniforms.uTime.value = elapsed;
 

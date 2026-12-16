@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AssetKey } from '../core/AssetManifest';
 import type { AssetManager } from '../core/AssetManager';
-import type { CombatTarget, PlayerController } from '../combat/PlayerController';
+import type { CombatTarget, PlayerLike } from '../game/PlayerLike';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
 import { ProceduralAnimator } from './ProceduralAnimator';
@@ -291,7 +291,7 @@ export class EnemyBase implements CombatTarget {
     });
   }
 
-  update(dt: number, player: PlayerController, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
+  update(dt: number, player: PlayerLike, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
     if (!this.alive) {
       if (this.stateTimer > 0) {
         this.stateTimer -= dt;
@@ -471,7 +471,7 @@ export class EnemyBase implements CombatTarget {
     }
   }
 
-  private executeMobAttack(player: PlayerController): void {
+  private executeMobAttack(player: PlayerLike): void {
     this.state = 'ATTACK';
     this.stateTimer = 0.28;
     this.animator.setPose('lunge', 0.32);
