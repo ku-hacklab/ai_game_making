@@ -284,9 +284,11 @@ export class HeroRig {
       this.pose(arm, lerp(0.04 + pump, lead ? 0.82 : -0.75, this.air), 0,
         -side * (1.37 - 0.035 * breath - this.air * (0.62 - rise * 0.32)));
       const flex = 0.18 + move * (0.27 + 0.56 * run - stroke * 0.21);
-      this.pose(elbow, side * 0.65, -side * lerp(flex, 0.7, this.air), 0, 'YXZ');
+      // Both thumbs point along +Y in the bind mesh. Twist about +X on
+      // both sides so they face forward, mirroring only the elbow bend.
+      this.pose(elbow, 0.65, -side * lerp(flex, 0.7, this.air), 0, 'YXZ');
       const follow = side * Math.sin(tau * this.cycle - 0.65) * stride;
-      this.pose(wrist, side * (0.83 + 0.13 * follow), side * (0.06 + 0.15 * follow),
+      this.pose(wrist, 0.83 + 0.13 * follow, side * (0.06 + 0.15 * follow),
         side * (0.06 - 0.09 * follow), 'YZX');
     }
   }

@@ -1,0 +1,4 @@
+Codex personal | 16 Dec 2026 | sanitized transcript
+User: now all move ment is good but the right hand is flip a wrong way
+Codex: Compared hand geometry and Chrome close-ups. Both thumbs follow local +Y. Mirroring the X twist reversed the right thumb and exposed the palm. Corrected right forearm and wrist twist only, preserving the left pose, elbow bend, swing and controller.
+Verification: npm run build passed. Used Chrome via existing playwright-core to inspect idle, walk at 4 m/s and run at 7 m/s. Both thumbs now face forward at idle, with mirrored wrist directions. A thin mesh seam remains visible at extreme close-up. No browser errors observed. Removed temporary harness and screenshots.
