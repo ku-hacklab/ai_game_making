@@ -77,8 +77,8 @@ export const ASSET_MANIFEST: Record<AssetKey, AssetSpec> = {
   prop_wardrobe: { key: 'prop_wardrobe', category: 'character', glbPath: './models/prop_wardrobe.glb', targetSize: 2.3, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: true, priority: 1 },
 
   // Evolving Weapons (4/4 discovered .glb)
-  wpn_0_club: { key: 'wpn_0_club', category: 'weapon', glbPath: './models/wpn_0_club.glb', targetSize: 1.15, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 1 },
-  wpn_1_frost_club: { key: 'wpn_1_frost_club', category: 'weapon', glbPath: './models/wpn_1_frost_club.glb', targetSize: 1.35, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 2 },
+  wpn_0_club: { key: 'wpn_0_club', category: 'weapon', glbPath: './models/wpn_0_club.glb', targetSize: 0.92, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 1 },
+  wpn_1_frost_club: { key: 'wpn_1_frost_club', category: 'weapon', glbPath: './models/wpn_1_frost_club.glb', targetSize: 1.05, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 2 },
   wpn_2_rift_blade: { key: 'wpn_2_rift_blade', category: 'weapon', glbPath: './models/wpn_2_rift_blade.glb', targetSize: 1.55, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 2 },
   wpn_3_solar_greatsword: { key: 'wpn_3_solar_greatsword', category: 'weapon', glbPath: './models/wpn_3_solar_greatsword.glb', targetSize: 1.85, normalizeAxis: 'y', castShadow: true, receiveShadow: false, applyWorldMorph: false, priority: 2 },
 

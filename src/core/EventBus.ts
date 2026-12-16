@@ -42,6 +42,10 @@ export interface EventMap {
       | 'aerial_dash'
       | 'boss_roar'
       | 'wing_thump'
+      | 'apocalypse_charge'
+      | 'apocalypse_beam'
+      | 'beam_clash'
+      | 'judgment_drop'
       | 'boss_intro_drum'
       | 'soul_absorb'
       | 'time_reverse_tick'
@@ -81,6 +85,7 @@ export interface EventMap {
 
   // Spells & Post-FX
   'vfx:impactFrame': { blackoutMs: number; invertMs: number; bloomBoost?: number };
+  'vfx:radialShock': { position: THREE.Vector3; strength: number; duration: number };
   'vfx:cleaveSplit': { lines: Array<[number, number, number, number]>; amount: number; duration: number };
   'vfx:waterDrops': { intensity: number };
   'vfx:comboBanner': { title: string; subtitle: string; color: string };
@@ -95,6 +100,8 @@ export interface EventMap {
   'story:subtitle': { speaker?: string; text: string; duration: number; color?: string };
   'story:letterbox': { active: boolean };
   'story:skipProgress': { visible: boolean; progress: number };
+  /** Radial HOLD ring (e.g. HOLD [T] to rewind). */
+  'story:holdProgress': { visible: boolean; progress: number; label?: string; key?: string };
   'story:prompt': { visible: boolean; key?: string; text?: string; highlight?: boolean };
   'story:objective': { text: string };
   'story:zoneChanged': { zoneId: number; name: string };

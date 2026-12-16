@@ -73,6 +73,25 @@ export class StoryOverlay {
       'background:rgba(10,8,14,0.84);border:1px solid rgba(229,185,104,0.45);' +
       'font-family:var(--font-serif);font-size:13px;letter-spacing:0.12em;color:#ffe09e;pointer-events:none;z-index:36;';
     this.layer.appendChild(this.lootToastEl);
+    // Radial HOLD ring (HOLD [T] TO REWIND THE WORLD)
+    const hold = document.createElement('div');
+    hold.style.cssText = 'position:fixed;left:50%;top:62%;translate:-50% -50%;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:40;' +
+      'font-family:var(--font-serif);letter-spacing:0.18em;font-size:12px;color:#ffe9b0;text-shadow:0 0 8px #52e5ff;';
+    hold.innerHTML = `<svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="4"/>
+      <circle class="hr" cx="37" cy="37" r="31" fill="none" stroke="url(#hrg)" stroke-width="4" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8" transform="rotate(-90 37 37)"/>
+      <defs><linearGradient id="hrg"><stop offset="0" stop-color="#ffd56b"/><stop offset="1" stop-color="#52e5ff"/></linearGradient></defs>
+      <text x="37" y="43" text-anchor="middle" fill="#fff3d0" font-size="16" font-family="serif">T</text></svg><span></span>`;
+    root.appendChild(hold);
+    const holdArc = hold.querySelector<SVGCircleElement>('.hr')!;
+    const holdLabel = hold.querySelector('span')!;
+    const holdKey = hold.querySelector('text')!;
+    bus.on('story:holdProgress', ({ visible, progress, label, key }) => {
+      const k = key ?? 'T';
+      if (holdKey.textContent !== k) holdKey.textContent = k;
+      hold.style.display = visible ? 'flex' : 'none';
+      holdArc.style.strokeDashoffset = String(194.8 * (1 - Math.max(0, Math.min(1, progress))));
+      if (label !== undefined && holdLabel.textContent !== label) holdLabel.textContent = label;
+    });
     const skipFill = this.skip.querySelector('em')!;
     bus.on('story:skipProgress', ({ visible, progress }) => {
       this.skip.classList.toggle('shown', visible);

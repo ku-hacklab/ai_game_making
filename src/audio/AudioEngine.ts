@@ -638,6 +638,28 @@ export class AudioEngine {
         this.playNoise(0.28, 'highpass', 1400, 1.0, 0.34 * vol);
         this.playTone(320, 'sine', 0.01, 0.26, 0.28 * vol, this.sfxGain, 1800, 720);
         break;
+      case 'apocalypse_charge':
+        // Terrifying rising turbine/roar 45Hz -> 140Hz over ~3s
+        this.playTone(45, 'sawtooth', 1.2, 2.2, 0.42 * vol, this.sfxGain, 420, 140);
+        this.playTone(67.5, 'sawtooth', 1.4, 2.0, 0.26 * vol, this.sfxGain, 600, 210);
+        this.playNoise(3.0, 'bandpass', 260, 0.9, 0.3 * vol);
+        break;
+      case 'apocalypse_beam':
+        this.playTone(55, 'sawtooth', 0.02, 2.6, 0.5 * vol, this.sfxGain, 380, 38);
+        this.playNoise(2.8, 'lowpass', 900, 0.6, 0.5 * vol);
+        this.playNoise(1.2, 'highpass', 3200, 0.8, 0.22 * vol);
+        break;
+      case 'beam_clash':
+        this.playNoise(2.4, 'bandpass', 1800, 0.7, 0.42 * vol);
+        this.playTone(880, 'triangle', 0.01, 1.4, 0.16 * vol, this.sfxGain, 5000, 660);
+        this.playTone(1318.5, 'sine', 0.01, 1.8, 0.14 * vol, this.sfxGain, 6000, 1174.7);
+        break;
+      case 'judgment_drop':
+        // 30Hz sub-bass drop + soaring D-Lydian choir chord
+        this.playTone(30, 'sine', 0.01, 2.8, 0.7 * vol, this.sfxGain, 200, 26);
+        this.playNoise(1.4, 'lowpass', 500, 0.7, 0.45 * vol);
+        for (const f of D_LYDIAN_CHORD) this.playTone(f, 'triangle', 0.35, 3.4, 0.07 * vol, this.sfxGain, 3200, f);
+        break;
       case 'wing_thump':
         // Heavy dragon downstroke: sub-bass air push + low rushing whoosh
         this.playTone(62, 'sine', 0.01, 0.42, 0.5 * vol, this.sfxGain, 240, 34);

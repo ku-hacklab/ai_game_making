@@ -66,6 +66,9 @@ export interface StoryPlayer extends PlayerLike {
   cutsceneWalkSpeed: number;
   /** 0..1 reunion-hug layer over the locked cutscene pose. */
   cutsceneHug: number;
+  /** Outro: force wings flared (0..1) / hide wings entirely. */
+  cutsceneWingFlare: number;
+  hideWings: boolean;
   /** Clamp box while inside the prologue house, null outdoors. */
   interiorBounds: {
     minX: number; maxX: number; minZ: number; maxZ: number; floorY: number;

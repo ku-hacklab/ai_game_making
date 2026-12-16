@@ -57,9 +57,9 @@ const FLAME_FRAG = /* glsl */ `
     float core = exp(-(p.x * p.x * 9.0 + (p.y + 0.2) * (p.y + 0.2) * 5.0));
     float halo = exp(-dot(p, p) * 2.6) * 0.18;
     vec3 col = mix(uOuter, uCore, clamp(core * 1.3 + (1.0 - h) * 0.35, 0.0, 1.0));
-    vec3 c = col * a * 1.5 + uCore * core * 1.2 + uOuter * halo;
-    c = mix(c, uFlareCol * (a + core * 1.5 + halo * 2.0) * 1.8, clamp(uFlare, 0.0, 1.0) * 0.75);
-    gl_FragColor = vec4(min(c * uIntensity, vec3(6.0)), 1.0);
+    vec3 c = col * a * 1.15 + uCore * core * 0.85 + uOuter * halo;
+    c = mix(c, uFlareCol * (a + core * 0.9 + halo * 0.7) * 0.92, clamp(uFlare, 0.0, 1.0) * 0.65);
+    gl_FragColor = vec4(min(c * uIntensity, vec3(2.2)), 1.0);
   }
 `;
 
@@ -76,7 +76,7 @@ const STAR_FRAG = /* glsl */ `
     float diag = (exp(-abs(q.x) * 60.0) * exp(-abs(q.y) * 6.0) + exp(-abs(q.y) * 60.0) * exp(-abs(q.x) * 6.0)) * 0.45;
     float s = ray + diag + exp(-r * 7.0) * 1.2;
     s *= 1.0 - smoothstep(0.8, 1.0, r);
-    gl_FragColor = vec4(min(uColor * s * uIntensity, vec3(8.0)), 1.0);
+    gl_FragColor = vec4(min(uColor * s * uIntensity, vec3(2.4)), 1.0);
   }
 `;
 
@@ -337,16 +337,16 @@ export class DualWispGuide {
       flare = Math.min(1, this.flareTimer / 0.12) * (this.flareKind === 'CRIMSON' ? 0.6 + 0.4 * Math.sin(this.time * 40) : 1);
     }
     fu.uFlare.value = wu.uFlare.value = flare;
-    const pulse = this.flareKind === 'CRIMSON' ? 0.35 : 0.6;
+    const pulse = this.flareKind === 'CRIMSON' ? 0.16 : 0.24;
     this.placeFlame(1 + flare * pulse, flare);
     const su = (this.star.material as THREE.ShaderMaterial).uniforms;
     if (this.star.visible) {
       const p = 1 - this.flareTimer / 0.45;
-      su.uIntensity.value = flare * 2.2;
-      su.uScale.value = 0.5 + Math.min(1, p * 4) * 1.7;
+      su.uIntensity.value = flare * 0.68;
+      su.uScale.value = 0.32 + Math.min(1, p * 4) * 0.65;
       if (this.flareTimer <= 0) this.star.visible = false;
     }
-    this.pointLight.intensity = 1.2 + flare * 3.5;
+    this.pointLight.intensity = 0.65 + flare * 0.95;
     this.pointLight.color.setHex(flare > 0.05 ? FLARE_HEX[this.flareKind] : 0xffdca0);
     this.updateMotes(dt, 1);
 

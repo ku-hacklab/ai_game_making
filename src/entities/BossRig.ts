@@ -77,7 +77,17 @@ export class BossRig {
   private prevBeat = 0;
   /** Per-instance dragon vertex-skinning uniforms (Ignis Rex only). */
   readonly dragon: { uFlap: { value: number }; uAmp: { value: number }; uTime: { value: number };
-    uRage: { value: number }; uTurn: { value: number } } | null = null;
+    uRage: { value: number }; uTurn: { value: number }; uDeathAgony: { value: number };
+    uJawOpen: { value: number }; uCoreOverload: { value: number }; uDissolve: { value: number } } | null = null;
+  /** Outro overrides (0..1): death throes, jaw/neck pull-back inhale, chest overload, golden disintegration. */
+  setOutro(agony: number, jaw: number, core: number, dissolve: number): void {
+    const d = this.dragon;
+    if (!d) return;
+    d.uDeathAgony.value = agony;
+    d.uJawOpen.value = jaw;
+    d.uCoreOverload.value = core;
+    d.uDissolve.value = dissolve;
+  }
   /** Fired once per wing downstroke (air-thump audio / dust). */
   onDownstroke?: () => void;
 
@@ -219,13 +229,15 @@ export class BossRig {
  * widen and blaze during windups/roars. Coordinates are raw GLB space (facing +Z, ~1 unit).
  */
 function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']> {
-  const u = { uFlap: { value: 0 }, uAmp: { value: 0 }, uTime: { value: 0 }, uRage: { value: 0 }, uTurn: { value: 0 } };
+  const u = { uFlap: { value: 0 }, uAmp: { value: 0 }, uTime: { value: 0 }, uRage: { value: 0 }, uTurn: { value: 0 },
+    uDeathAgony: { value: 0 }, uJawOpen: { value: 0 }, uCoreOverload: { value: 0 }, uDissolve: { value: 0 } };
   mat.customProgramCacheKey = () => 'ignis-dragon-skin';
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         uniform float uFlap; uniform float uAmp; uniform float uTime; uniform float uRage; uniform float uTurn;
+        uniform float uDeathAgony; uniform float uJawOpen;
         varying vec3 vDragonLocal;`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         {
@@ -243,22 +255,35 @@ function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']>
           float wave = sin(uTime * 2.3 - position.z * 9.0);
           transformed.x += tailW * wave * 0.07 * (-position.z) * 2.5 + neckW * (sin(uTime * 1.5 + position.z * 6.0) * 0.012 + uTurn * 0.07 * position.z * 3.0);
           transformed.y += tailW * sin(uTime * 1.7 - position.z * 6.0) * 0.02;
-          // Neck pulls back before breath / roar
-          transformed.z -= neckW * uRage * 0.05;
-          transformed.y += neckW * uRage * 0.025;
+          // Neck pulls back before breath / roar (and the desperation inhale)
+          float pull = max(uRage, uJawOpen);
+          transformed.z -= neckW * pull * 0.07;
+          transformed.y += neckW * pull * 0.04;
+          // Death throes: wings spasm out of sync and drag asymmetrically on the stones
+          float sideK = position.x > 0.0 ? 1.0 : 0.45;
+          transformed.y += wingW * span * (sin(uTime * 13.0 + sign(position.x) * 1.7) * 0.35 - 0.9 * sideK) * uDeathAgony;
+          transformed.x += tailW * sin(uTime * 9.0 - position.z * 14.0) * 0.05 * uDeathAgony;
         }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; uniform float uRage;
-        varying vec3 vDragonLocal;`)
+        uniform float uTime; uniform float uRage; uniform float uCoreOverload; uniform float uDissolve;
+        varying vec3 vDragonLocal;
+        float dgH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec3 q = vDragonLocal * vec3(38.0, 44.0, 36.0);
           float crack = abs(sin(q.x + sin(q.y * 0.7 + q.z * 0.5) * 2.2) * sin(q.z * 0.8 + sin(q.x * 0.6) * 1.8));
-          float fissure = pow(1.0 - crack, 10.0 - uRage * 5.0);
           float chest = smoothstep(0.2, 0.0, abs(vDragonLocal.x)) * smoothstep(0.05, 0.3, vDragonLocal.z) * smoothstep(0.2, 0.42, vDragonLocal.y);
           float flick = 0.7 + 0.3 * sin(uTime * 6.0 + q.x * 0.3) * sin(uTime * 3.7 + q.z * 0.2);
-          totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * fissure * flick * (0.35 + uRage * 1.8 + chest * (0.6 + uRage * 3.0));
+          float rage = max(uRage, uCoreOverload);
+          float fiss = pow(1.0 - crack, max(10.0 - rage * 4.0, 5.0));
+          totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * fiss * flick * (0.35 + rage * 1.8 + chest * (0.6 + rage * 2.0 + uCoreOverload * 4.0));
+          // Golden disintegration: cells burn away from the edges with a hot gold rim
+          if (uDissolve > 0.001) {
+            float n = dgH(floor(vDragonLocal * 55.0)) * 0.7 + (vDragonLocal.y * 0.6 + 0.2) * 0.3;
+            if (n < uDissolve) discard;
+            totalEmissiveRadiance += vec3(1.0, 0.82, 0.4) * smoothstep(uDissolve + 0.1, uDissolve, n) * 6.0;
+          }
         }`);
   };
   mat.needsUpdate = true;

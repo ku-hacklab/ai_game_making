@@ -129,11 +129,9 @@ export function injectWorldMorph(
         float wgD = (distFromWaveE - uRebirthRadius) * 0.14;
         waveGlowE = exp(-(wgD * wgD));
       }
-      float emberPulse = 0.5 + 0.5 * sin(uTime * 3.1 + vMorphWorldPos.x * 1.4 + vMorphWorldPos.z * 1.1);
-      float emberCrack = smoothstep(0.68, 0.96, sin(vMorphWorldPos.x * 2.1) * cos(vMorphWorldPos.z * 2.3) * 0.5 + 0.5);
-      totalEmissiveRadiance += vec3(1.15, 0.32, 0.06) * emberCrack * emberPulse * localMorphE * ${charEmber.toFixed(3)};
       totalEmissiveRadiance += mix(vec3(0.25, 0.88, 1.25), vec3(1.35, 0.96, 0.35), 0.5) * waveGlowE * 1.8;`,
     );
+    void charEmber;
   };
   material.needsUpdate = true;
 }

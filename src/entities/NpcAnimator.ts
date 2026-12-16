@@ -21,6 +21,7 @@ export class NpcAnimator {
   shieldBlend = 0;
   shieldStrain = 0;
   private spiritMat: THREE.MeshBasicMaterial | null = null;
+  private readonly spiritU = { uSpTime: { value: 0 }, uSpCrack: { value: 0 }, uSpDissolve: { value: 0 } };
   private readonly savedMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 
   constructor(readonly model: Npc, preloaded: THREE.Object3D) {
@@ -81,13 +82,47 @@ export class NpcAnimator {
     this.character.play(next === 'idle' ? undefined : next);
   }
 
-  /** Swap to (or back from) a luminous additive spirit body for the sacrifice cutscene. */
+  /** Swap to (or back from) a luminous rim-lit spirit body (Outro sacrifice): Fresnel rim glow,
+   * light-cracks spidering across the form and a noise dissolve into motes. */
   setSpirit(on: boolean, hex = 0xffd76a): void {
     if (on) {
       if (!this.spiritMat) {
-        this.spiritMat = new THREE.MeshBasicMaterial({
+        const mat = new THREE.MeshBasicMaterial({
           color: hex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false,
         });
+        const u = this.spiritU;
+        mat.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, u);
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vSpN; varying vec3 vSpV; varying vec3 vSpL;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+              vec3 spN = vec3(0.0, 0.0, 1.0);
+              #ifdef USE_SKINNING
+                spN = objectNormal;
+              #endif
+              vSpN = normalize(normalMatrix * spN);
+              vSpV = normalize(-mvPosition.xyz);
+              vSpL = position;`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+              uniform float uSpTime; uniform float uSpCrack; uniform float uSpDissolve;
+              varying vec3 vSpN; varying vec3 vSpV; varying vec3 vSpL;
+              float spH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+            .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+              {
+                float rim = pow(max(1.0 - abs(dot(normalize(vSpN), normalize(vSpV))), 0.0001), 2.4);
+                vec3 q = vSpL * 60.0;
+                float n = spH(floor(q * 0.5));
+                if (n < uSpDissolve) discard;
+                float edge = smoothstep(uSpDissolve + 0.08, uSpDissolve, n) * step(0.001, uSpDissolve);
+                float c = abs(sin(q.x * 0.7 + sin(q.y * 0.5) * 3.0) * sin(q.y * 0.6 + sin(q.z * 0.5) * 3.0));
+                float crack = pow(max(1.0 - c, 0.0001), 16.0) * uSpCrack;
+                float flow = 0.75 + 0.25 * sin(vSpL.y * 9.0 - uSpTime * 3.0);
+                gl_FragColor.rgb = diffuseColor.rgb * (0.22 * flow + rim * 1.7) + vec3(1.0, 0.96, 0.85) * (crack * 2.2 + edge * 2.5);
+                gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 6.0);
+              }`);
+        };
+        this.spiritMat = mat;
       }
       this.spiritMat.color.setHex(hex);
       this.root.traverse((o) => {
@@ -103,6 +138,13 @@ export class NpcAnimator {
       }
       this.savedMats.clear();
     }
+  }
+
+  /** Spirit body FX: crack 0..1 light fractures, dissolve 0..1 breaks the form into motes. */
+  setSpiritFx(crack: number, dissolve: number, time: number): void {
+    this.spiritU.uSpCrack.value = crack;
+    this.spiritU.uSpDissolve.value = dissolve;
+    this.spiritU.uSpTime.value = time;
   }
 
   setWeaponVisible(v: boolean): void {

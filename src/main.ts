@@ -20,6 +20,7 @@ import { TimeReverseSystem } from './combat/TimeReverseSystem';
 import { DualWispGuide } from './entities/DualWispGuide';
 import { EnemyBase } from './entities/EnemyBase';
 import { EnemyManager } from './entities/EnemyManager';
+import { BossRig } from './entities/BossRig';
 import { BossFrostfang } from './entities/BossFrostfang';
 import { BossMantis } from './entities/BossMantis';
 import { BossPhoenix } from './entities/BossPhoenix';
@@ -389,6 +390,11 @@ async function bootstrap(): Promise<void> {
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);
   };
+  {
+    const limbs = (bossIgnisRex.animator as { limbs?: unknown }).limbs;
+    story.setOutroDragon(bossIgnisRex.animator.root, limbs instanceof BossRig ? limbs : null);
+  }
+  bus.on('vfx:radialShock', ({ position, strength, duration }) => engine.triggerRadialShockwave(position, strength, duration));
   story.onDragonAsh = () => {
     bossIgnisRex.animator.root.visible = false;
   };
@@ -517,7 +523,14 @@ async function bootstrap(): Promise<void> {
     story.onMeleeHitTarget(target.id, comboIdx);
     const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
     const wpnCol = player.currentWeapon.trailColor;
-    vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
+    const isClub = player.weaponTier <= 1;
+    if (isClub) {
+      // Restrained grounded club impact: small subtle sparks/dust, NO oversized rings/blackout/scorch decals
+      const clubSparkCol = player.weaponTier === 1 ? 0xb8e8ff : 0xeadbc8;
+      vfx.spawnSparks(hitPos, clubSparkCol, isHeavy ? 8 : 4, isHeavy ? 9 : 6, 0.55, 0.26, -15);
+    } else {
+      vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
+    }
     // Check frozen crystal shatter on melee strike!
     if (target instanceof EnemyBase && target.isFrozen) {
       target.frozenTimer = 0;
@@ -527,12 +540,17 @@ async function bootstrap(): Promise<void> {
       bus.emit('audio:sfx', { name: 'ice_shatter' });
     }
     if (isHeavy) {
-      vfx.triggerImpact('LIGHT', player.position);
-      vfx.spawnRing(player.position, wpnCol, 0.8, 12.5, 0.44);
-      vfx.spawnClouds(player.position, 0xd8c8b0, 14, 8, 1.0, 3.2, 0.75, 1.5);
-      vfx.spawnScorchDecal(player.position, 1.35, 8.0);
-      vfx.flashSpellLight(hitPos, wpnCol, 22, 34, 0.35);
-      interactivity.affectArea(player.position, 5.2, 'TOPLE', player.position);
+      if (isClub) {
+        vfx.spawnClouds(player.position, 0xd8c8b0, 4, 4.5, 0.6, 1.5, 0.45, 1.2);
+        interactivity.affectArea(player.position, 4.2, 'TOPLE', player.position);
+      } else {
+        vfx.triggerImpact('LIGHT', player.position);
+        vfx.spawnRing(player.position, wpnCol, 0.8, 12.5, 0.44);
+        vfx.spawnClouds(player.position, 0xd8c8b0, 14, 8, 1.0, 3.2, 0.75, 1.5);
+        vfx.spawnScorchDecal(player.position, 1.35, 8.0);
+        vfx.flashSpellLight(hitPos, wpnCol, 22, 34, 0.35);
+        interactivity.affectArea(player.position, 5.2, 'TOPLE', player.position);
+      }
     }
   };
 
@@ -763,6 +781,9 @@ async function bootstrap(): Promise<void> {
       }
 
       if (!player.inspectMode) {
+        if (story.stage === 'OUTRO_JUDGMENT_READY' && (input.consumeBuffer('interact') || input.consumeBuffer('attack'))) {
+          story.judgmentPressed = true;
+        }
         story.update(dt, unscaledDt, holdingRewind, input.keys.has('Space'));
       }
       const activeZone = atmosphere.currentZoneId;
@@ -805,7 +826,7 @@ async function bootstrap(): Promise<void> {
       bossFrostfang.animator.root.visible = !bossFrostfang.defeated && activeZone === 1;
       bossMantis.animator.root.visible = !bossMantis.defeated && activeZone === 2;
       bossPhoenix.animator.root.visible = !bossPhoenix.defeated && !bossPhoenix.eggActive && activeZone === 3;
-      bossIgnisRex.animator.root.visible = !story.dragonAshed && (activeZone === 4 || story.stage === 'OUTRO_SACRIFICE');
+      bossIgnisRex.animator.root.visible = !story.dragonAshed && (activeZone === 4 || story.stage.startsWith('OUTRO_'));
 
       spells.update(dt, unscaledDt, elapsed, player, allEnemies, enemyMgr);
       slicer.update(dt, elapsed);

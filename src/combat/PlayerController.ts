@@ -109,6 +109,9 @@ export class PlayerController implements StoryPlayer {
   cutsceneWalkSpeed = 0;
   /** 0..1 reunion-hug layer applied over the locked cutscene pose (Outro Beat 6). */
   cutsceneHug = 0;
+  /** Outro: force wings flared (0..1) / hide them (they fade into motes). */
+  cutsceneWingFlare = 0;
+  hideWings = false;
   /** Camera pitch (CameraController.pitch) so flight climbs/dives where the player looks. */
   camPitch = 0.24;
   private flightBank = 0;
@@ -861,8 +864,11 @@ export class PlayerController implements StoryPlayer {
 
     if (this.attackPhase === 'WINDUP' && this.attackTimer >= frame.windup) {
       this.attackPhase = 'ACTIVE';
-      this.slashArcTimer = 0.22;
-      this.slashArcMesh.rotation.y = this.activeSwingStage === 2 ? 1.2 : -1.2;
+      // Only magical blades (Tier 2+) emit the sweeping plasma slash ribbon; clubs stay grounded!
+      if (this.weaponTier >= 2) {
+        this.slashArcTimer = 0.22;
+        this.slashArcMesh.rotation.y = this.activeSwingStage === 2 ? 1.2 : -1.2;
+      }
       // Forward combat lunge
       this.velocity.x += Math.sin(this.yaw) * frame.lungeSpeed;
       this.velocity.z += Math.cos(this.yaw) * frame.lungeSpeed;
@@ -1205,9 +1211,9 @@ export class PlayerController implements StoryPlayer {
 
     // Seraphic Wings: fold on ground, hover beats, deep climb strokes, dive tuck, dash flare + wingtip ribbons
     if (this.wingGroup && this.wings) {
-      this.wingGroup.visible = this.unlockedFlight;
+      this.wingGroup.visible = this.unlockedFlight && !this.hideWings;
       if (this.wingGroup.visible) {
-        const dash = this.aerialDashTimer > 0 ? this.aerialDashTimer / PLAYER_PHYSICS.aerialDashDuration : 0;
+        const dash = Math.max(this.cutsceneWingFlare, this.aerialDashTimer > 0 ? this.aerialDashTimer / PLAYER_PHYSICS.aerialDashDuration : 0);
         const hs = Math.hypot(this.velocity.x, this.velocity.z);
         this.wings.update(dt, { flying: this.flying, speed: Math.min(1, hs / 24), vy: this.velocity.y, dash });
         if (this.flying && (dash > 0.05 || hs > 20) && this.fx) {

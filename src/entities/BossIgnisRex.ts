@@ -128,7 +128,7 @@ export class BossIgnisRex extends EnemyBase {
     this.coreGlow.visible = false;
     this.animator.root.add(this.coreGlow);
 
-    this.magmaLight = new THREE.PointLight(0xff4216, 4.0, 52, 1.3);
+    this.magmaLight = new THREE.PointLight(0xff4216, 2.0, 42, 1.5);
     this.magmaLight.castShadow = false;
     this.magmaLight.position.set(0, 7.5, 0);
     this.animator.root.add(this.magmaLight);
@@ -296,7 +296,7 @@ export class BossIgnisRex extends EnemyBase {
     // Phase 3 Transition (< 20% HP — World-Ender Desperation)
     if (this.phase === 2 && this.hp <= this.maxHp * 0.2) {
       this.phase = 3;
-      this.magmaLight.intensity = 7.0;
+      this.magmaLight.intensity = 3.6;
       this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 6, 0)), 0xfffae0, 50, 16, 1.2, 0.9, 2);
       bus.emit('audio:sfx', { name: 'boss_roar', pitch: 0.88 });
       bus.emit('story:subtitle', {
