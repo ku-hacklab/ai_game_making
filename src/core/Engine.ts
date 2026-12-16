@@ -10,8 +10,8 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
-  readonly sun = new THREE.DirectionalLight(0xffd79a, 2.4);
-  private readonly clock = new THREE.Clock();
+  readonly sun = new THREE.DirectionalLight(0xfff4e0, 2.8);
+  private readonly clock = new THREE.Timer();
   private readonly fpsEl: HTMLElement;
   private updaters: Array<(dt: number, t: number) => void> = [];
   private dprStep = 0;
@@ -30,16 +30,18 @@ export class Engine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    this.scene.background = new THREE.Color(0x87b8e6);
-    this.scene.fog = new THREE.FogExp2(0xbcd4e6, 0.006);
-    this.scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x3a2a1a, 0.7));
+    this.scene.background = new THREE.Color(0x9ed0f5);
+    this.scene.fog = new THREE.Fog(0x9ed0f5, 16, 50);
+    this.scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a8a80, 0.95));
 
     this.sun.position.set(30, 50, 20);
     this.sun.castShadow = true; // the ONLY shadow caster (never PointLights)
-    this.sun.shadow.camera.left = -35;
-    this.sun.shadow.camera.right = 35;
-    this.sun.shadow.camera.top = 35;
-    this.sun.shadow.camera.bottom = -35;
+    this.sun.shadow.camera.left = -16;
+    this.sun.shadow.camera.right = 16;
+    this.sun.shadow.camera.top = 16;
+    this.sun.shadow.camera.bottom = -16;
+    this.sun.shadow.bias = -0.00015;
+    this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 140;
     this.scene.add(this.sun, this.sun.target);
@@ -66,6 +68,13 @@ export class Engine {
     this.sun.shadow.map = null;
   }
 
+  debugInfo?: () => string;
+
+  followSun(position: THREE.Vector3): void {
+    this.sun.target.position.copy(position);
+    this.sun.position.set(30, 50, 20).add(position);
+  }
+
   /** Register a per-frame callback. */
   onUpdate(fn: (dt: number, t: number) => void): void {
     this.updaters.push(fn);
@@ -89,11 +98,13 @@ export class Engine {
     this.applyDpr();
     const loop = () => {
       requestAnimationFrame(loop);
-      const dt = Math.min(this.clock.getDelta(), 0.05);
-      const t = this.clock.elapsedTime;
+      this.clock.update();
+      const elapsed = this.clock.getDelta();
+      const dt = Math.min(elapsed, 0.1);
+      const t = this.clock.getElapsed();
       for (const fn of this.updaters) fn(dt, t);
       this.renderer.render(this.scene, this.camera);
-      this.measure(dt);
+      this.measure(elapsed);
     };
     loop();
   }
@@ -132,7 +143,7 @@ export class Engine {
       const i = this.renderer.info.render;
       this.fpsEl.textContent =
         `FPS ${this.fps.toFixed(0)}\ndraws ${i.calls}\ntris ${i.triangles}\n` +
-        `DPR ${this.renderer.getPixelRatio().toFixed(2)}`;
+        `DPR ${this.renderer.getPixelRatio().toFixed(2)}\n` + (this.debugInfo?.() ?? '');
     }
   }
 }
