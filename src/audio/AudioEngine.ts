@@ -466,6 +466,18 @@ export class AudioEngine {
         this.playTone(587.33 * pitch, 'sine', 0.02, 1.1, 0.22 * vol, this.sfxGain, 5500, 880 * pitch);
         this.playTone(880 * pitch, 'triangle', 0.06, 1.25, 0.18 * vol, this.sfxGain, 6000, 1318.5 * pitch);
         break;
+      case 'ui_rank_up':
+        this.playTone(440, 'triangle', 0.015, 0.45, 0.28 * vol, this.sfxGain, 5000, 659.25);
+        this.playTone(587.33, 'sine', 0.08, 0.65, 0.26 * vol, this.sfxGain, 6000, 880);
+        this.playTone(880, 'triangle', 0.14, 0.75, 0.22 * vol, this.sfxGain, 7000, 1174.66);
+        break;
+      case 'ui_confirm':
+        this.playTone(660, 'sine', 0.008, 0.18, 0.2 * vol, this.sfxGain, 4500, 990);
+        break;
+      case 'ui_save':
+        this.playTone(523.25, 'triangle', 0.015, 0.45, 0.24 * vol, this.sfxGain, 4500, 783.99);
+        this.playTone(783.99, 'sine', 0.07, 0.55, 0.2 * vol, this.sfxGain, 5500, 1046.5);
+        break;
       default:
         this.playTone(680, 'sine', 0.005, 0.08, 0.14 * vol, this.sfxGain, 3200);
         break;

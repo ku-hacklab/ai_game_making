@@ -18,6 +18,8 @@ export type AssetKey =
   | 'boss_phoenix_egg'
   | 'boss_ignis_rex'
   // Fodder Mobs
+  | 'mob_shadow'
+  | 'mob_ice_brute'
   | 'mob_ice_crawler'
   | 'mob_rift_beetle'
   | 'mob_cinder_gargoyle'
@@ -87,7 +89,9 @@ export const ASSET_MANIFEST: Record<AssetKey, AssetSpec> = {
   boss_phoenix_egg: { key: 'boss_phoenix_egg', category: 'boss', glbPath: './models/boss_phoenix_egg.glb', targetSize: 3.5, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 2 },
   boss_ignis_rex: { key: 'boss_ignis_rex', category: 'boss', glbPath: './models/boss_ignis_rex.glb', targetSize: 14.0, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 1 },
 
-  // Fodder Mobs (4/4 discovered .glb)
+  // Fodder Mobs (6/6 discovered .glb)
+  mob_shadow: { key: 'mob_shadow', category: 'mob', glbPath: './models/Shadow Creature.glb', targetSize: 1.45, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 1 },
+  mob_ice_brute: { key: 'mob_ice_brute', category: 'mob', glbPath: './models/Ice Creature.glb', targetSize: 2.35, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 1 },
   mob_ice_crawler: { key: 'mob_ice_crawler', category: 'mob', glbPath: './models/mob_ice_crawler.glb', targetSize: 1.3, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 2 },
   mob_rift_beetle: { key: 'mob_rift_beetle', category: 'mob', glbPath: './models/mob_rift_beetle.glb', targetSize: 1.7, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 2 },
   mob_cinder_gargoyle: { key: 'mob_cinder_gargoyle', category: 'mob', glbPath: './models/mob_cinder_gargoyle.glb', targetSize: 2.4, normalizeAxis: 'y', castShadow: true, receiveShadow: true, applyWorldMorph: false, priority: 2 },

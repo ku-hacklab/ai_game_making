@@ -3,6 +3,7 @@ import { EnemyBase } from './EnemyBase';
 import type { AssetManager } from '../core/AssetManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import type { VFXManager } from '../vfx/VFXManager';
+import type { CombatTarget } from '../combat/PlayerController';
 import type { PlayerLike } from '../game/PlayerLike';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
@@ -13,6 +14,8 @@ interface SolarObeliskConstruct {
   beam: THREE.Mesh;
   pos: THREE.Vector3;
   alive: boolean;
+  hitsLeft: number;
+  target: CombatTarget;
 }
 
 /**
@@ -129,21 +132,14 @@ export class BossPhoenix extends EnemyBase {
     }
   }
 
-  /** Called by [2] Dimension Cleave to slice Tri-Obelisk Prison constructs cleanly in half! */
-  sliceNearbyObelisks(center: THREE.Vector3, radius: number): number {
-    let sliced = 0;
-    for (const ob of this.obelisks) {
-      if (!ob.alive) continue;
-      if (ob.pos.distanceTo(center) < radius + 4.5) {
-        ob.alive = false;
-        ob.root.visible = false;
-        ob.beam.visible = false;
-        this.vfx.spawnBurst(ob.pos.clone().add(new THREE.Vector3(0, 4, 0)), 0x26f7ff, 26, 12, 0.75, 0.7, -14);
-        sliced++;
-      }
-    }
-    if (sliced > 0 && this.obelisks.every((o) => !o.alive)) {
-      // All 3 Obelisks bisected -> Crash Phoenix to the ground stunned for 5s!
+  private shatterObelisk(ob: SolarObeliskConstruct): void {
+    if (!ob.alive) return;
+    ob.alive = false;
+    ob.target.alive = false;
+    ob.root.visible = false;
+    ob.beam.visible = false;
+    this.vfx.spawnBurst(ob.pos.clone().add(new THREE.Vector3(0, 4, 0)), 0x26f7ff, 26, 12, 0.75, 0.7, -14);
+    if (this.obelisks.every((o) => !o.alive)) {
       this.clearObelisks();
       this.state = 'STAGGERED';
       this.stateTimer = 5.0;
@@ -157,6 +153,26 @@ export class BossPhoenix extends EnemyBase {
         subtitle: 'ASHEN PHOENIX GROUNDED FOR 5 SECONDS',
         color: '#26f7ff',
       });
+    }
+  }
+
+  getObeliskTargets(): CombatTarget[] {
+    const out: CombatTarget[] = [];
+    for (let i = 0; i < this.obelisks.length; i++) {
+      if (this.obelisks[i].alive) out.push(this.obelisks[i].target);
+    }
+    return out;
+  }
+
+  /** Called by [2] Dimension Cleave to slice Tri-Obelisk Prison constructs cleanly in half! */
+  sliceNearbyObelisks(center: THREE.Vector3, radius: number): number {
+    let sliced = 0;
+    for (const ob of this.obelisks) {
+      if (!ob.alive) continue;
+      if (ob.pos.distanceTo(center) < radius + 4.5) {
+        this.shatterObelisk(ob);
+        sliced++;
+      }
     }
     return sliced;
   }
@@ -205,11 +221,35 @@ export class BossPhoenix extends EnemyBase {
       beam.rotation.y = a + Math.PI / 3;
       this.scene.add(beam);
 
-      this.obelisks.push({ root: ob, beam, pos: new THREE.Vector3(ox, oy, oz), alive: true });
+      const pos = new THREE.Vector3(ox, oy, oz);
+      const entry: SolarObeliskConstruct = {
+        root: ob,
+        beam,
+        pos,
+        alive: true,
+        hitsLeft: 3,
+        target: null as unknown as CombatTarget,
+      };
+      entry.target = {
+        id: `phoenix_obelisk_${i}`,
+        position: pos,
+        height: 6.5,
+        radius: 1.5,
+        alive: true,
+        takeDamage: (dmg, postureDmg) => {
+          if (!entry.alive) return;
+          // 3 normal hits OR 1 heavy combo finisher breaks an obelisk even without [2] Cleave!
+          entry.hitsLeft -= postureDmg >= 20 || dmg >= 55 ? 3 : 1;
+          this.vfx.spawnSparks(pos, 0x26f7ff, 18, 12, 0.9, 0.4, -10);
+          bus.emit('audio:sfx', { name: 'hit_heavy', intensity: 0.7 });
+          if (entry.hitsLeft <= 0) this.shatterObelisk(entry);
+        },
+      };
+      this.obelisks.push(entry);
     }
     bus.emit('story:subtitle', {
       speaker: 'Dual-Wisp',
-      text: 'Tri-Obelisk Prison (CYAN)! Use [2] Dimension Cleave to slice all 3 Solar Obelisks and crash the Phoenix!',
+      text: 'Tri-Obelisk Prison! Break all 3 Solar Obelisks with melee strikes or [2] Dimension Cleave to crash the Phoenix!',
       duration: 5.0,
       color: '#26f7ff',
     });

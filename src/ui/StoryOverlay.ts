@@ -17,7 +17,12 @@ export class StoryOverlay {
   private readonly slice: SVGSVGElement;
   private readonly fade = document.createElement('div');
   private readonly skip = document.createElement('div');
-  private readonly timers = [0, 0, 0, 0];
+  private readonly xpWrap = document.createElement('div');
+  private readonly xpLevelEl = document.createElement('span');
+  private readonly xpTextEl = document.createElement('span');
+  private readonly xpFillEl = document.createElement('div');
+  private readonly lootToastEl = document.createElement('div');
+  private readonly timers = [0, 0, 0, 0, 0];
   onToggleInspectClick?: () => void;
 
   constructor(root: HTMLElement) {
@@ -43,6 +48,31 @@ export class StoryOverlay {
     this.skip.className = 'so-skip';
     this.skip.innerHTML = '<span>Hold <kbd>Space</kbd> to skip</span><i><em></em></i>';
     this.layer.appendChild(this.skip);
+
+    // Compact XP & Level bar (bottom-left above vitals)
+    this.xpWrap.style.cssText =
+      'position:fixed;bottom:14px;left:22px;width:236px;padding:6px 10px;border-radius:3px;' +
+      'background:rgba(10,8,14,0.72);border:1px solid rgba(229,185,104,0.34);pointer-events:none;display:none;z-index:32;';
+    const xpRow = document.createElement('div');
+    xpRow.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;letter-spacing:0.12em;color:#f2e2c4;margin-bottom:4px;';
+    this.xpLevelEl.style.cssText = 'font-family:var(--font-serif);color:#ffe09e;font-weight:700;';
+    this.xpLevelEl.textContent = 'LV 1';
+    this.xpTextEl.style.cssText = 'color:#cbbba0;font-size:10px;';
+    this.xpTextEl.textContent = '0 / 40 XP';
+    xpRow.append(this.xpLevelEl, this.xpTextEl);
+    const xpTrack = document.createElement('div');
+    xpTrack.style.cssText = 'height:5px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden;';
+    this.xpFillEl.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg,#e5b968,#52e5ff);transition:width 0.25s ease;';
+    xpTrack.appendChild(this.xpFillEl);
+    this.xpWrap.append(xpRow, xpTrack);
+    this.layer.appendChild(this.xpWrap);
+
+    // Right-side Loot Pickup Toast
+    this.lootToastEl.style.cssText =
+      'position:fixed;right:24px;top:46%;padding:8px 16px;border-radius:3px;opacity:0;transition:opacity 0.3s ease;' +
+      'background:rgba(10,8,14,0.84);border:1px solid rgba(229,185,104,0.45);' +
+      'font-family:var(--font-serif);font-size:13px;letter-spacing:0.12em;color:#ffe09e;pointer-events:none;z-index:36;';
+    this.layer.appendChild(this.lootToastEl);
     const skipFill = this.skip.querySelector('em')!;
     bus.on('story:skipProgress', ({ visible, progress }) => {
       this.skip.classList.toggle('shown', visible);
@@ -93,6 +123,45 @@ export class StoryOverlay {
       this.banner.children[1].textContent = subtitle;
       show(this.banner, 3, 2.1);
     });
+
+    bus.on('player:xp', ({ level, xp, nextLevelXp }) => {
+      this.xpLevelEl.textContent = `LV ${level}`;
+      if (level >= 10) {
+        this.xpTextEl.textContent = 'MAX LEVEL';
+        this.xpFillEl.style.width = '100%';
+      } else {
+        this.xpTextEl.textContent = `${xp} / ${nextLevelXp} XP`;
+        const floors = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080];
+        const floor = floors[Math.max(0, level - 1)] ?? 0;
+        const pct = Math.max(0, Math.min(100, ((xp - floor) / Math.max(1, nextLevelXp - floor)) * 100));
+        this.xpFillEl.style.width = `${pct.toFixed(1)}%`;
+      }
+    });
+
+    bus.on('player:levelUp', ({ level }) => {
+      this.banner.innerHTML = '<b></b><span></span>';
+      (this.banner.children[0] as HTMLElement).style.color = '#ffe09e';
+      this.banner.children[0].textContent = `LEVEL ${level}`;
+      this.banner.children[1].textContent = '+10 MAX HP · +5% DAMAGE · HEALTH RESTORED';
+      show(this.banner, 3, 1.8);
+    });
+
+    bus.on('loot:picked', ({ itemId, amount }) => {
+      const labels: Record<string, string> = {
+        flask: `+${amount} Ember Flask`,
+        whetstone: `+${amount} Whetstone`,
+        charm: 'Ash Charm (+10 Stamina)',
+        soul_orb: `+${amount} XP`,
+        ember_shard: 'Ember Shard (+10% HP)',
+      };
+      this.lootToastEl.textContent = labels[itemId] ?? `+${amount} ${itemId}`;
+      this.lootToastEl.style.opacity = '1';
+      this.timers[4] = 2.4;
+    });
+  }
+
+  setXpBarVisible(visible: boolean): void {
+    this.xpWrap.style.display = visible ? 'block' : 'none';
   }
 
   private loading = false;
@@ -164,6 +233,10 @@ export class StoryOverlay {
       if (this.timers[i] <= 0) continue;
       this.timers[i] -= dt;
       if (this.timers[i] <= 0) els[i].classList.remove('shown');
+    }
+    if (this.timers[4] > 0) {
+      this.timers[4] -= dt;
+      if (this.timers[4] <= 0) this.lootToastEl.style.opacity = '0';
     }
   }
 }

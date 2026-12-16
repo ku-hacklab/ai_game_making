@@ -49,6 +49,8 @@ export class PlayerController implements StoryPlayer {
   // Resources
   difficulty: Difficulty = 'EMBERBOUND';
   bossesDefeated = 0;
+  level = 1;
+  levelDamageMult = 1.0;
   maxHp = 120;
   hp = 120;
   maxStamina = 100;
@@ -127,6 +129,7 @@ export class PlayerController implements StoryPlayer {
   onMeleeHitCallback?: (target: CombatTarget, comboIndex: number, isHeavy: boolean, damage: number) => void;
   onCastSpell?: (slot: 1 | 2 | 3) => void;
   onInteractPressed?: () => void;
+  onConsumeFlask?: () => boolean;
   onAerialDash?: (pos: THREE.Vector3, dir: THREE.Vector3) => void;
   onWaterStep?: (pos: THREE.Vector3, isFlyingWake: boolean) => void;
 
@@ -307,18 +310,16 @@ export class PlayerController implements StoryPlayer {
 
   recomputeStats(refill = false): void {
     const cfg = DIFFICULTY_TABLE[this.difficulty];
-    this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss;
-    this.maxFlasks = cfg.baseFlasks + this.bossesDefeated;
+    this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss + 10 * (this.level - 1);
+    this.maxFlasks = Math.min(5, cfg.baseFlasks + this.bossesDefeated);
     this.maxStamina = cfg.maxStamina + this.bonusMaxStamina;
     this.maxAether = cfg.maxAether;
     if (refill) {
       this.hp = this.maxHp;
-      this.flasks = this.maxFlasks;
       this.stamina = this.maxStamina;
       this.aether = Math.max(this.aether, 50);
     } else {
       this.hp = Math.min(this.hp, this.maxHp);
-      this.flasks = Math.min(this.flasks, this.maxFlasks);
     }
   }
 
@@ -602,12 +603,14 @@ export class PlayerController implements StoryPlayer {
       this.onInteractPressed?.();
     }
 
-    // Handle Ember Flask [Q]
-    if (input.consumeBuffer('flask') && this.flasks > 0 && this.hp < this.maxHp) {
-      this.flasks--;
-      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * cfg.flaskHealRatio));
-      this.animator.triggerHitFlash(0xffb44c, 0.25);
-      bus.emit('audio:sfx', { name: 'flask' });
+    // Handle Ember Flask [Q] (single source of truth via Inventory when wired!)
+    if (input.consumeBuffer('flask') && this.hp < this.maxHp) {
+      const consumed = this.onConsumeFlask ? this.onConsumeFlask() : (this.flasks > 0 ? (--this.flasks, true) : false);
+      if (consumed) {
+        this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * cfg.flaskHealRatio));
+        this.animator.triggerHitFlash(0xffb44c, 0.25);
+        bus.emit('audio:sfx', { name: 'flask' });
+      }
     }
 
     // Handle Spells [1][2][3]
@@ -775,7 +778,7 @@ export class PlayerController implements StoryPlayer {
           if (dot < Math.cos(wpn.arcRad * 0.55) && dist > t.radius + 0.8) continue;
         }
         this.hitThisSwing.add(t.id);
-        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier);
+        const dmg = Math.round(wpn.baseDamage * frame.damageMult * this.damageMultiplier * this.levelDamageMult);
         t.takeDamage(dmg, frame.postureDamage, _toEnemy, frame.knockback, 'melee');
         const cfg = DIFFICULTY_TABLE[this.difficulty];
         this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerHit);

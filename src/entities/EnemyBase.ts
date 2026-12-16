@@ -9,6 +9,7 @@ import { BossRig } from './BossRig';
 import { MobAnimator, isMobKind, type EnemyAnimator } from './MobAnimator';
 import { bus, type TelegraphColor } from '../core/EventBus';
 import type { ProjectileKind, ProjectileSpawnRequest } from '../combat/ProjectileSystem';
+import { computeLevelGapScaling, ZONE_LEVELS } from '../game/Progression';
 
 export type EnemyState =
   | 'IDLE'
@@ -55,6 +56,16 @@ export class EnemyBase implements CombatTarget {
   baseDamage: number;
   alive = true;
   isBoss = false;
+  level = 1;
+  baseXp = 12;
+  elite = false;
+  isRoamer = false;
+  deadTime = 0;
+  emergeTimer = 0;
+  private readonly baseMaxHp: number;
+  private readonly baseAttackDmg: number;
+  private currentPlayerLevel = 1;
+  private eliteHaloMesh: THREE.Mesh;
 
   state: EnemyState = 'IDLE';
   stateTimer = 0;
@@ -107,6 +118,9 @@ export class EnemyBase implements CombatTarget {
       height: number;
       isAerial?: boolean;
       isBoss?: boolean;
+      level?: number;
+      baseXp?: number;
+      isRoamer?: boolean;
     },
   ) {
     this.scene = scene;
@@ -116,6 +130,8 @@ export class EnemyBase implements CombatTarget {
     this.zoneId = cfg.zoneId;
     this.position.copy(cfg.pos);
     this.homePos.copy(cfg.pos);
+    this.baseMaxHp = cfg.maxHp;
+    this.baseAttackDmg = cfg.damage;
     this.maxHp = cfg.maxHp;
     this.hp = cfg.maxHp;
     this.maxPosture = cfg.maxPosture;
@@ -125,6 +141,9 @@ export class EnemyBase implements CombatTarget {
     this.height = cfg.height;
     this.isAerial = cfg.isAerial ?? false;
     this.isBoss = cfg.isBoss ?? false;
+    this.level = cfg.level ?? ZONE_LEVELS[Math.max(0, Math.min(ZONE_LEVELS.length - 1, cfg.zoneId))] ?? 1;
+    this.baseXp = cfg.baseXp ?? 12;
+    this.isRoamer = cfg.isRoamer ?? false;
 
     if (isMobKind(cfg.assetKey)) {
       this.animator = new MobAnimator(cfg.assetKey);
@@ -197,6 +216,66 @@ export class EnemyBase implements CombatTarget {
     this.hpBarBg.position.y = this.height + 0.55;
     this.hpBarBg.visible = !this.isBoss;
     this.animator.root.add(this.hpBarBg);
+
+    // Elite crimson ground aura ring (shown only when elite = true)
+    const eGeo = new THREE.RingGeometry(this.radius * 0.9, this.radius * 1.35, 20);
+    eGeo.rotateX(-Math.PI / 2);
+    this.eliteHaloMesh = new THREE.Mesh(
+      eGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xff2838,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.eliteHaloMesh.position.y = 0.08;
+    this.eliteHaloMesh.visible = false;
+    this.animator.root.add(this.eliteHaloMesh);
+  }
+
+  /** Re-initializes a pooled roamer or elite enemy at a fresh world position with 0.8s ground emerge. */
+  spawnAsRoamer(pos: THREE.Vector3, level: number, elite: boolean): void {
+    this.level = level;
+    this.elite = elite;
+    this.maxHp = elite ? this.baseMaxHp * 2 : this.baseMaxHp;
+    this.baseDamage = elite ? Math.round(this.baseAttackDmg * 1.2) : this.baseAttackDmg;
+    this.hp = this.maxHp;
+    this.posture = 0;
+    this.frozenTimer = 0;
+    this.burnTimer = 0;
+    this.deadTime = 0;
+    this.emergeTimer = 0.8;
+    this.alive = true;
+    this.state = 'IDLE';
+    this.homePos.copy(pos);
+    this.position.copy(pos);
+    this.velocity.set(0, 0, 0);
+    this.animator.setFrozen(false);
+    this.animator.root.scale.setScalar(elite ? 1.25 : 1.0);
+    this.animator.root.visible = true;
+    this.eliteHaloMesh.visible = elite;
+    this.icePrisonMesh.visible = false;
+    this.castOrbMesh.visible = false;
+    this.telegraphRing.visible = false;
+    this.hpBarBg.visible = true;
+    this.vfx.spawnClouds(pos, 0x3b3330, 8, 3.2, 0.5, 1.8, 0.75, 1.4);
+  }
+
+  despawnRoamer(): void {
+    this.alive = false;
+    this.elite = false;
+    this.state = 'DEAD';
+    this.stateTimer = 0;
+    this.emergeTimer = 0;
+    this.animator.root.visible = false;
+    this.eliteHaloMesh.visible = false;
+    this.icePrisonMesh.visible = false;
+    this.castOrbMesh.visible = false;
+    this.telegraphRing.visible = false;
+    this.hpBarBg.visible = false;
   }
 
   get isFrozen(): boolean {
@@ -244,9 +323,10 @@ export class EnemyBase implements CombatTarget {
     knockbackForce: number,
     source: 'melee' | 'ice' | 'cleave' | 'phoenix' | 'parry_reflect' | 'crush',
   ): void {
-    if (!this.alive) return;
+    if (!this.alive || this.emergeTimer > 0) return;
     const staggerMult = this.state === 'STAGGERED' ? 1.45 : 1.0;
-    const finalDmg = Math.max(1, Math.round(dmg * staggerMult));
+    const gapMult = computeLevelGapScaling(this.currentPlayerLevel, this.level).damageDealtMult;
+    const finalDmg = Math.max(1, Math.round(dmg * staggerMult * gapMult));
     this.hp = Math.max(0, this.hp - finalDmg);
     this.animator.triggerHitFlash(source === 'ice' ? 0x7fd4ff : source === 'cleave' ? 0x38e8ff : 0xffddaa, 0.16);
     this.vfx.spawnBurst(
@@ -275,13 +355,26 @@ export class EnemyBase implements CombatTarget {
     this.alive = false;
     this.state = 'DEAD';
     this.stateTimer = 2.4;
+    this.deadTime = 0;
     this.icePrisonMesh.visible = false;
     this.telegraphRing.visible = false;
     this.castOrbMesh.visible = false;
+    this.eliteHaloMesh.visible = false;
     this.hpBarBg.visible = false;
     this.animator.setFrozen(false);
     this.animator.setPose('dead', 0.7);
     this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0)), 0xff8c42, 18, 8, 0.55, 0.7, -8);
+    if (!this.isBoss) {
+      bus.emit('enemy:killed', {
+        id: this.id,
+        assetKey: this.assetKey,
+        zoneId: this.zoneId,
+        level: this.level,
+        baseXp: this.baseXp,
+        elite: this.elite,
+        position: this.position.clone(),
+      });
+    }
     if (wasCleaved) this.onDeathSliceable?.(this);
   }
 
@@ -291,6 +384,8 @@ export class EnemyBase implements CombatTarget {
     this.posture = 0;
     this.frozenTimer = 0;
     this.burnTimer = 0;
+    this.deadTime = 0;
+    this.emergeTimer = 0;
     this.state = 'IDLE';
     this.position.copy(this.homePos);
     this.velocity.set(0, 0, 0);
@@ -363,8 +458,17 @@ export class EnemyBase implements CombatTarget {
     });
   }
 
-  update(dt: number, player: PlayerLike, terrain: TerrainSystem, cameraPos: THREE.Vector3): void {
+  update(
+    dt: number,
+    player: PlayerLike,
+    terrain: TerrainSystem,
+    cameraPos: THREE.Vector3,
+    playerLevel = 1,
+    canAttackNow = true,
+  ): void {
+    this.currentPlayerLevel = playerLevel;
     if (!this.alive) {
+      this.deadTime += dt;
       if (this.stateTimer > 0) {
         this.stateTimer -= dt;
         this.animator.update(dt, 0, 0);
@@ -372,6 +476,16 @@ export class EnemyBase implements CombatTarget {
           this.animator.root.visible = false;
         }
       }
+      return;
+    }
+
+    // 0.8s ground emerge animation for newly spawned roamers (invulnerable & non-attacking)
+    if (this.emergeTimer > 0) {
+      this.emergeTimer = Math.max(0, this.emergeTimer - dt);
+      const t = 1 - this.emergeTimer / 0.8;
+      const gY = terrain.getTerrainHeight(this.position.x, this.position.z);
+      this.animator.root.position.set(this.position.x, gY - (1 - t) * this.height * 0.85, this.position.z);
+      this.animator.update(dt, 0, 0);
       return;
     }
 
@@ -410,6 +524,10 @@ export class EnemyBase implements CombatTarget {
       const ratio = Math.max(0.001, this.hp / Math.max(1, this.maxHp));
       this.hpBarFill.scale.x = ratio;
       this.hpBarFill.position.x = -(1 - ratio) * 0.67;
+      // Color-code HP bar by level difference (white/crimson = normal, orange = +1..2, bright danger red = +3+)
+      const gap = this.level - this.currentPlayerLevel;
+      const fillMat = this.hpBarFill.material as THREE.MeshBasicMaterial;
+      fillMat.color.setHex(gap >= 3 ? 0xff1e2d : gap >= 1 ? 0xff8c2a : 0xe63946);
     }
 
     const prevYaw = this.yaw;
@@ -474,14 +592,15 @@ export class EnemyBase implements CombatTarget {
           this.velocity.x += (_dir.x * moveSpd - this.velocity.x) * Math.min(1, dt * 8);
           this.velocity.z += (_dir.z * moveSpd - this.velocity.z) * Math.min(1, dt * 8);
           this.animator.setPose(this.isAerial ? 'fly' : 'run', 0.4);
-        } else if (this.attackCooldown <= 0) {
+        } else if (this.attackCooldown <= 0 && canAttackNow) {
           this.chooseMobAttack(dist);
         } else {
           this.state = 'STRAFE';
           this.stateTimer = 0.7;
         }
-        // Ranged skill casting if player kites at medium distance
+        // Ranged skill casting if player kites at medium distance (mob_shadow & mob_ice_brute are melee-only)
         if (
+          canAttackNow &&
           dist > 6.5 &&
           dist < 19 &&
           this.attackCooldown <= 0 &&
@@ -648,7 +767,11 @@ export class EnemyBase implements CombatTarget {
   }
 
   private chooseMobAttack(dist: number): void {
-    if (this.assetKey === 'mob_rift_beetle' && dist > 2.2 && Math.random() < 0.45) {
+    if (this.assetKey === 'mob_shadow') {
+      this.beginTelegraph('GOLD', 0.36, 'MELEE');
+    } else if (this.assetKey === 'mob_ice_brute') {
+      this.beginTelegraph(Math.random() < 0.72 ? 'CRIMSON' : 'GOLD', 0.62, 'CHARGE');
+    } else if (this.assetKey === 'mob_rift_beetle' && dist > 2.2 && Math.random() < 0.45) {
       this.beginTelegraph('CRIMSON', 0.52, 'CHARGE');
     } else if (this.assetKey === 'mob_cinder_gargoyle' && Math.random() < 0.45) {
       this.beginSkillCast('CYAN', 0.62);
@@ -706,7 +829,8 @@ export class EnemyBase implements CombatTarget {
 
     const dist = this.position.distanceTo(player.position);
     if (dist < this.attackRange + 1.5) {
-      const res = player.receiveAttack(this.baseDamage, this.activeTelegraph, this.position);
+      const scaledDmg = Math.round(this.baseDamage * computeLevelGapScaling(this.currentPlayerLevel, this.level).damageTakenMult);
+      const res = player.receiveAttack(scaledDmg, this.activeTelegraph, this.position);
       if (res === 'PERFECT_PARRY') {
         this.applyPostureDamage(45);
       }
