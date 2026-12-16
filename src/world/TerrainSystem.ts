@@ -89,7 +89,7 @@ function distToPolyline(x: number, z: number, pts: readonly THREE.Vector2[]): { 
 /**
  * AAA 256x256 Sculpted Action-World Terrain (420m x 420m):
  * - Terraced flat plateaus under Village cottages, Shrine plazas, and Boss Arenas (ZERO floating/clipping!)
- * - Recessed river canyon/gorge (y = -2.2m riverbed, waterY = 0.0m) with gently sloped pebbled banks
+ * - Recessed river canyon/gorge (y = -2.4m riverbed, waterY = 0.0m) with gently sloped pebbled banks
  * - Layered jagged mountain ridges framing the entire world perimeter naturally
  * - Winding cliff ascent up to Zone 3 volcanic summit + dynamic Cleave ravine gashes
  */
@@ -132,11 +132,12 @@ export class TerrainSystem {
       const d1 = Math.hypot(x - ZONES[1].center.x, z - ZONES[1].center.z);
       const d2 = Math.hypot(x - ZONES[2].center.x, z - ZONES[2].center.z);
       const d3 = Math.hypot(x - ZONES[3].center.x, z - ZONES[3].center.z);
-      const w0 = Math.exp(-(d0 * d0) / (2 * 64 * 64));
-      const w1 = Math.exp(-(d1 * d1) / (2 * 68 * 68));
-      const w2 = Math.exp(-(d2 * d2) / (2 * 72 * 72));
-      const w3 = Math.exp(-(d3 * d3) / (2 * 76 * 76));
-      const wSum = Math.max(w0 + w1 + w2 + w3, 0.0001);
+      // Cubed gaussians: crisp biome identity (no snow bleeding into the forest) with ~15m soft borders
+      const w0 = Math.exp(-(d0 * d0) / (2 * 64 * 64)) ** 3;
+      const w1 = Math.exp(-(d1 * d1) / (2 * 68 * 68)) ** 3;
+      const w2 = Math.exp(-(d2 * d2) / (2 * 72 * 72)) ** 3;
+      const w3 = Math.exp(-(d3 * d3) / (2 * 76 * 76)) ** 3;
+      const wSum = Math.max(w0 + w1 + w2 + w3, 1e-300);
       biomeW[i * 4] = w0 / wSum;
       biomeW[i * 4 + 1] = w1 / wSum;
       biomeW[i * 4 + 2] = w2 / wSum;
@@ -225,16 +226,21 @@ export class TerrainSystem {
       h -= (ridgeNoise(x, z) - 0.45) * 2.2 * roadBlend;
     }
 
-    // Waterfall sheer rock cliff at (-155, 82) rising 24m behind the fall
-    const dCliff = Math.hypot(x + 168, z - 85);
-    h += (1.0 - smoothstep(10, 34, dCliff)) * (23.0 + ridgeNoise(x * 1.4, z * 1.4) * 6.0);
+    // Waterfall sheer cliff: flat-topped crag mass whose near-vertical face (lip x~-157, foot x~-153)
+    // sits right behind the falling sheet at (-155, 82) — no dome, no pillar.
+    const dCliff = Math.hypot(x + 174, z - 84);
+    const cliffCore = smoothstep(21.5, 16.5, dCliff);
+    h += cliffCore * (22.0 + ridgeNoise(x * 1.4, z * 1.4) * 7.0);
+    h += (1.0 - smoothstep(16.5, 44, dCliff)) * ridgeNoise(x * 2.6 + 13.0, z * 2.6 - 7.0) * 4.0 * (1.0 - cliffCore);
 
     // Carve realistic recessed River Canyon / Gorge (y = -2.2m riverbed, gently sloped pebbled banks)
     const river = distToPolyline(x, z, RIVER_CONTROL_POINTS);
-    const gorgeCarve = 1.0 - smoothstep(4.2, 14.5, river.dist);
-    const wfDist = Math.hypot(x - WATERFALL_POS.x, z - WATERFALL_POS.z);
-    const wfMask = smoothstep(4.5, 14.5, wfDist);
-    h = THREE.MathUtils.lerp(h, -2.2, gorgeCarve * wfMask);
+    // Flat-bottomed channel (|d| < 5m at -2.4m) rising through gently sloped pebbled banks to the waterline (~9m)
+    const gorgeCarve = (1.0 - smoothstep(5.0, 13.5, river.dist)) * (1.0 - cliffCore);
+    h = THREE.MathUtils.lerp(h, -2.4, gorgeCarve);
+    // Misty plunge pool at the foot of the waterfall
+    const dPool = Math.hypot(x - (WATERFALL_POS.x + 5.0), z - WATERFALL_POS.z);
+    h = THREE.MathUtils.lerp(h, -2.6, (1.0 - smoothstep(5.0, 10.5, dPool)) * (1.0 - cliffCore));
 
     // Layered Jagged Asymmetrical Alpine Mountain Rim framing the entire 420m world (ZERO smooth cones!)
     const radial = Math.max(Math.abs(x), Math.abs(z));

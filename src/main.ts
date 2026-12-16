@@ -247,7 +247,7 @@ async function bootstrap(): Promise<void> {
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
   inventory = new Inventory();
-  if (import.meta.env.DEV) Object.assign(window, { inventory });
+  if (import.meta.env.DEV) Object.assign(window, { inventory, engine, terrain });
 
   const syncInventoryToPlayer = () => {
     const wpnMap: Record<string, 0 | 1 | 2 | 3> = {

@@ -161,10 +161,11 @@ export function bakeAllTextures(): BakedTextures {
     for (let x = 0; x < wSize; x++) {
       const u = x / wSize;
       const v = y / wSize;
-      const wave1 = Math.sin((u * 6 + v * 3) * Math.PI * 2) * 0.14;
-      const wave2 = Math.cos((u * 4 - v * 8) * Math.PI * 2) * 0.11;
-      const turb = tileFbm(u, v, 12, 4, 211) * 0.75;
-      wHeights[y * wSize + x] = turb + wave1 + wave2;
+      // Pure tileable FBM + ridged swells: organic ripples, ZERO periodic sine stripes (no zebra banding)
+      const swell = tileFbm(u, v, 5, 5, 211);
+      const chop = tileFbm(u, v, 13, 3, 307);
+      const ridged = 1.0 - Math.abs(chop * 2.0 - 1.0);
+      wHeights[y * wSize + x] = swell * 0.7 + ridged * ridged * 0.3;
     }
   }
   const waterNormal = bakeHeightToSobelNormal(wHeights, wSize, 3.2);

@@ -42,14 +42,14 @@ interface BiomeAtmoSpec {
 const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
   // Zone 0: Golden Morning Village of Home (dramatic low-angle sun, crisp shadow contrast!)
   {
-    sunColor: 0xffe0ad,
-    sunIntensity: 3.4,
+    sunColor: 0xffe0b0,
+    sunIntensity: 3.5,
     sunDir: [0.64, 0.40, 0.44],
-    hemiSky: 0x7aaee3,
-    hemiGround: 0x302820,
-    hemiIntensity: 0.45,
-    skyTop: 0x224e8e,
-    skyHorizon: 0xefc08a,
+    hemiSky: 0x7fa8d8,
+    hemiGround: 0x2a2219,
+    hemiIntensity: 0.42,
+    skyTop: 0x1f4f96,
+    skyHorizon: 0xe8cda6,
     fogColor: 0xd9c2a2,
     fogDensity: 0.0024,
     mistHeight: 4.0,
@@ -64,7 +64,7 @@ const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
     sunDir: [-0.52, 0.42, 0.56],
     hemiSky: 0x5c92c8,
     hemiGround: 0x1b2633,
-    hemiIntensity: 0.44,
+    hemiIntensity: 0.42,
     skyTop: 0x0d1e36,
     skyHorizon: 0x6288ab,
     fogColor: 0x4b6a87,
@@ -77,7 +77,7 @@ const BIOME_ATMO: readonly BiomeAtmoSpec[] = [
   // Zone 2: Cursed Ancient Forest (twilight emerald-violet + misty floor + sunbeams)
   {
     sunColor: 0xc6b4ff,
-    sunIntensity: 2.85,
+    sunIntensity: 2.6,
     sunDir: [-0.36, 0.52, -0.52],
     hemiSky: 0x5b4a96,
     hemiGround: 0x161b17,
@@ -301,6 +301,7 @@ export class AtmosphereSystem {
     const rayGeo = new THREE.CylinderGeometry(1.6, 7.2, 32, 12, 1, true);
     const warmMat = makeRayMat(0xffdca0, 0.11);
     const violetMat = makeRayMat(0xa488ff, 0.12);
+    const emberMat = makeRayMat(0xff8a5c, 0.1);
 
     const spots: Array<{ x: number; y: number; z: number; mat: THREE.ShaderMaterial; zone: number }> = [
       // Village golden-morning rays
@@ -311,6 +312,10 @@ export class AtmosphereSystem {
       { x: -80, y: 21, z: -70, mat: violetMat, zone: 2 },
       { x: -75, y: 22, z: -105, mat: violetMat, zone: 2 },
       { x: -90, y: 20, z: -92, mat: violetMat, zone: 2 },
+      // Zone 4 Ash Citadel cathedral-arch rays (ember-crimson)
+      { x: 65, y: 106, z: -96, mat: emberMat, zone: 4 },
+      { x: 56, y: 106, z: -114, mat: emberMat, zone: 4 },
+      { x: 74, y: 106, z: -128, mat: emberMat, zone: 4 },
     ];
 
     for (const s of spots) {
@@ -378,6 +383,8 @@ export class AtmosphereSystem {
     engine.setSunDirection(_curSunDir);
 
     const fog = engine.scene.fog as THREE.FogExp2;
+    // Fog hue locked to the sky horizon (slightly pulled toward zenith) so distance never turns muddy grey
+    _targetFogCol.lerp(_targetSkyHor, 0.7).lerp(_targetSkyTop, 0.12);
     fog.color.lerp(_targetFogCol, k);
     fog.density += (targetFogDens - fog.density) * k;
     (engine.scene.background as THREE.Color).copy(fog.color);
@@ -399,7 +406,7 @@ export class AtmosphereSystem {
     ValleyMistUniforms.uMistHeight.value += (targetMistH - ValleyMistUniforms.uMistHeight.value) * k;
     ValleyMistUniforms.uMistDensity.value += (targetMistD - ValleyMistUniforms.uMistDensity.value) * k;
 
-    engine.setBiomeGrade(_curGrade, 1.08, zone.id === 0 && effectiveMorph < 0.3 ? 0.24 : 0.34);
+    engine.setBiomeGrade(_curGrade, 1.1, zone.id === 0 && effectiveMorph < 0.3 ? 0.24 : 0.34);
 
     // Re-bake Physical Sky Dome into PMREMGenerator on startup and biome/morph transitions!
     const morphBucket = effectiveMorph > 0.5 ? 1 : 0;

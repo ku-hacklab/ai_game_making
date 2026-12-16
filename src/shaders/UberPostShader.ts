@@ -185,6 +185,16 @@ export const UberPostShader = {
       col *= uExposure * uBiomeTint;
       col = acesFilm(col);
 
+      // 5b. Filmic split-tone: warm highlights / cool shadows (biome tint biases the warm side) + gentle S-curve
+      float gLum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 warmHi = mix(vec3(1.0, 0.93, 0.82), uBiomeTint, 0.5);
+      vec3 coolLo = vec3(0.86, 0.94, 1.08);
+      col *= mix(coolLo, warmHi, smoothstep(0.08, 0.72, gLum));
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.18);
+      // NaN / Inf guard (bloom & HDR spells can never black out the frame)
+      if (!(col.r == col.r) || !(col.g == col.g) || !(col.b == col.b)) col = vec3(0.0);
+      col = clamp(col, vec3(0.0), vec3(1.0));
+
       // 6. Chrono-Slash Focus grade (dramatic indigo-silver sakuga rim contrast)
       if (uSlashFocus > 0.001) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
