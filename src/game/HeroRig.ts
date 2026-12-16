@@ -292,4 +292,31 @@ export class HeroRig {
         side * (0.06 - 0.09 * follow), 'YZX');
     }
   }
+
+  // Layer the strike over locomotion after posing the legs. The chest leads,
+  // then the arm extends and the wrist follows through before recovery.
+  attack(stage: number, t: number) {
+    const right = this.limbs[0], left = this.limbs[1];
+    const weight = smoothstep(t, 0, 0.26) * (1 - smoothstep(t, 0.7, 1));
+    const swing = smoothstep(t, 0.27, 0.67);
+    const turn = smoothstep(t, 0.21, 0.61);
+    const direction = stage === 2 ? -1 : 1;
+    const overhead = stage === 3;
+    const twist = direction * (turn * 2 - 1) * (overhead ? 0.34 : 0.76);
+    const lean = overhead ? lerp(-0.32, 0.49, turn) : 0.12;
+    this.blend(this.chest, weight, lean, twist, -twist * 0.16);
+    this.blend(this.head, weight, -lean * 0.65, -twist * 0.75, 0);
+    const lift = overhead ? lerp(-2.72, -0.64, swing) : -1.27 + direction * (swing - 0.5) * 0.65;
+    const across = overhead ? 0 : direction * (swing * 2 - 1) * 0.84;
+    this.blend(right.arm, weight, lift, across, 1.48, 'YXZ');
+    this.blend(right.elbow, weight, 0.7, 0.88 - 0.78 * smoothstep(t, 0.27, 0.51), 0, 'YXZ');
+    this.blend(right.wrist, weight, 1.61 + 0.17 * across, lerp(-0.18, -1.3, smoothstep(t, 0.25, 0.5)), 0, 'YZX');
+    this.blend(left.arm, weight, 0.1 + twist * 0.65, 0, -1.1);
+    this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
+  }
+
+  private blend(bone: T.Bone, weight: number, x: number, y: number, z: number, order: T.EulerOrder = 'XYZ') {
+    this.offset.setFromEuler(this.angles.set(x, y, z, order)).premultiply(this.rest.get(bone)!);
+    bone.quaternion.slerp(this.offset, weight);
+  }
 }

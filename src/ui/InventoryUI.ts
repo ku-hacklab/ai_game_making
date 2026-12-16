@@ -14,7 +14,6 @@ const tip = (d: ItemDef) => d.name + ' — ' + stats(d);
 
 export class InventoryUI {
   private dialog = document.createElement('dialog');
-  private hud = document.createElement('button');
   private category: Category = 'weapons';
   private selected = '';
   private armed = false;
@@ -26,14 +25,11 @@ export class InventoryUI {
   constructor(private bag: Inventory, private canvas: HTMLCanvasElement, private pause: (open: boolean) => void) {
     this.dialog.id = 'inventory';
     this.dialog.setAttribute('aria-label', 'Inventory');
-    this.hud.id = 'belt';
-    this.hud.title = 'Open inventory (I)';
     this.live.className = 'message';
     this.live.setAttribute('aria-live', 'polite');
     this.page.className = 'page';
     this.dialog.append(this.page, this.live);
-    document.body.append(this.hud, this.dialog);
-    this.hud.onclick = () => this.toggle();
+    document.body.append(this.dialog);
     this.dialog.oncancel = e => { e.preventDefault(); this.toggle(); };
     this.page.onclick = event => {
       const btn = (event.target as Element).closest('button');
@@ -95,14 +91,13 @@ export class InventoryUI {
     }
   }
 
-  private toggle() {
+  toggle() {
     this.sound('page');
     this.armed = false;
     this.live.textContent = '';
     if (this.dialog.open) {
       this.dialog.close();
       this.pause(false);
-      this.hud.blur();
       if (this.locked) this.canvas.requestPointerLock?.()?.catch(() => {});
     } else {
       this.locked = document.pointerLockElement === this.canvas;
@@ -117,7 +112,7 @@ export class InventoryUI {
   private key(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (!this.dialog.open && e.code !== 'KeyI') {
-      if (e.code === 'KeyQ' && !e.repeat && this.bag.useItem(this.bag.quickSlot ?? '')) this.flash(this.hud);
+      if (e.code === 'KeyQ' && !e.repeat) this.bag.useItem(this.bag.quickSlot ?? '');
       return;
     }
     e.stopImmediatePropagation();
@@ -219,20 +214,14 @@ export class InventoryUI {
     this.focusSelected();
   }
 
-  private bar(hud: boolean) {
+  private bar() {
     const weapon = find(this.bag.equippedWeapon);
     const orbs = this.bag.equippedOrbs.map((id, i) => {
       const d = find(id);
       const label = 'Slot ' + (i + 1) + ' · ' + (d ? tip(d) : 'Empty');
       const content = `<kbd>${i + 1}</kbd>${d ? icon(d.icon) : ''}`;
-      return hud ? `<span title="${label}">${content}</span>` :
-        `<button data-slot="${i + 1}" title="${label}" aria-label="${label}">${content}</button>`;
+      return `<button data-slot="${i + 1}" title="${label}" aria-label="${label}">${content}</button>`;
     }).join('');
-    if (hud) {
-      const quick = this.bag.quickSlot;
-      const consumable = (id: string) => `<span title="${find(id)?.name}">${icon(id)}${quick === id ? '<kbd>Q</kbd>' : ''}<strong>${this.bag.count(id)}</strong></span>`;
-      return `<b>HP ${this.bag.hp}/${this.bag.maxHP}</b>${orbs}${consumable('flask')}${quick && quick !== 'flask' ? consumable(quick) : ''}<b>I · Bag</b>`;
-    }
     return `<button class="held" data-pick="${weapon?.id ?? ''}" title="${weapon?.name ?? 'Empty'}">
       ${weapon ? icon(weapon.icon) : ''}<b>${weapon?.name ?? 'Unarmed'}</b></button>${orbs}`;
   }
@@ -253,9 +242,6 @@ export class InventoryUI {
   }
 
   private render() {
-    this.hud.innerHTML = this.bar(true);
-    this.hud.setAttribute('aria-label', `Inventory, I. Quick slot Q: ${find(this.bag.quickSlot)?.name ?? 'Empty'}. HP ${this.bag.hp}. ${this.bag.count('flask')} Ember Flasks. ` +
-      this.bag.equippedOrbs.map(id => find(id)?.name ?? 'Empty').join(', '));
     if (!this.dialog.open) return;
     const items = catalog.filter(d => d.category === this.category && this.bag.has(d.id));
     const current = items.find(d => d.id === this.selected) ?? items[0];
@@ -277,6 +263,6 @@ export class InventoryUI {
           '<div role="row">' + cells.slice(i,i+5).join('') + '</div>').join('')}</div>
         <p class="hint">${this.armed ? '1–4  Assign orb' : '1–3  Categories'} &nbsp; · &nbsp; Q / E  Cycle</p></section>
       <aside>${current ? this.detail(current) : '<h2>Nothing here yet</h2>'}</aside>
-      <footer><small>Equipped</small><div class="loadout">${this.bar(false)}</div></footer>`;
+      <footer><small>Equipped</small><div class="loadout">${this.bar()}</div></footer>`;
   }
 }

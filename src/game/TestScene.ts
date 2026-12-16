@@ -1,4 +1,6 @@
-import { Inventory } from './Inventory';
+import { Hud } from '../ui/Hud';
+import { Combo, PracticeTarget } from './Combo';
+import { Inventory, catalog } from './Inventory';
 import { bindWeapon } from './HeldWeapon';
 import { InventoryUI } from '../ui/InventoryUI';
 import * as T from 'three';
@@ -59,31 +61,90 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   const input = new Input(canvas);
   const inventory = new Inventory();
   bindWeapon(player.root, inventory);
-  new InventoryUI(inventory, canvas, paused => {
+  const target = new PracticeTarget();
+  engine.scene.add(target.root);
+  const combo = new Combo();
+  combo.reset(inventory.maxStamina);
+  const hud = new Hud(canvas, () => menu.toggle());
+  const menu = new InventoryUI(inventory, canvas, paused => {
     input.clear();
     engine.paused = paused;
+    hud.setState({ paused });
   });
   if (import.meta.env.DEV) Object.assign(window, { inventory });
+  const sync = () => hud.setState({
+    hp: inventory.hp, maxHP: inventory.maxHP, maxStamina: inventory.maxStamina,
+    quick: inventory.quickSlot, quickCount: inventory.count(inventory.quickSlot ?? ''),
+    flasks: inventory.count('flask'),
+    orbs: inventory.equippedOrbs.map(id => {
+      const d = catalog.find(item => item.id === id);
+      return d ? { icon: d.icon, cost: d.aether ?? 0, cooldown: 0 } : null;
+    }),
+  });
+  inventory.onChange(sync);
+  sync();
+  const dummy = target.root.position;
+  const projected = new T.Vector3();
+  hud.setState({ zone: 'Training Grounds', objective: 'Strike the practice target.',
+    points: [{ kind: 'objective', x: dummy.x, z: dummy.z }] });
+  const frame = {
+    x: 0, z: 0, yaw: 0, facing: 0, time: 0, stamina: 0, aether: 0, hits: 0,
+    damage: 0, rank: '', lock: false, targetX: 0, targetY: 0, prompt: '',
+  };
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 0 && !engine.paused && inventory.equippedWeapon) combo.click();
+  });
   const rig = new CameraRig(engine.camera, surfaces);
   engine.debugInfo = () => player.debug();
   let remaining = 0;
   const step = 1 / 120;
-  engine.onUpdate(dt => {
+  engine.onUpdate((dt, time) => {
     inventory.advance(dt);
     if (input.reset) {
       player.reset();
+      combo.reset(inventory.maxStamina);
+      target.hp = 300;
       input.clear();
       input.yaw = 0;
       input.pitch = 0.29;
       rig.snap();
       remaining = 0;
     }
+    const p = player.root.position;
     remaining += dt;
     while (remaining >= step) {
       player.step(input, step);
+      const dx = dummy.x - p.x, dz = dummy.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      const facing = player.root.rotation.y;
+      const inReach = dist < 1.72 && p.y < 1.15 &&
+        dx * Math.sin(facing) + dz * Math.cos(facing) > dist * 0.35;
+      const hit = combo.step(step, inventory.maxStamina, inventory.damage, inReach);
+      target.update(step, hit ? combo.damage : 0);
+      player.animateAttack(combo.stage, combo.phase);
+      frame.lock = inReach;
       remaining -= step;
     }
     engine.followSun(player.root.position);
     rig.update(player.root.position, input, dt);
+    frame.x = p.x;
+    frame.z = p.z;
+    frame.facing = player.root.rotation.y;
+    frame.yaw = input.yaw;
+    frame.time = time;
+    frame.stamina = combo.stamina;
+    frame.aether = combo.aether;
+    frame.hits = combo.hits;
+    frame.damage = combo.damage;
+    frame.rank = combo.hits >= 3 ? 'A' : combo.hits === 2 ? 'B' : 'C';
+    if (frame.lock) {
+      engine.camera.updateMatrixWorld();
+      projected.copy(dummy).setY(1.2).project(engine.camera);
+      frame.targetX = Math.round((1 + projected.x) * 500) / 10;
+      frame.targetY = Math.round((1 - projected.y) * 500) / 10;
+      frame.lock = projected.z < 1 && projected.z > -1 && Math.abs(projected.x) < 0.95 && Math.abs(projected.y) < 0.95;
+    }
+    frame.prompt = frame.lock ? '[LMB] Strike' : '';
+    hud.setState(frame);
   });
 }

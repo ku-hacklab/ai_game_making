@@ -1,5 +1,6 @@
 // Original miniature silhouettes in a common 48-unit view box.
 const paths: Record<string, string> = {
+  lock: 'M12 21h24v20H12ZM16 21v-7a8 8 0 0 1 16 0v7M24 28v6',
   wpn_0_club: 'M6 38 24 19 27 11 36 5 43 11 38 21 30 24 11 43Z M23 21l5 5m-3-9 7 7m-1-16 9 9M9 35l6 5',
   wpn_1_frost_club: 'M7 37 24 20 19 9 27 12 32 3 36 11 46 9 41 18 44 24 30 24 11 42Z M22 22l5 5m-8-2 5 5m2-10 9-7-5 10',
   wpn_2_rift_blade: 'M14 29 28 9 44 4 37 20 20 35Z M14 32 33 17 28 16 43 5M7 26l4-2 13 13-2 4Z M13 31l4 4-9 9-4-4Z',

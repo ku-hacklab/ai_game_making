@@ -104,6 +104,10 @@ export class Player {
     this.rig?.update(speed, v.y, this.grounded, dt);
   }
 
+  animateAttack(stage: number, phase: number) {
+    if (stage) this.rig?.attack(stage, phase);
+  }
+
   debug() {
     const format = (v: T.Vector3) => v.toArray().map(n => n.toFixed(2)).join(' ');
     return `position ${format(this.root.position)}\nvelocity ${format(this.velocity)}\ngrounded ${this.grounded}`;

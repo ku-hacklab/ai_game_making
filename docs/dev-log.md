@@ -25,3 +25,8 @@
 - Added a versioned local inventory, boss reward hooks, three.js wrist attachments for the four existing wpn GLBs, original inline SVG icons, CSS parchment panel and synthesized Web Audio cues. No new dependencies or external fonts.
 - Press I or tap the belt. Q uses the active consumable in game. In the panel Q/E or 1–3 switch categories. Select an orb, then press 1–4 or tap a slot. Chrono Rebirth uses provisional 100 Aether and 60s cooldown.
 - Vite dev console: `inventory.grantAll()`, `inventory.takeDamage(95)`, `inventory.grantBossLoot('frostfang')`. Debug changes persist. Chrome tested at 1280×720 and 390×844.
+
+### 16 Dec • Training combo and medieval HUD
+- Left-click up to three times facing the practice target diagonally ahead to the right. Inventory damage × 1 / 1.15 / 1.75, 40 ms strike freeze on contact. Training tuning uses 10 stamina per swing, 34/s regeneration and 10 Aether per hit. The practice target resets after 300 damage.
+- Replaced the inventory belt with a typed HUD, inline rune glyphs and a 20 Hz 2D compass. H toggles the HUD, +/- zoom, F2 previews vitals, boss, markers and cooldown without saving. Boss fights and spell casts are not implemented. No new dependencies or external assets.
+- Strict build and Chrome checks at 1280×720 and 390×844 passed. F3 at spawn, five samples before and after: 60 FPS at DPR 1.00, 28 to 40 draws including the target. This is a capped local observation.

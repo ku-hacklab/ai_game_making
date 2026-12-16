@@ -1,0 +1,116 @@
+#hud, #hud-debug {
+  --oak: #2b1d12; --gold: #c8a24a; --paper: #d9c7a0; --wine: #6b1f1f; --soot: #14100c;
+  --left: calc(24px + env(safe-area-inset-left)); --right: calc(24px + env(safe-area-inset-right));
+  --top: calc(24px + env(safe-area-inset-top)); --bottom: calc(24px + env(safe-area-inset-bottom));
+  font: 15px/1.3 Cinzel, Georgia, serif; color: var(--paper);
+}
+#hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden }
+#hud *, #hud-debug { box-sizing: border-box }
+#hud section { position: absolute; scale: var(--hud-scale) }
+#hud .vitals { left: var(--left); bottom: var(--bottom); transform-origin: bottom left; width: 258px }
+#hud .meter, #hud .flask, #hud .spells div, #hud .combo, #hud-debug {
+  background: radial-gradient(circle at 4px 4px,#eaca76 1px,transparent 2px),
+    radial-gradient(circle at calc(100% - 4px) calc(100% - 4px),#eaca76 1px,transparent 2px),
+    linear-gradient(#4d3521,var(--oak) 45%,#20140c);
+  border: 2px solid var(--soot); border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--gold),inset 0 0 8px #000b,0 2px 4px #16090370;
+}
+#hud .meter { position: relative; height: 21px; width: 86%; margin-top: 6px; padding: 3px 4px 3px 23px }
+#hud .Health { width: 100%; height: 28px; --liquid: #be2826 }
+#hud .Stamina { --liquid: #589342 }
+#hud .Aether { --liquid: #357bc4; width: 78% }
+#hud .meter svg { width: 16px; fill: var(--gold); stroke: #ffde91; position: absolute; left: 5px; top: 50%; transform: translateY(-50%) }
+#hud .track { position: relative; height: 100%; background: var(--soot); outline: 1px solid #090503; overflow: hidden }
+#hud .track > * { position: absolute; inset: 0 }
+#hud .track b, #hud .track i { transform-origin: left; transform: scaleX(var(--fill)); transition: transform .17s ease-out }
+#hud .Health i { background: #ffd9b0 }
+#hud .Health.hurt i { transition: transform .45s .5s ease-out }
+#hud .track b {
+  background: linear-gradient(#fff5,transparent 35%,#0004 90%,#fff2), var(--liquid); overflow: hidden;
+}
+#hud .track b::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg,transparent 40%,#fff3,transparent 60%); animation: shine 5s infinite }
+#hud .track span { background: repeating-linear-gradient(90deg,#17090063 0 1px,transparent 1px 10%) }
+#hud output { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #fff7dc; font: bold 11px Georgia; text-shadow: 0 1px 2px #000,0 0 3px black }
+#hud .Health output { font-size: 13px }
+#hud .Health.low { animation: blood 1.6s ease-in-out infinite alternate }
+@keyframes blood { to { box-shadow: inset 0 0 0 1px #ffca87,0 0 15px #da1f14 } }
+@keyframes shine { from { transform: translateX(-100%) } 65%,to { transform: translateX(100%) } }
+#hud kbd { font: bold 13px Georgia; color: #ffdf94; text-shadow: 1px 1px 2px black }
+#hud .flask { pointer-events: auto; cursor: pointer; display: flex; gap: 6px; align-items: center; margin-top: 8px; font: bold 16px Georgia; color: #ffe5b6; padding: 2px 9px 2px 5px }
+#hud .flask svg { width: 29px; color: #ffae62 }
+#hud .flask kbd { padding-left: 6px; border-left: 1px solid #b08750 }
+#hud .boss, #hud .prompt, #hud .reticle, #hud .combo { opacity: 0; transition: opacity .22s }
+#hud .boss { top: var(--top); left: 50%; translate: -50%; width: min(52vw,650px); transition-duration: .4s; transform-origin: top; text-align: center; text-shadow: 0 1px 3px #120900 }
+#hud .boss h2, #hud .boss p, #hud .compass h3, #hud .compass p { margin: 0 }
+#hud .boss h2 { letter-spacing: .08em; font-size: 26px; color: #fff2cb; -webkit-text-stroke: .45px #2b1d12 }
+#hud .boss p { color: #fff4da; font-style: italic; text-shadow: 0 1px 2px #000,0 0 4px #000 }
+#hud .boss .meter { width: 100%; padding: 3px 5px; --liquid: #ae172c }
+#hud .boss .Posture { width: 94%; height: 9px; margin: 1px auto; padding: 1px 3px; --liquid: var(--gold) }
+#hud .Posture output { display: none }
+#hud .Boss::before, #hud .Boss::after {
+  content: ''; position: absolute; width: 30px; height: 34px; top: -9px; left: -19px;
+  background: linear-gradient(120deg,#583613,var(--gold),#ffe6a4,#654322);
+  clip-path: polygon(0 50%,68% 0,55% 36%,100% 50%,55% 64%,68% 100%);
+}
+#hud .Boss::after { left: auto; right: -19px; rotate: 180deg }
+#hud .Boss u, #hud .Boss em { position: absolute; top: 0; height: 100%; width: 5px; background: #ffe09d; clip-path: polygon(0 0,100% 0,50% 70%) }
+#hud .Boss em { background: var(--oak); border-inline: 1px solid var(--gold); clip-path: none }
+#hud .compass { right: var(--right); top: var(--top); width: 184px; text-align: center; transform-origin: top right }
+#hud .compass > div {
+  width: 160px; height: 160px; border-radius: 50%; margin: 0 auto 9px; padding: 8px;
+  border: 3px double var(--gold); background: repeating-conic-gradient(var(--gold) 0 1deg,var(--oak) 1deg 10deg);
+  box-shadow: 0 0 0 2px var(--oak),0 3px 8px #0007;
+}
+#hud .compass canvas { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(#efdfbe,var(--paper) 60%,#ae8753); box-shadow: 0 0 0 3px var(--oak),0 0 0 4px var(--gold),inset 0 0 10px #503313 }
+#hud .compass h3, #hud .compass p, #hud .hints, #hud .prompt {
+  color: #fff1cf; text-shadow: 0 1px 1px black; background: linear-gradient(90deg,transparent,#14100cbd 10% 90%,transparent);
+}
+#hud .compass h3 { font-variant: small-caps; font-size: 17px; padding: 4px 0 1px; color: #ffe19a }
+#hud .compass p { font-size: 14px; padding: 0 10px 5px }
+#hud .spells { bottom: var(--bottom); left: 50%; translate: -50%; display: flex; gap: 8px; transform-origin: bottom }
+#hud .spells div { width: 55px; height: 55px; position: relative; display: grid; place-items: center }
+#hud .spells span { width: 78%; color: #ffe29a }
+#hud .spells svg { display: block; width: 100% }
+#hud .spells kbd, #hud .spells b { position: absolute; top: 2px; left: 4px; z-index: 1 }
+#hud .spells b { inset: auto 2px 1px auto; background: #13273f; border-radius: 3px; color: #c7e5ff; font-size: 12px; padding: 0 3px }
+#hud .spells b:empty { display: none }
+#hud .spells i { position: absolute; inset: 4px; border-radius: 50%; background: conic-gradient(#090604c9 var(--sweep,0deg),transparent 0) }
+#hud .dim span, #hud [data-id=lock] span { opacity: .47 }
+#hud .dot, #hud .reticle, #hud .prompt { position: absolute; top: 50%; left: 50%; translate: -50% -50% }
+#hud .dot { width: 5px; height: 5px; background: #fff5ca; border-radius: 50%; box-shadow: 0 0 3px 1px #1a120c }
+#hud .reticle { left: 0; top: 0; width: 19px; height: 19px; border: 2px solid #ffdf88; box-shadow: 0 0 3px #251705,inset 0 0 3px #251705 }
+#hud .prompt { top: 75%; padding: 6px 26px; white-space: nowrap }
+#hud .feedback { bottom: var(--bottom); right: var(--right); text-align: right; transform-origin: bottom right }
+#hud .hints { line-height: 1.7; padding: 4px 20px; font-size: 14px; transition: opacity .3s }
+#hud .expired { opacity: 0 }
+#hud .combo { display: inline-flex; align-items: center; gap: 9px; padding: 4px 14px; margin-bottom: 9px }
+#hud .combo b { color: #ffda80; font-size: 27px; font-style: italic }
+#hud .shown { opacity: 1 }
+#hud[hidden] + #hud-debug { display: none }
+#hud-debug { position: fixed; top: var(--top); left: var(--left); padding: 12px; font-size: 14px; z-index: 2 }
+#hud-debug label { display: flex; align-items: center; justify-content: space-between; margin-top: 5px }
+#hud-debug input { width: 100px; accent-color: var(--gold) }
+@media (max-width: 1050px) {
+  #hud section { scale: .88 }
+  #hud .hints { display: none }
+}
+@media (max-width: 760px) {
+  #hud .vitals { width: min(52vw,220px); bottom: calc(var(--bottom) + 64px); scale: 1 }
+  #hud .spells { scale: .83 }
+  #hud .compass { width: 124px; scale: 1 }
+  #hud .compass > div { width: 110px; height: 110px; padding: 5px }
+  #hud .compass h3 { font-size: 13px }
+  #hud .compass p { font-size: 12px }
+  #hud .boss { left: var(--left); width: calc(100vw - var(--left) - var(--right) - 145px); translate: 0; scale: 1 }
+  #hud .boss h2 { font-size: 18px }
+  #hud .boss p { font-size: 13px }
+  #hud .feedback { bottom: calc(var(--bottom) + 56px) }
+  #hud .combo { font-size: 12px; padding: 2px 7px; gap: 4px }
+  #hud .combo b { font-size: 20px }
+  #hud .prompt { top: 66% }
+  #hud-debug { top: max(208px, 26%); font-size: 12px; padding: 7px }
+  #hud-debug input { width: 60px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud *, #hud *::after { transition: none !important; animation: none !important }
+}
