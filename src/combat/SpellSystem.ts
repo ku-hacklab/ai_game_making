@@ -110,6 +110,7 @@ export class SpellSystem {
   private spireCursor = 0;
 
   private readonly activeWyrms: ActivePhoenixWyrm[] = [];
+  private readonly wyrmLight = new THREE.PointLight(0xff5e18, 0, 56, 1.35);
   private readonly runeRings: RuneCircleItem[] = [];
   private readonly previewLasers: THREE.Mesh[] = [];
 
@@ -139,6 +140,8 @@ export class SpellSystem {
     _textures: BakedTextures,
   ) {
     this.scene = scene;
+    this.wyrmLight.castShadow = false;
+    scene.add(this.wyrmLight);
     this.engine = engine;
     this.input = input;
     this.audio = audio;
@@ -568,9 +571,9 @@ export class SpellSystem {
     wyrm.add(leftWing, rightWing);
 
     // Bright flickering non-shadow arena light illuminating terrain, trees & enemies!
-    const light = new THREE.PointLight(0xff5e18, 36, 56, 1.35);
-    light.castShadow = false;
-    wyrm.add(light);
+    // Shared persistent light at scene root (a per-cast light would change the light count
+    // and recompile every shader in the scene).
+    const light = this.wyrmLight;
 
     wyrm.position.copy(portalPos);
     wyrm.lookAt(portalPos.clone().add(dir));
@@ -743,6 +746,7 @@ export class SpellSystem {
       w.leftWing.rotation.y = flap;
       w.rightWing.rotation.y = -flap;
       w.light.intensity = 32 + Math.sin(elapsed * 28) * 10;
+      w.light.position.copy(w.group.position);
 
       // Volumetric fire ribbon trail + blazing embers along flight path
       this.vfx.spawnSparks(w.group.position, 0xff8828, 7, 11, 1.35, 0.65, 3.5);
@@ -814,6 +818,7 @@ export class SpellSystem {
 
       if (w.age >= w.maxAge) {
         this.scene.remove(w.group);
+        if (this.activeWyrms.length <= 1) this.wyrmLight.intensity = 0;
         this.activeWyrms.splice(i, 1);
       }
     }

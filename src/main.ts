@@ -37,6 +37,10 @@ import { Inventory } from './game/Inventory';
 import { InventoryUI } from './ui/InventoryUI';
 import type { MapPoint } from './ui/Minimap';
 import { WorldMorphUniforms } from './shaders/WorldMorphInjector';
+import {
+  createMoltenSeamMaterial, createSlashRibbonMaterial, createSacredRuneMaterial, createShockwaveErodeMaterial,
+  createFireTongueMaterial, createVoidRiftTearMaterial, createIceFresnelMaterial, createPhoenixFlameMaterial, createMachConeMaterial,
+} from './shaders/SpellShaders';
 import { WATERFALL_POS, ZONES } from './world/WorldMapConfig';
 
 const _camFwd = new THREE.Vector3();
@@ -267,7 +271,7 @@ async function bootstrap(): Promise<void> {
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
   inventory = new Inventory();
-  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr, allBosses, engine, terrain });
+  if (import.meta.env.DEV) Object.assign(window, { inventory, player, enemyMgr, allBosses, engine, terrain, vfx, spells });
 
   const syncInventoryToPlayer = () => {
     const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
@@ -570,6 +574,24 @@ async function bootstrap(): Promise<void> {
     else input.requestPointerLock();
   };
 
+  menus.updateLoading(1, 1, 'Compiling shaders');
+  // Spell/slice/boss materials are created per cast; compiling one sample of each type now
+  // means later instances reuse the program instead of stalling the first frame they appear.
+  const warm = new THREE.Group();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const tex = vfx.vfxTex;
+  for (const m of [
+    createMoltenSeamMaterial(), createSlashRibbonMaterial(0xffffff), createSlashRibbonMaterial(0xffffff, tex.texNoiseErode),
+    createSacredRuneMaterial(0xffffff), createSacredRuneMaterial(0xffffff, tex.texMagicRuneCircle),
+    createShockwaveErodeMaterial(0xffffff, tex.texNoiseErode), createFireTongueMaterial(0xffffff, tex.texNoiseErode), createVoidRiftTearMaterial(), createVoidRiftTearMaterial(tex.texNoiseErode),
+    createIceFresnelMaterial(), createPhoenixFlameMaterial(), createPhoenixFlameMaterial(tex.texNoiseErode), createMachConeMaterial(),
+    new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
+  ]) warm.add(new THREE.Mesh(quad, m));
+  warm.add(assets.instantiate('env_solar_obelisk').root);
+  warm.position.copy(engine.camera.position);
+  engine.scene.add(warm);
+  await engine.prewarm();
+  engine.scene.remove(warm);
   menus.hideLoading();
   menus.showTitle(true);
   story.enterTitleMode();

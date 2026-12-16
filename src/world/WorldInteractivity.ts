@@ -49,6 +49,7 @@ const _tmpDir = new THREE.Vector3();
  */
 export class WorldInteractivity {
   private readonly scene: THREE.Scene;
+  private readonly burnLights: THREE.PointLight[] = [];
   private readonly assets: AssetManager;
   private readonly vfx: VFXManager;
 
@@ -58,6 +59,12 @@ export class WorldInteractivity {
 
   constructor(scene: THREE.Scene, assets: AssetManager, vfx: VFXManager) {
     this.scene = scene;
+    for (let i = 0; i < 3; i++) {
+      const light = new THREE.PointLight(0xff6b22, 0, 16, 1.6);
+      light.castShadow = false;
+      scene.add(light);
+      this.burnLights.push(light);
+    }
     this.assets = assets;
     this.vfx = vfx;
   }
@@ -188,10 +195,7 @@ export class WorldInteractivity {
         if (dyn.state === 'BURNING') {
           // Extinguish fire with billowing white steam plume!
           dyn.state = 'NORMAL';
-          if (dyn.burnLight) {
-            dyn.root.remove(dyn.burnLight);
-            dyn.burnLight = undefined;
-          }
+          this.releaseBurnLight(dyn);
           this.vfx.spawnBurst(inst.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xeef8ff, 18, 6, 1.3, 0.9, 3.5);
         } else {
           dyn.state = 'FROZEN';
@@ -207,10 +211,12 @@ export class WorldInteractivity {
             dyn.stateTimer = 6.0;
             this.tintDynamic(dyn.root, 0xff5a1a, 0.8);
             if (!dyn.burnLight) {
-              dyn.burnLight = new THREE.PointLight(0xff6b22, 2.2, 16, 1.6);
-              dyn.burnLight.castShadow = false;
-              dyn.burnLight.position.y = 2.4;
-              dyn.root.add(dyn.burnLight);
+              const light = this.burnLights.find((l) => l.intensity === 0);
+              if (light) {
+                light.position.copy(inst.position).y += 2.4;
+                light.intensity = 2.2;
+                dyn.burnLight = light;
+              }
             }
           }
         }
@@ -299,9 +305,17 @@ export class WorldInteractivity {
     });
   }
 
+  /** Burn lights are a fixed pool at scene root: adding/removing lights recompiles every shader. */
+  private releaseBurnLight(dyn: DynamicProp): void {
+    if (!dyn.burnLight) return;
+    dyn.burnLight.intensity = 0;
+    dyn.burnLight = undefined;
+  }
+
   /** Restores all promoted, toppled, burned, or sliced scenery cleanly (triggered by R or Time Reverse). */
   restoreAll(): void {
     for (const dyn of this.dynamics) {
+      this.releaseBurnLight(dyn);
       this.scene.remove(dyn.root);
     }
     this.dynamics.length = 0;
@@ -331,6 +345,7 @@ export class WorldInteractivity {
           this.vfx.spawnBurst(d.inst.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xff6b22, 2, 3.8, 0.6, 0.6, 3.2);
         }
         if (d.stateTimer <= 0 && !d.falling) {
+          this.releaseBurnLight(d);
           this.startTopple(d, d.inst.position.clone().add(new THREE.Vector3(1, 0, 1)));
         }
       }

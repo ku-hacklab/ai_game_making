@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StableLights } from './StableLights';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -37,6 +38,8 @@ export class Engine {
   readonly sun = new THREE.DirectionalLight(0xffe0b0, 3.5);
   readonly hemi = new THREE.HemisphereLight(0x7fa8d8, 0x2a2219, 0.42);
   readonly composer: EffectComposer;
+  /** Keeps the scene light count constant (see StableLights). */
+  readonly lights: StableLights;
   readonly bloomPass: UnrealBloomPass;
   readonly uberPass: ShaderPass;
 
@@ -128,6 +131,7 @@ export class Engine {
     this.scene.add(this.sun, this.sun.target);
 
     // Post-processing pipeline: RenderPass -> Half-Res Bloom -> UberPostShader
+    this.lights = new StableLights(this.scene, this.camera);
     this.composer = new EffectComposer(this.renderer);
     const renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(renderPass);
@@ -150,6 +154,37 @@ export class Engine {
   }
 
   /** Renders the live Physical Atmospheric Sky Dome into PMREMGenerator -> scene.environment for rich PBR reflections! */
+  /**
+   * Compile every shader program and upload every texture up front (during the loading screen),
+   * including zone-streamed batches that are currently hidden. Otherwise the first frame a biome
+   * becomes visible stalls for 0.5-2 s while the GPU compiles and uploads.
+   */
+  async prewarm(): Promise<void> {
+    this.lights.adoptAll();
+    const hidden: THREE.Object3D[] = [];
+    const culled: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) { hidden.push(o); o.visible = true; }
+      if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+    });
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+      this.scene.traverse((o) => {
+        const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!mat) return;
+        for (const m of Array.isArray(mat) ? mat : [mat]) {
+          for (const v of Object.values(m)) if (v instanceof THREE.Texture) this.renderer.initTexture(v);
+        }
+      });
+      // One full draw also builds shadow-depth programs and uploads instance buffers.
+      this.lights.beforeRender();
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+    }
+  }
+
   bakeEnvironmentFromSky(skyMaterial: THREE.ShaderMaterial): void {
     const envScene = new THREE.Scene();
     const domeGeo = new THREE.SphereGeometry(50, 24, 16);
@@ -387,6 +422,7 @@ export class Engine {
       this.updatePostFx(rawDt);
 
       this.renderer.info.reset();
+      this.lights.beforeRender();
       this.composer.render();
       this.measure(rawDt);
     };
