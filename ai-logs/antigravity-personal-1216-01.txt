@@ -1,0 +1,19 @@
+# AI Session Log — Antigravity (Gemini)
+Date: 2026-12-16
+Branch: feat/emberbound-full-world-rig
+Secrets check: Verified zero keys/tokens (no ABSK).
+
+## User Requests Covered
+1. Master Production Specification: EMBERBOUND — REWIND THE WORLD (4-phase sequential TypeScript + Three.js + GLSL + Web Audio build).
+2. Debug and fix startup black screen on HIGH/ULTRA + black .glb silhouettes.
+3. World & Lighting Rescue Pass (Physical Sky + PMREM IBL, 2048px shadows, 256x256 terrain + 512px anti-tiling PBR splat shader, 10k instanced grass/wildflowers/clutter, river polish, [G] World Inspect Free-Fly).
+4. Merge teammate's animation & environment .glb commits from origin/main (HeroRig.ts, 11 new env .glb models) and push combined code to a new branch.
+
+## Work Performed
+- Built modular 4-phase game architecture under src/ (Engine, AssetManager, AssetManifest, InputManager, SaveSystem, EventBus, ObjectPool, TextureBaker, UberPostShader, WorldMorphInjector, TerrainSplatShader, RiverWaterShader, SpellShaders, TerrainSystem, WorldBuilder, WorldInteractivity, FoliageAndClutter, RiverWater, AtmosphereSystem, PlayerController, CameraController, MeshSlicer, SpellSystem, TimeReverseSystem, ProceduralAnimator, DualWispGuide, EnemyBase, EnemyManager, BossFrostfang, BossMantis, BossPhoenix, BossIgnisRex, StoryDirector, DialogueScript, VFXManager, AudioEngine, HUDManager, Menus, PerfOverlay).
+- Root-caused and fixed corrupted all-zero/NaN VEC3 TANGENT attributes in Tripo .glb exports that caused black silhouettes on SMOOTH and full-screen NaN Bloom blackout on HIGH/ULTRA.
+- Merged origin/main into feat/emberbound-full-world-rig, integrating teammate's src/game/HeroRig.ts skeletal rig (planted-foot IK, idle/walk/run/jump, 3-hit combo, wrist.R weapon mount) into PlayerController.ts and enabling all 30/33 Tripo .glb models in AssetManifest.ts.
+
+## Verification
+- npx tsc --noEmit && npm run build: 0 errors, 61 modules bundled cleanly (base: './').
+- Live Chrome verification on http://localhost:5173/: 0 console errors, 0 PointLight shadow casters, verified Title Screen, Village of Home, [G] Free-Fly Inspect, F5 Frostfang River Valley, and HeroRig animated pose.

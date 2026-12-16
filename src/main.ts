@@ -1,26 +1,681 @@
-import { testScene } from './game/TestScene';
+import * as THREE from 'three';
 import { Engine } from './core/Engine';
+import { InputManager } from './core/InputManager';
+import { saveSystem } from './core/SaveSystem';
+import { bus } from './core/EventBus';
+import { bakeAllTextures } from './shaders/TextureBaker';
+import { AssetManager } from './core/AssetManager';
+import { TerrainSystem } from './world/TerrainSystem';
+import { WorldBuilder } from './world/WorldBuilder';
+import { WorldInteractivity } from './world/WorldInteractivity';
+import { FoliageAndClutter } from './world/FoliageAndClutter';
+import { RiverWater } from './world/RiverWater';
+import { AtmosphereSystem } from './world/AtmosphereSystem';
+import { PlayerController, type CombatTarget } from './combat/PlayerController';
+import { CameraController } from './combat/CameraController';
+import { MeshSlicer } from './combat/MeshSlicer';
+import { SpellSystem } from './combat/SpellSystem';
+import { TimeReverseSystem } from './combat/TimeReverseSystem';
+import { DualWispGuide } from './entities/DualWispGuide';
+import { EnemyBase } from './entities/EnemyBase';
+import { EnemyManager } from './entities/EnemyManager';
+import { BossFrostfang } from './entities/BossFrostfang';
+import { BossMantis } from './entities/BossMantis';
+import { BossPhoenix } from './entities/BossPhoenix';
+import { BossIgnisRex } from './entities/BossIgnisRex';
+import { StoryDirector } from './narrative/StoryDirector';
+import { DIALOGUE } from './narrative/DialogueScript';
+import { AudioEngine } from './audio/AudioEngine';
+import { VFXManager } from './vfx/VFXManager';
+import { HUDManager } from './ui/HUDManager';
+import { Menus } from './ui/Menus';
+import { PerfOverlay } from './ui/PerfOverlay';
+import { Inventory } from './game/Inventory';
+import { InventoryUI } from './ui/InventoryUI';
+import type { MapPoint } from './ui/Minimap';
+import { WorldMorphUniforms } from './shaders/WorldMorphInjector';
+import { WATERFALL_POS, ZONES } from './world/WorldMapConfig';
 
-const canvas = document.getElementById('game') as HTMLCanvasElement;
-const fpsEl = document.getElementById('fps') as HTMLElement;
+const _camFwd = new THREE.Vector3();
+const _sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
+const _mouseDelta = { x: 0, y: 0 };
 
-function showError(): void {
-  (document.getElementById('err') as HTMLElement).style.display = 'grid';
+function showWebGLError(): void {
+  const err = document.getElementById('err');
+  if (err) err.style.display = 'grid';
 }
 
-try {
-  const engine = new Engine(canvas, fpsEl, 'ULTRA');
+async function bootstrap(): Promise<void> {
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const uiRoot = document.getElementById('ui-root') as HTMLElement;
+
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    showError();
+    showWebGLError();
   });
 
-  testScene(engine, canvas).then(() => engine.start()).catch((error) => {
-    console.error(error);
-    document.getElementById('err')!.textContent = 'Could not load the test scene. Please reload.';
-    showError();
+  const saved = saveSystem.current;
+  const engine = new Engine(canvas, saved.quality);
+  const input = new InputManager(canvas);
+  input.sensitivity = saved.mouseSensitivity;
+  const audio = new AudioEngine();
+  audio.setVolume(saved.masterVolume);
+
+  const textures = bakeAllTextures();
+  const assets = new AssetManager(textures);
+  const terrain = new TerrainSystem(textures);
+  engine.scene.add(terrain.mesh);
+
+  const hud = new HUDManager(uiRoot);
+  const perf = new PerfOverlay(uiRoot);
+  engine.onStatsUpdate = (s) => perf.update(s);
+
+  let player!: PlayerController;
+  let cameraCtrl!: CameraController;
+  let wisps!: DualWispGuide;
+  let story!: StoryDirector;
+  let vfx!: VFXManager;
+  let interactivity!: WorldInteractivity;
+  let clutter!: FoliageAndClutter;
+  let worldBuilder!: WorldBuilder;
+  let river!: RiverWater;
+  let atmosphere!: AtmosphereSystem;
+  let enemyMgr!: EnemyManager;
+  let slicer!: MeshSlicer;
+  let spells!: SpellSystem;
+  let timeReverse!: TimeReverseSystem;
+  let bossFrostfang!: BossFrostfang;
+  let bossMantis!: BossMantis;
+  let bossPhoenix!: BossPhoenix;
+  let bossIgnisRex!: BossIgnisRex;
+  let inventory!: Inventory;
+  let inventoryUI!: InventoryUI;
+
+  const allEnemies: EnemyBase[] = [];
+  const allBosses: EnemyBase[] = [];
+
+  const resetAllBosses = (clearDefeated = false) => {
+    if (clearDefeated) {
+      bossFrostfang.defeated = false;
+      bossMantis.defeated = false;
+      bossPhoenix.defeated = false;
+      bossIgnisRex.defeated = false;
+    }
+    bossFrostfang.resetFight();
+    bossMantis.resetFight();
+    bossPhoenix.resetFight();
+    bossIgnisRex.resetFight(worldBuilder);
+  };
+
+  const menus = new Menus(uiRoot, {
+    onNewGame: () => {
+      audio.unlock();
+      saveSystem.resetForNewGame(true);
+      menus.showTitle(false);
+      player.difficulty = saveSystem.current.difficulty;
+      player.bossesDefeated = 0;
+      player.unlockedIce = false;
+      player.unlockedCleave = false;
+      player.unlockedPhoenix = false;
+      player.unlockedFlight = false;
+      player.unlockedTimeReverse = false;
+      player.equipWeapon(0);
+      player.recomputeStats(true);
+      interactivity.restoreAll();
+      terrain.restoreGashes();
+      slicer.clearAll();
+      timeReverse.clear();
+      resetAllBosses(true);
+      input.enabled = true;
+      input.requestPointerLock();
+      hud.setInspectButtonVisible(true);
+      story.startAct0Morning();
+    },
+    onContinue: () => {
+      audio.unlock();
+      menus.showTitle(false);
+      const s = saveSystem.current;
+      player.difficulty = s.difficulty;
+      player.bossesDefeated = s.defeatedBosses.length;
+      player.unlockedIce = s.unlockedIce;
+      player.unlockedCleave = s.unlockedCleave;
+      player.unlockedPhoenix = s.unlockedPhoenix;
+      player.unlockedFlight = s.unlockedFlight;
+      player.unlockedTimeReverse = s.unlockedTimeReverse;
+      player.equipWeapon(s.weaponTier);
+      player.recomputeStats(true);
+      input.enabled = true;
+      input.requestPointerLock();
+      hud.setInspectButtonVisible(true);
+      if (s.act === 0) story.startAct0Morning();
+      else story.enterJourneyAtZone(s.shrineZone);
+    },
+    onResume: () => {
+      menus.setPaused(false);
+      engine.paused = false;
+      input.enabled = true;
+      input.requestPointerLock();
+    },
+    onOpenInventory: () => {
+      inventoryUI?.toggle();
+    },
+    onReturnTitle: () => {
+      menus.setPaused(false);
+      engine.paused = false;
+      input.enabled = false;
+      input.releasePointerLock();
+      player.inspectMode = false;
+      hud.setInspectModeActive(false);
+      hud.setInspectButtonVisible(false);
+      menus.showTitle(true);
+      story.enterTitleMode();
+    },
+    onEnterFreeRoam: () => {
+      input.enabled = true;
+      input.requestPointerLock();
+      story.enterFreeRoam();
+    },
+    onQualityChange: (q) => {
+      engine.setQuality(q);
+      saveSystem.save({ quality: q });
+    },
+    onDifficultyChange: (d) => {
+      saveSystem.save({ difficulty: d });
+      if (player) {
+        player.difficulty = d;
+        player.recomputeStats(false);
+      }
+    },
+    onSensitivityChange: (v) => {
+      input.sensitivity = v;
+      saveSystem.save({ mouseSensitivity: v });
+    },
+    onVolumeChange: (v) => {
+      audio.setVolume(v);
+      saveSystem.save({ masterVolume: v });
+    },
   });
-} catch (err) {
-  console.error(err);
-  showError();
+
+  // Step Zero: Preload all 19 discovered Tripo .glb assets
+  await assets.preloadAll((p) => {
+    menus.updateLoading(p.loaded, p.total, p.currentKey);
+  });
+
+  // Build Complete 5-Zone World, Dense Foliage/Clutter, Water, Atmosphere, Interactivity, Mobs, Slicer, Spells, Time Reverse & All 4 Bosses
+  vfx = new VFXManager(engine.scene, textures);
+  vfx.bindDirector(engine, audio);
+  interactivity = new WorldInteractivity(engine.scene, assets, vfx);
+  clutter = new FoliageAndClutter(engine.scene, terrain, textures);
+  worldBuilder = new WorldBuilder(engine.scene, assets, terrain, interactivity, clutter, textures);
+  river = new RiverWater(engine.scene, terrain, textures);
+  atmosphere = new AtmosphereSystem(engine.scene, textures);
+  enemyMgr = new EnemyManager(engine.scene, assets, terrain, vfx);
+  slicer = new MeshSlicer(engine.scene, terrain, vfx);
+  spells = new SpellSystem(engine.scene, engine, input, audio, terrain, river, interactivity, vfx, slicer, textures);
+
+  bossFrostfang = new BossFrostfang(engine.scene, assets, terrain, vfx);
+  bossMantis = new BossMantis(engine.scene, assets, terrain, vfx);
+  bossPhoenix = new BossPhoenix(engine.scene, assets, terrain, vfx);
+  bossIgnisRex = new BossIgnisRex(engine.scene, assets, vfx);
+
+  bossMantis.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
+  bossPhoenix.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
+  bossIgnisRex.onSpawnProjectile = (p) => enemyMgr.addExternalProjectile(p);
+
+  allBosses.push(bossFrostfang, bossMantis, bossPhoenix, bossIgnisRex);
+  allEnemies.push(...enemyMgr.enemies, ...allBosses);
+  timeReverse = new TimeReverseSystem(allBosses.length);
+
+  spells.onSliceConstructs = (center, radius) => {
+    return bossPhoenix.sliceNearbyObelisks(center, radius);
+  };
+  spells.onIceCoreCheck = (center, radius) => {
+    bossIgnisRex.checkIceCoreHit(center, radius);
+  };
+
+  player = new PlayerController(engine.scene, assets, textures.contactShadow);
+  player.difficulty = saved.difficulty;
+
+  // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])
+  inventory = new Inventory();
+  if (import.meta.env.DEV) Object.assign(window, { inventory });
+
+  const syncInventoryToPlayer = () => {
+    const wpnMap: Record<string, 0 | 1 | 2 | 3> = {
+      wpn_0_club: 0,
+      wpn_1_frost_club: 1,
+      wpn_2_rift_blade: 2,
+      wpn_3_solar_greatsword: 3,
+    };
+    const wTier = wpnMap[inventory.equippedWeapon ?? 'wpn_0_club'] ?? 0;
+    if (player.weaponTier !== wTier) {
+      player.equipWeapon(wTier);
+    }
+    player.bonusMaxStamina = inventory.has('charm') ? 10 : 0;
+    player.damageMultiplier = inventory.damage > 0 && inventory.equippedWeapon
+      ? inventory.damage / Math.max(1, player.currentWeapon.baseDamage)
+      : 1.0;
+    player.recomputeStats(false);
+    player.flasks = Math.max(player.flasks, inventory.count('flask'));
+  };
+
+  inventoryUI = new InventoryUI(inventory, canvas, (open) => {
+    engine.paused = open;
+    input.enabled = !open;
+    if (!open) input.requestPointerLock();
+  });
+  inventory.onChange(syncInventoryToPlayer);
+  hud.onOpenBagClick = () => inventoryUI.toggle();
+  syncInventoryToPlayer();
+  cameraCtrl = new CameraController(engine.camera, terrain);
+  wisps = new DualWispGuide(engine.scene, textures);
+  story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
+
+  bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
+    story.triggerParentsSacrificeClimax(ignisPos);
+  };
+
+  story.onHudVisibleChange = (v) => hud.setCombatHudVisible(v);
+  story.onShowCredits = (v) => menus.showCredits(v);
+  story.onStoryMorphTarget = (morph) => {
+    atmosphere.storyMorphOverride = morph;
+  };
+  story.onSaveProgress = () => {
+    const defeated: string[] = [];
+    if (bossFrostfang.defeated) defeated.push('boss_frostfang');
+    if (bossMantis.defeated) defeated.push('boss_mantis');
+    if (bossPhoenix.defeated) defeated.push('boss_phoenix');
+    if (bossIgnisRex.climaxTriggered) defeated.push('boss_ignis_rex');
+    saveSystem.save({
+      act: story.stage === 'FREE_ROAM' || story.stage === 'ENDING_ORBIT' ? 5 : 1,
+      shrineZone: atmosphere.currentZoneId,
+      defeatedBosses: defeated,
+      weaponTier: player.weaponTier,
+      unlockedIce: player.unlockedIce,
+      unlockedCleave: player.unlockedCleave,
+      unlockedPhoenix: player.unlockedPhoenix,
+      unlockedFlight: player.unlockedFlight,
+      unlockedTimeReverse: player.unlockedTimeReverse,
+      hasPlayed: true,
+    });
+  };
+
+  // Wire Dimension Cleave drag-line UI + 3D razor laser-plane preview & execution
+  input.onSliceLinesChanged = (lines, active) => {
+    hud.renderSlicePreview(lines, active);
+    spells.updatePreviewLasers(lines, active);
+  };
+  input.onSliceRelease = (lines) => {
+    hud.renderSlicePreview([], null);
+    spells.executeDimensionCleave(lines, player, allEnemies, enemyMgr);
+  };
+
+  player.onCastSpell = (slot) => {
+    spells.castSlot(slot, player, allEnemies, enemyMgr);
+  };
+
+  player.onAerialDash = (pos, dir) => {
+    vfx.spawnMachCone(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), dir, 0x7ceeff);
+    vfx.spawnRing(pos, 0xffe09e, 1.0, 9.5, 0.38, pos.clone().add(dir));
+    vfx.spawnSparks(pos, 0x52e5ff, 36, 16, 1.25, 0.55, 0);
+    vfx.flashSpellLight(pos, 0x6be8ff, 26, 38, 0.38);
+    engine.triggerSpeedLines(0.95, 0.44);
+  };
+
+  // [E] Interact / Soul-Steal Execution / Shrine Rest
+  player.onInteractPressed = () => {
+    if (story.handleInteract()) return;
+
+    if (bossFrostfang.executable && player.position.distanceTo(bossFrostfang.position) < 9.0) {
+      bossFrostfang.completeSoulSteal();
+      player.bossesDefeated = Math.max(player.bossesDefeated, 1);
+      player.unlockedIce = true;
+      inventory.grantBossLoot('frostfang');
+      inventory.equipWeapon('wpn_1_frost_club');
+      inventory.equipOrb(1, 'glacial');
+      player.equipWeapon(1);
+      player.recomputeStats(true);
+      wisps.setObjective(ZONES[2].shrinePos);
+      bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 1 });
+      bus.emit('story:subtitle', DIALOGUE.afterBoss1);
+      bus.emit('story:objective', { text: 'Unlocked [1] Glacial Sovereign & Frostfang Maul! Head North to Cursed Ancient Forest.' });
+      story.onSaveProgress?.();
+      return;
+    }
+
+    if (bossMantis.executable && player.position.distanceTo(bossMantis.position) < 9.0) {
+      bossMantis.completeSoulSteal();
+      player.bossesDefeated = Math.max(player.bossesDefeated, 2);
+      player.unlockedCleave = true;
+      inventory.grantBossLoot('mantis');
+      inventory.equipWeapon('wpn_2_rift_blade');
+      inventory.equipOrb(2, 'cleave');
+      player.equipWeapon(2);
+      player.recomputeStats(true);
+      wisps.setObjective(ZONES[3].shrinePos);
+      bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 2 });
+      bus.emit('story:subtitle', DIALOGUE.afterBoss2);
+      bus.emit('story:objective', { text: 'Unlocked [2] Dimension Cleave & Rift Blade! Ascend Sky-Shattered Spire (East).' });
+      story.onSaveProgress?.();
+      return;
+    }
+
+    if (bossPhoenix.executable && player.position.distanceTo(bossPhoenix.position) < 10.0) {
+      bossPhoenix.completeSoulSteal();
+      player.bossesDefeated = Math.max(player.bossesDefeated, 3);
+      inventory.grantBossLoot('phoenix');
+      inventory.equipWeapon('wpn_3_solar_greatsword');
+      inventory.equipOrb(3, 'phoenix');
+      player.recomputeStats(true);
+      story.triggerWingAwakeningCutscene();
+      return;
+    }
+
+    for (const s of worldBuilder.shrines) {
+      if (player.position.distanceTo(s.position) < 5.5) {
+        player.restAtShrine();
+        saveSystem.save({ shrineZone: s.zoneId, hasPlayed: true });
+        return;
+      }
+    }
+  };
+
+  player.onMeleeHitCallback = (target, _comboIdx, isHeavy) => {
+    const hitPos = target.position.clone().add(new THREE.Vector3(0, target.height * 0.5, 0));
+    const wpnCol = player.currentWeapon.trailColor;
+    vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
+    // Check frozen crystal shatter on melee strike!
+    if (target instanceof EnemyBase && target.isFrozen) {
+      target.frozenTimer = 0;
+      vfx.spawnCrystalShards(hitPos, 50, 20, 0x9eeeff);
+      vfx.flashSpellLight(hitPos, 0x52e0ff, 34, 46, 0.55);
+      vfx.triggerImpact('HEAVY', hitPos);
+      bus.emit('audio:sfx', { name: 'ice_shatter' });
+    }
+    if (isHeavy) {
+      vfx.triggerImpact('LIGHT', player.position);
+      vfx.spawnRing(player.position, wpnCol, 0.8, 12.5, 0.44);
+      vfx.spawnClouds(player.position, 0xd8c8b0, 14, 8, 1.0, 3.2, 0.75, 1.5);
+      vfx.spawnScorchDecal(player.position, 1.35, 8.0);
+      vfx.flashSpellLight(hitPos, wpnCol, 22, 34, 0.35);
+      interactivity.affectArea(player.position, 5.2, 'TOPLE', player.position);
+    }
+  };
+
+  player.onWaterStep = (pos, isFlyingWake) => {
+    vfx.spawnRing(new THREE.Vector3(pos.x, 0.08, pos.z), 0xaee8ff, 0.4, isFlyingWake ? 4.2 : 2.2, 0.45);
+    vfx.spawnBurst(new THREE.Vector3(pos.x, 0.25, pos.z), 0xc8f0ff, isFlyingWake ? 10 : 6, 4.5, 0.45, 0.45, -11);
+    engine.triggerWaterDrops(isFlyingWake ? 0.55 : 0.75);
+    bus.emit('audio:sfx', { name: 'water_splash', intensity: isFlyingWake ? 0.5 : 0.7 });
+  };
+
+  // Global Event Bus + Judge Showcase Hotkeys (F5–F9, R)
+  let hitStopTimer = 0;
+  bus.on('combat:hitstop', ({ duration, timeScale }) => {
+    hitStopTimer = Math.max(hitStopTimer, duration);
+    engine.timeScale = timeScale ?? 0.08;
+  });
+  bus.on('camera:trauma', ({ amount }) => cameraCtrl.addTrauma(amount));
+  bus.on('camera:fovSurge', ({ delta, duration }) => cameraCtrl.triggerFovSurge(delta, duration));
+  bus.on('combat:playerDamaged', () => engine.triggerDamageFlash(0.85));
+  bus.on('combat:parentsGrace', ({ position }) => {
+    engine.triggerGraceFlash(0.95);
+    wisps.triggerParentsGraceDome(position);
+  });
+  bus.on('vfx:impactFrame', ({ blackoutMs, invertMs, bloomBoost }) =>
+    engine.triggerImpactFrame(blackoutMs, invertMs, bloomBoost),
+  );
+  bus.on('system:quality', ({ quality }) => {
+    engine.setQuality(quality);
+    saveSystem.save({ quality });
+  });
+  bus.on('system:restoreScenery', () => {
+    interactivity.restoreAll();
+    terrain.restoreGashes();
+    slicer.clearAll();
+    bus.emit('story:subtitle', {
+      speaker: 'Chrono Pulse',
+      text: 'All sliced, burned, and fallen scenery restored.',
+      duration: 2.5,
+      color: '#6be8ff',
+    });
+  });
+
+  // F5–F8 Judge Showcase Warps with exact progressive loadout unlocks!
+  bus.on('system:warp', ({ zoneId }) => {
+    audio.unlock();
+    menus.showTitle(false);
+    menus.setPaused(false);
+    engine.paused = false;
+    input.enabled = true;
+    input.requestPointerLock();
+    hud.setInspectButtonVisible(true);
+
+    player.bossesDefeated = Math.max(0, zoneId - 1);
+    player.unlockedIce = zoneId >= 2;
+    player.unlockedCleave = zoneId >= 3;
+    player.unlockedPhoenix = zoneId >= 4;
+    player.unlockedFlight = zoneId >= 4;
+    player.unlockedTimeReverse = zoneId >= 4;
+    player.equipWeapon(Math.min(3, Math.max(0, zoneId - 1)) as 0 | 1 | 2 | 3);
+    if (zoneId >= 2) { inventory.grantBossLoot('frostfang'); inventory.equipOrb(1, 'glacial'); }
+    if (zoneId >= 3) { inventory.grantBossLoot('mantis'); inventory.equipOrb(2, 'cleave'); }
+    if (zoneId >= 4) { inventory.grantBossLoot('phoenix'); inventory.equipOrb(3, 'phoenix'); inventory.grantBossLoot('ignis_rex'); inventory.equipOrb(4, 'chrono'); }
+    player.recomputeStats(true);
+    resetAllBosses(false);
+    story.enterJourneyAtZone(zoneId);
+    const targetZone = ZONES[zoneId];
+    wisps.setObjective(targetZone.arenaCenter ?? targetZone.shrinePos);
+    bus.emit('story:objective', { text: `SHOWCASE WARP — ${targetZone.name}` });
+    saveSystem.save({ shrineZone: zoneId, hasPlayed: true });
+  });
+
+  // F9 Judge Showcase: Trigger Ignis Rex Parents' Sacrifice Twist & HOLD [T] Chrono Rebirth Ending!
+  bus.on('system:triggerClimax', () => {
+    audio.unlock();
+    menus.showTitle(false);
+    menus.setPaused(false);
+    engine.paused = false;
+    input.enabled = true;
+    player.unlockedIce = true;
+    player.unlockedCleave = true;
+    player.unlockedPhoenix = true;
+    player.unlockedFlight = true;
+    player.unlockedTimeReverse = true;
+    player.equipWeapon(3);
+    bossIgnisRex.positionForClimax();
+    story.triggerParentsSacrificeClimax(bossIgnisRex.position);
+  });
+
+  const toggleWorldInspect = () => {
+    if (story.stage === 'TITLE') return;
+    player.inspectMode = !player.inspectMode;
+    hud.setInspectModeActive(player.inspectMode);
+    if (player.inspectMode) {
+      player.controlsLocked = false;
+      cameraCtrl.setGameplayMode(player.position);
+      bus.emit('story:letterbox', { active: false });
+      bus.emit('story:subtitle', {
+        speaker: 'World Inspect',
+        text: 'Free-Fly Inspection Enabled — Mobs & Cutscenes Paused. WASD Move · Space/E Ascend · C/Ctrl Descend · Shift Boost · [G] Exit.',
+        duration: 4.5,
+        color: '#6be8ff',
+      });
+    } else {
+      bus.emit('story:subtitle', {
+        speaker: 'World Inspect',
+        text: 'Returned to Gameplay Mode.',
+        duration: 2.2,
+        color: '#ffe09e',
+      });
+    }
+  };
+  input.onToggleWorldInspect = toggleWorldInspect;
+  hud.onToggleInspectClick = toggleWorldInspect;
+
+  input.onToggleF3 = () => perf.toggle();
+  input.onToggleInfoModal = () => menus.toggleInfoModal();
+  input.onTogglePause = () => {
+    if (story.stage === 'TITLE') return;
+    const next = !menus.isPaused;
+    menus.setPaused(next);
+    engine.paused = next;
+    input.enabled = !next;
+    if (next) input.releasePointerLock();
+    else input.requestPointerLock();
+  };
+
+  menus.hideLoading();
+  menus.showTitle(true);
+  story.enterTitleMode();
+
+  const targets: CombatTarget[] = [];
+  const mapPoints: MapPoint[] = [];
+
+  engine.onUpdate((dt, unscaledDt, elapsed) => {
+    inventory.advance(dt);
+    if (hitStopTimer > 0) {
+      hitStopTimer -= unscaledDt;
+      if (hitStopTimer <= 0 && !input.cleaveDragMode) engine.timeScale = 1.0;
+    }
+
+    input.update(unscaledDt);
+    input.consumeMouseDelta(_mouseDelta);
+    cameraCtrl.getForwardXZ(_camFwd);
+
+    const holdingRewind = input.isHoldingTimeReverse();
+    const canGameplayRewind =
+      player.unlockedTimeReverse && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM');
+
+    // Time Reverse 8-second 30Hz Ring Buffer
+    timeReverse.update(
+      unscaledDt,
+      holdingRewind,
+      canGameplayRewind,
+      player,
+      allBosses,
+      engine,
+      terrain,
+      interactivity,
+      slicer,
+    );
+
+    // During Climax Twist HOLD [T], also pulse Time Reverse post-FX shader!
+    if (story.stage === 'CLIMAX_TWIST') {
+      engine.setTimeReverseFx(story.getRebirthHoldProgress());
+    } else if (story.stage === 'CHRONO_REBIRTH') {
+      engine.setTimeReverseFx(Math.max(0, 1 - WorldMorphUniforms.uRebirthRadius.value / 280));
+    }
+
+    if (!timeReverse.isRewinding) {
+      targets.length = 0;
+      if (story.sparringTarget?.alive) targets.push(story.sparringTarget);
+      for (let i = 0; i < allEnemies.length; i++) {
+        const e = allEnemies[i];
+        if (e.alive && (e.animator.root.visible || (e === bossPhoenix && bossPhoenix.eggActive))) {
+          targets.push(e);
+        }
+      }
+
+      player.update(dt, input, terrain, _camFwd, targets);
+
+      // Instant Shrine Respawn if hero falls
+      if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
+        player.restAtShrine();
+        resetAllBosses(false);
+        story.enterJourneyAtZone(saveSystem.current.shrineZone);
+        bus.emit('story:subtitle', {
+          speaker: 'Hearthfire Shrine',
+          text: 'Returned to the Hearthfire. Rise again, Emberbound.',
+          duration: 3.0,
+          color: '#ff9d5c',
+        });
+      }
+
+      if (!player.inspectMode) {
+        story.update(dt, unscaledDt, holdingRewind);
+      }
+      const activeZone = atmosphere.currentZoneId;
+
+      worldBuilder.update(dt, elapsed, activeZone, player.position, player.velocity, (shrineZone) => {
+        player.restAtShrine();
+        saveSystem.save({ shrineZone, hasPlayed: true });
+      });
+      interactivity.updateStreaming(activeZone);
+      interactivity.update(dt, targets);
+
+      if (!player.inspectMode && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
+        enemyMgr.update(dt, activeZone, player, terrain, engine.camera.position);
+        bossFrostfang.updateBoss(dt, player, terrain, interactivity);
+        bossMantis.updateBoss(dt, player, terrain);
+        bossPhoenix.updateBoss(dt, player, terrain);
+        bossIgnisRex.updateBoss(dt, player, terrain, interactivity, worldBuilder);
+      }
+
+      // Spatial streaming for bosses: hide distant bosses outside their active zone to keep Draw Calls < 140!
+      bossFrostfang.animator.root.visible = !bossFrostfang.defeated && activeZone === 1;
+      bossMantis.animator.root.visible = !bossMantis.defeated && activeZone === 2;
+      bossPhoenix.animator.root.visible = !bossPhoenix.defeated && !bossPhoenix.eggActive && activeZone === 3;
+      bossIgnisRex.animator.root.visible = activeZone === 4 || story.stage === 'CLIMAX_TWIST';
+
+      spells.update(dt, unscaledDt, elapsed, player, allEnemies, enemyMgr);
+      slicer.update(dt, elapsed);
+    }
+
+    atmosphere.update(unscaledDt, elapsed, engine, player.position, WorldMorphUniforms.uRebirthMorph.value);
+    atmosphere.getSunDirection(_sunDir);
+    clutter.update(elapsed);
+    river.update(
+      dt,
+      elapsed,
+      _sunDir,
+      engine.sun.color,
+      atmosphere.getSkyHorizonColor(),
+      atmosphere.skyMat.uniforms.uTopColor.value as THREE.Color,
+    );
+    if (player.position.distanceTo(WATERFALL_POS) < 16) {
+      engine.triggerWaterDrops(0.85);
+    }
+
+    wisps.update(dt, player.position);
+    vfx.update(dt, unscaledDt, elapsed);
+    audio.update(unscaledDt);
+
+    cameraCtrl.update(
+      dt,
+      unscaledDt,
+      player.position,
+      _mouseDelta.x,
+      _mouseDelta.y,
+      player.lockedTarget ? player.lockedTarget.position : null,
+      player.flying || player.inspectMode,
+      input.isSprinting(),
+      input.cleaveDragMode,
+    );
+
+    engine.updateSunFollow(player.position);
+
+    // Populate medieval Minimap Compass markers (enemies, bosses, next shrine/arena objective)
+    mapPoints.length = 0;
+    const objZone = ZONES[Math.min(ZONES.length - 1, atmosphere.currentZoneId + (atmosphere.currentZoneId === 0 ? 1 : 0))];
+    const objTarget = objZone.arenaCenter ?? objZone.shrinePos;
+    mapPoints.push({ kind: 'objective', x: objTarget.x, z: objTarget.z });
+    for (let i = 0; i < enemyMgr.enemies.length; i++) {
+      const e = enemyMgr.enemies[i];
+      if (e.alive && e.animator.root.visible) mapPoints.push({ kind: 'enemy', x: e.position.x, z: e.position.z });
+    }
+    for (let i = 0; i < allBosses.length; i++) {
+      const b = allBosses[i];
+      if (b.alive && b.animator.root.visible) mapPoints.push({ kind: 'boss', x: b.position.x, z: b.position.z });
+    }
+
+    hud.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
+  });
+
+  engine.start();
 }
+
+bootstrap().catch((err) => {
+  console.error('[EMBERBOUND] Fatal boot error:', err);
+  showWebGLError();
+});
