@@ -17,3 +17,6 @@
 ### 16 Dec • Gray-box movement test
 - Reused hero_boy.glb (static, +Z forward), three.js GLTFLoader and procedural primitives. Disabled the model's normal map after a black silhouette in Chrome. No new dependencies.
 - Tested in Chrome via the existing local playwright-core install. Walk up the center lane and jump from box to box to reach 2 m. Ramp left, stairs right.
+
+### 16 Dec • Hero animation
+- Added a three.js runtime skeleton and skin weights tailored to the existing static hero_boy.glb. Procedural idle, walk, run, jump and landing use the controller's speed and ground state. No new assets or libraries.

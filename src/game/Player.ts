@@ -1,3 +1,4 @@
+import { HeroRig } from './HeroRig';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Input } from './Input';
@@ -14,7 +15,7 @@ export class Player {
   private grounded = true;
   private grace = 0;
   private buffer = 0;
-  private phase = 0;
+  private rig?: HeroRig;
 
   constructor(private blocks: Block[]) {
     this.root.add(this.body);
@@ -30,12 +31,10 @@ export class Player {
     const scale = 1.7 / (bounds.max.y - bounds.min.y);
     scene.scale.multiplyScalar(scale);
     bounds.getCenter(scene.position).setY(bounds.min.y).multiplyScalar(-scale);
-    scene.traverse(node => {
-      if (!(node instanceof T.Mesh)) return;
-      node.castShadow = node.receiveShadow = true;
-      // Use mesh normals. The exported normal map turns the hero black in Chrome.
-      if (node.material instanceof T.MeshStandardMaterial) node.material.normalMap = null;
-    });
+    const hero = scene.getObjectByProperty('isMesh', true);
+    if (!(hero instanceof T.Mesh)) throw new Error('Missing hero mesh');
+    if (hero.material instanceof T.MeshStandardMaterial) hero.material.normalMap = null;
+    this.rig = new HeroRig(hero);
     this.body.add(scene);
   }
 
@@ -44,8 +43,8 @@ export class Player {
     this.root.rotation.y = Math.PI;
     this.velocity.setScalar(0);
     this.grounded = true;
-    this.grace = this.buffer = this.phase = 0;
-    this.body.position.y = this.body.rotation.x = 0;
+    this.grace = this.buffer = 0;
+    this.rig?.reset();
   }
 
   // Highest support beneath the square footprint, including the uphill edge.
@@ -102,10 +101,7 @@ export class Player {
       const delta = Math.atan2(v.x, v.z) - this.root.rotation.y;
       this.root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-16 * dt));
     }
-    const stride = this.grounded ? speed : 0;
-    this.phase += stride * dt * 2.6;
-    this.body.position.y = Math.abs(Math.sin(this.phase)) * stride * 0.011;
-    this.body.rotation.x = speed * 0.016;
+    this.rig?.update(speed, v.y, this.grounded, dt);
   }
 
   debug() {
