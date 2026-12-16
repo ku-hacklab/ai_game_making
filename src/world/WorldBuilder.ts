@@ -31,6 +31,9 @@ export interface ShrineNode {
  */
 export class WorldBuilder {
   readonly shrines: ShrineNode[] = [];
+  /** Shrine of the First Dawn / Winged Cliff Pedestal overlooking Zone 3's Shattered Chasm (post-Boss 2 Wing Awakening). */
+  readonly wingPedestalPos = new THREE.Vector3();
+  private wingBeaconMesh: THREE.Mesh | null = null;
   private readonly geyserRings: THREE.Mesh[] = [];
   private readonly zoneStaticGroups: THREE.Group[] = [];
   private readonly citadelFloorPieces: THREE.Mesh[] = [];
@@ -137,11 +140,12 @@ export class WorldBuilder {
     plinthIM.instanceMatrix.needsUpdate = true;
     this.zoneStaticGroups[0].add(plinthIM);
 
-    const wellY = yAt(0, 125);
+    // Relocated well off to the right edge of the Village plaza (+10.5, 126) so the central Golden Corridor (x = -8..+8) is 100% clear!
+    const wellY = yAt(10.5, 126);
     const well = assets.instantiate('env_village_well').root;
-    well.position.set(0, wellY - 0.16, 125);
+    well.position.set(10.5, wellY - 0.16, 126);
     this.zoneStaticGroups[0].add(well);
-    clutter.registerContactShadow(0, wellY, 125, 2.2);
+    clutter.registerContactShadow(10.5, wellY, 126, 2.2);
 
     // Oak grove (sunk 0.26m into earth + contact shadows!)
     const oakCoords: Array<[number, number]> = [
@@ -380,6 +384,37 @@ export class WorldBuilder {
         activated: z.id === 0,
       });
     }
+
+    // Shrine of the First Dawn / Winged Cliff Pedestal at the Zone 2 -> Zone 3 Shattered Chasm edge (-18, -92)
+    const wpX = -18;
+    const wpZ = -92;
+    const wpY = yAt(wpX, wpZ);
+    this.wingPedestalPos.set(wpX, wpY, wpZ);
+    const wingShrine = assets.instantiate('env_hearthfire_shrine').root;
+    wingShrine.position.set(wpX, wpY - 0.14, wpZ);
+    this.zoneStaticGroups[2].add(wingShrine);
+    clutter.registerContactShadow(wpX, wpY, wpZ, 2.6);
+
+    const beaconGeo = new THREE.CylinderGeometry(0.42, 0.72, 16, 10, 1, true);
+    beaconGeo.translate(0, 8, 0);
+    this.wingBeaconMesh = new THREE.Mesh(
+      beaconGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffe49e,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.wingBeaconMesh.position.set(wpX, wpY, wpZ);
+    this.zoneStaticGroups[2].add(this.wingBeaconMesh);
+
+    const wingLight = new THREE.PointLight(0xffdc88, 2.6, 20, 1.6);
+    wingLight.castShadow = false;
+    wingLight.position.set(wpX, wpY + 3.0, wpZ);
+    this.zoneStaticGroups[2].add(wingLight);
 
     // =========================================================================
     // 4 WIND GEYSERS

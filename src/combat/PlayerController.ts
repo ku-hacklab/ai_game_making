@@ -86,7 +86,12 @@ export class PlayerController implements StoryPlayer {
   fx: ParticleFX | null = null;
   private slashPalette: FxPalette = 'FIRE';
 
-  // Quickstep Dodge / Perfect Dodge / Aerial Dash
+  // Elemental Ritual Channeling State (driven by SpellSystem Hold-to-Charge for [1] Ice & [3] Fire)
+  channelingSpell: 0 | 1 | 3 = 0;
+  channelProgress = 0;
+  private channelBlend = 0;
+
+  // Dodge / Aerial Dash
   private dodgeTimer = 0;
   private dodgeElapsed = 0;
   private dodgeCooldown = 0;
@@ -815,6 +820,11 @@ export class PlayerController implements StoryPlayer {
       if (this.flyBlend > 0.01) {
         this.heroRig.fly(this.flyBlend, Math.min(1, hSpeed / 20), this.velocity.y, this.aerialDashTimer > 0 ? 1 : 0, dt);
       }
+      const wantChannel = this.channelingSpell !== 0 ? 1 : 0;
+      this.channelBlend += (wantChannel - this.channelBlend) * Math.min(1, dt * 14);
+      if (this.channelBlend > 0.01) {
+        this.heroRig.channel(this.channelBlend, this.channelProgress);
+      }
       const wantGuard = this.blocking || this.parryWindowTimer > 0 || this.deflectSnapTimer > 0 || this.blockRecoilTimer > 0 ? 1 : 0;
       // Snappy ~75ms transition into weapon-up guard stance
       this.guardBlend += (wantGuard - this.guardBlend) * Math.min(1, dt * 28);
@@ -945,7 +955,8 @@ export class PlayerController implements StoryPlayer {
       this.velocity.x = this.dodgeDir.x * spd;
       this.velocity.z = this.dodgeDir.z * spd;
     } else if (this.attackPhase === 'NONE') {
-      const targetSpd = (sprinting ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus);
+      const channelSlow = this.channelingSpell !== 0 ? 0.35 : 1.0;
+      const targetSpd = (sprinting && this.channelingSpell === 0 ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus) * channelSlow;
       const tx = hasMove ? moveDir.x * targetSpd : 0;
       const tz = hasMove ? moveDir.z * targetSpd : 0;
       const lerp = Math.min(1, dt * PLAYER_PHYSICS.accelLerp);

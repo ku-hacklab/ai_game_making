@@ -387,10 +387,11 @@ export class BossPhoenix extends EnemyBase {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
 
     if (this.movePhase === 'IDLE') {
-      // Hover and circle dramatically above summit arena
+      // Hover and circle at crisp dogfightable altitude (8.5m-13.5m above arena floor) with sweeping arcs
       const targetX = arena.x + Math.cos(this.orbitAng) * 14;
       const targetZ = arena.z + Math.sin(this.orbitAng) * 14;
-      const targetY = arena.y + (this.obelisks.some((o) => o.alive) ? 12.5 : 5.5);
+      const hoverWave = Math.sin(this.orbitAng * 1.4) * 1.8;
+      const targetY = arena.y + (this.obelisks.some((o) => o.alive) ? 13.0 : 9.8 + hoverWave);
       this.position.x += (targetX - this.position.x) * Math.min(1, dt * 2.5);
       this.position.y += (targetY - this.position.y) * Math.min(1, dt * 2.5);
       this.position.z += (targetZ - this.position.z) * Math.min(1, dt * 2.5);

@@ -462,18 +462,18 @@ export class FoliageAndClutter {
     });
 
     const fenceSpots: Array<[number, number, number]> = [
-      // Lining Village main approach road
-      [-6.5, 118, Math.PI / 2],
-      [-6.5, 114, Math.PI / 2],
-      [-6.5, 110, Math.PI / 2],
-      [6.5, 118, Math.PI / 2],
-      [6.5, 114, Math.PI / 2],
-      [6.5, 110, Math.PI / 2],
+      // Lining Village main approach road with >=16m obstacle-free Golden Corridor (x = ±8.2)
+      [-8.2, 118, Math.PI / 2],
+      [-8.2, 114, Math.PI / 2],
+      [-8.2, 110, Math.PI / 2],
+      [8.2, 118, Math.PI / 2],
+      [8.2, 114, Math.PI / 2],
+      [8.2, 110, Math.PI / 2],
       // Framing Village garden perimeters
-      [-11, 128, 0.18],
-      [-15, 127, 0.18],
-      [11, 128, -0.18],
-      [15, 127, -0.18],
+      [-11.5, 128, 0.18],
+      [-15.5, 127, 0.18],
+      [11.5, 128, -0.18],
+      [15.5, 127, -0.18],
       [-23, 140, Math.PI / 2],
       [-23, 144, Math.PI / 2],
       [23, 140, Math.PI / 2],
@@ -611,11 +611,11 @@ export class FoliageAndClutter {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffc66d });
 
     const lanternSpots: Array<{ x: number; y?: number; z: number; rot: number; addLight?: boolean }> = [
-      // Village Road & Plaza
-      { x: -5.8, z: 128, rot: 0, addLight: true },
-      { x: 5.8, z: 128, rot: Math.PI },
-      { x: -5.8, z: 108, rot: 0 },
-      { x: 5.8, z: 108, rot: Math.PI, addLight: true },
+      // Village Road & Plaza (flanking the >=16m clear central Golden Corridor cleanly)
+      { x: -8.0, z: 128, rot: 0, addLight: true },
+      { x: 8.0, z: 128, rot: Math.PI },
+      { x: -8.0, z: 108, rot: 0 },
+      { x: 8.0, z: 108, rot: Math.PI, addLight: true },
       // Gothic Bridge North & South bank stone abutments (grounded firmly on terrain, never floating!)
       { x: GOTHIC_BRIDGE_POS.x - 3.0, z: GOTHIC_BRIDGE_POS.z + 9.2, rot: 0, addLight: true },
       { x: GOTHIC_BRIDGE_POS.x + 3.0, z: GOTHIC_BRIDGE_POS.z - 9.2, rot: Math.PI },

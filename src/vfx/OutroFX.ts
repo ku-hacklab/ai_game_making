@@ -175,9 +175,12 @@ const ARC_COUNT = 4;
 const ARC_SEGS = 18;
 const _from = new THREE.Vector3();
 
+const _pwEnd = new THREE.Vector3();
+
 export class PlasmaBeam {
   readonly group = new THREE.Group();
-  readonly light: THREE.PointLight;
+  /** Lives directly in the scene and never toggles visibility, so the light count stays constant (no program recompiles). */
+  readonly light: THREE.PointLight | null;
   private readonly coreMat: THREE.ShaderMaterial;
   private readonly glowMat: THREE.ShaderMaterial;
   private readonly helixMat: THREE.ShaderMaterial;
@@ -191,7 +194,7 @@ export class PlasmaBeam {
   readonly start = new THREE.Vector3();
   readonly end = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, noise: THREE.Texture, pal: BeamPalette, private readonly width: number) {
+  constructor(scene: THREE.Scene, noise: THREE.Texture, pal: BeamPalette, private readonly width: number, withLight = true) {
     const ribbonGeo = (segs: number) => {
       const g = new THREE.PlaneGeometry(1, 1, 1, segs);
       g.translate(0.5, 0.5, 0); // uv == position for the shader
@@ -272,11 +275,20 @@ export class PlasmaBeam {
       m.frustumCulled = false;
       this.group.add(m);
     }
-    this.light = new THREE.PointLight(pal.light, 0, 60, 1.4);
-    this.light.castShadow = false;
-    this.group.add(this.light);
+    this.light = withLight ? new THREE.PointLight(pal.light, 0, 60, 1.4) : null;
+    if (this.light) {
+      this.light.castShadow = false;
+      scene.add(this.light);
+    }
     this.group.visible = false;
     scene.add(this.group);
+  }
+
+  /** Render every material once at zero intensity so the first real shot doesn't hitch on shader compiles. */
+  prewarm(at: THREE.Vector3): void {
+    this.setEnds(at, _pwEnd.set(at.x, at.y, at.z - 4));
+    this.group.visible = true;
+    for (const m of [this.coreMat, this.glowMat, this.helixMat, this.arcMat, this.coneMat]) m.uniforms.uIntensity.value = 0;
   }
 
   setEnds(a: THREE.Vector3, b: THREE.Vector3): void {
@@ -291,7 +303,7 @@ export class PlasmaBeam {
   update(dt: number, intensity: number, reach = 1): void {
     this.group.visible = intensity > 0.01;
     if (!this.group.visible) {
-      this.light.intensity = 0;
+      if (this.light) this.light.intensity = 0;
       return;
     }
     this.time += dt;
@@ -312,8 +324,10 @@ export class PlasmaBeam {
       const s = this.width * (1.1 + ph * 1.8);
       this.cones[i].scale.set(s, s, this.width * (0.8 + ph * 1.6));
     }
-    this.light.position.set(0, 0, Math.min(len, 6));
-    this.light.intensity = intensity * (30 + 10 * Math.sin(this.time * 33));
+    if (this.light) {
+      this.light.position.copy(this.end).sub(this.start).normalize().multiplyScalar(Math.min(len, 6)).add(this.start);
+      this.light.intensity = intensity * (30 + 10 * Math.sin(this.time * 33));
+    }
 
     // Re-jag lightning every ~50ms
     this.arcTimer -= dt;

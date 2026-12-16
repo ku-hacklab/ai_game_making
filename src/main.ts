@@ -487,23 +487,39 @@ async function bootstrap(): Promise<void> {
       inventory.equipOrb(2, 'cleave');
       player.recomputeStats(true);
       inventory.refillFlasks(player.maxFlasks);
-      wisps.setObjective(ZONES[3].shrinePos);
+      wisps.setObjective(worldBuilder.wingPedestalPos);
       bus.emit('audio:music', { state: 'EXPLORATION', zoneId: 2 });
       bus.emit('story:subtitle', DIALOGUE.afterBoss2);
-      bus.emit('story:objective', { text: 'Unlocked [2] Dimension Cleave & Rift Blade! Ascend Sky-Shattered Spire (East).' });
+      bus.emit('story:objective', { text: 'Unlocked [2] Dimension Cleave & Rift Blade! Approach the Shrine of the First Dawn at the East Chasm.' });
       story.onSaveProgress?.();
+      return;
+    }
+
+    // Interact [E] with Shrine of the First Dawn / Winged Cliff Pedestal after defeating Boss 2
+    if (bossMantis.defeated && !player.unlockedFlight && player.position.distanceTo(worldBuilder.wingPedestalPos) < 9.0) {
+      story.triggerWingAwakeningCutscene();
       return;
     }
 
     if (bossPhoenix.executable && player.position.distanceTo(bossPhoenix.position) < 10.0) {
       bossPhoenix.completeSoulSteal();
       player.bossesDefeated = countDefeatedBosses();
+      player.unlockedPhoenix = true;
+      player.unlockedFlight = true;
       inventory.grantBossLoot('phoenix');
       inventory.equipWeaponIfStronger('wpn_3_solar_greatsword');
       inventory.equipOrb(3, 'phoenix');
       player.recomputeStats(true);
       inventory.refillFlasks(player.maxFlasks);
-      story.triggerWingAwakeningCutscene();
+      wisps.setObjective(ZONES[4].shrinePos);
+      bus.emit('audio:music', { state: 'ASCENSION_REBIRTH' });
+      bus.emit('vfx:comboBanner', {
+        title: 'SOLAR-ASCENDED WINGS',
+        subtitle: 'UNLOCKED [3] PHOENIX INFERNO & SOLAR GREATSWORD — ASCEND TO FLOATING CITADEL',
+        color: '#ffd24c',
+      });
+      bus.emit('story:objective', { text: 'Unlocked [3] Phoenix Inferno & Solar Greatsword! Soar upward to the Floating Ash Citadel ([F] Fly).' });
+      story.onSaveProgress?.();
       return;
     }
 
@@ -607,7 +623,7 @@ async function bootstrap(): Promise<void> {
     player.unlockedIce = zoneId >= 2;
     player.unlockedCleave = zoneId >= 3;
     player.unlockedPhoenix = zoneId >= 4;
-    player.unlockedFlight = zoneId >= 4;
+    player.unlockedFlight = zoneId >= 3; // Seraphic Wings already unlocked for Zone 3 Phoenix aerial duel (F7)!
     player.unlockedTimeReverse = zoneId >= 4;
     const tier = Math.min(3, Math.max(0, zoneId - 1)) as 0 | 1 | 2 | 3;
     const wpnIds = ['wpn_0_club', 'wpn_1_frost_club', 'wpn_2_rift_blade', 'wpn_3_solar_greatsword'] as const;
@@ -781,6 +797,15 @@ async function bootstrap(): Promise<void> {
       }
 
       if (!player.inspectMode) {
+        // Auto-trigger Wing Awakening when walking onto the Shrine of the First Dawn cliff overlook after Boss 2!
+        if (
+          story.stage === 'JOURNEY' &&
+          bossMantis.defeated &&
+          !player.unlockedFlight &&
+          player.position.distanceTo(worldBuilder.wingPedestalPos) < 7.5
+        ) {
+          story.triggerWingAwakeningCutscene();
+        }
         if (story.stage === 'OUTRO_JUDGMENT_READY' && (input.consumeBuffer('interact') || input.consumeBuffer('attack'))) {
           story.judgmentPressed = true;
         }

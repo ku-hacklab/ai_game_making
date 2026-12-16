@@ -38,6 +38,8 @@ interface GlacialLance {
   age: number;
   flightTime: number;
   detonated: boolean;
+  chargeMult: number;
+  overcharged: boolean;
 }
 
 interface IceSpireItem {
@@ -64,6 +66,8 @@ interface ActivePhoenixWyrm {
   age: number;
   maxAge: number;
   dealtImpact: boolean;
+  chargeMult: number;
+  overcharged: boolean;
 }
 
 interface RuneCircleItem {
@@ -125,6 +129,21 @@ export class SpellSystem {
   private cleaveFocusTimer = 0;
   private pendingSheatheTimer = 0;
   private pendingSheathePos = new THREE.Vector3();
+
+  // Hold-to-Charge Elemental Ritual State & Pre-Allocated Non-Geometric Rune Arrays (ZERO runtime allocations!)
+  private chargingSlot: 0 | 1 | 3 = 0;
+  private chargeTime = 0;
+  private overchargeChimed = false;
+  private readonly ritualGroup = new THREE.Group();
+  private readonly heroRuneOuter: THREE.Mesh;
+  private readonly heroRuneInner: THREE.Mesh;
+  private readonly heroRuneHalo: THREE.Mesh;
+  private readonly coreRuneMain: THREE.Mesh;
+  private readonly coreRuneTilt: THREE.Mesh;
+  private readonly chargeSpears: THREE.Mesh[] = [];
+  private readonly _chargeDir = new THREE.Vector3();
+  private readonly _chargeTarget = new THREE.Vector3();
+  private readonly _chargeParticlePos = new THREE.Vector3();
 
   onSliceConstructs?: (center: THREE.Vector3, radius: number) => number;
   onIceCoreCheck?: (center: THREE.Vector3, radius: number) => void;
@@ -200,6 +219,29 @@ export class SpellSystem {
       scene.add(m);
       this.previewLasers.push(m);
     }
+
+    // Pre-allocate Hold-to-Charge Ritual Rune Circles & Floating Ice Spears (ZERO runtime allocations!)
+    const mkRitualRune = (col: number, horizontal: boolean) => {
+      const mat = createSacredRuneMaterial(col, vfx.vfxTex.texMagicRuneCircle);
+      const mesh = new THREE.Mesh(this.runeGeo, mat);
+      if (horizontal) mesh.rotation.x = -Math.PI / 2;
+      this.ritualGroup.add(mesh);
+      return mesh;
+    };
+    this.heroRuneOuter = mkRitualRune(0x4be0ff, true);
+    this.heroRuneInner = mkRitualRune(0xd4f8ff, true);
+    this.heroRuneHalo = mkRitualRune(0x52e0ff, false);
+    this.coreRuneMain = mkRitualRune(0x52e0ff, true);
+    this.coreRuneTilt = mkRitualRune(0xffa438, false);
+    for (let i = 0; i < 6; i++) {
+      const spear = new THREE.Mesh(this.lanceGeo, this.iceMat);
+      spear.scale.setScalar(0.32);
+      spear.visible = false;
+      this.ritualGroup.add(spear);
+      this.chargeSpears.push(spear);
+    }
+    this.ritualGroup.visible = false;
+    scene.add(this.ritualGroup);
   }
 
   /** Builds a sculpted asymmetric 3-shard faceted crystal cluster (ZERO plain untextured cones!). */
@@ -254,21 +296,64 @@ export class SpellSystem {
   }
 
   castSlot(slot: 1 | 2 | 3, player: PlayerLike, enemies: readonly EnemyBase[], enemyMgr: EnemyManager): void {
-    if (slot === 1) this.castGlacialSovereign(player);
-    else if (slot === 2) this.beginDimensionCleaveFocus(player);
-    else if (slot === 3) this.castPhoenixInferno(player);
+    if (slot === 2) {
+      this.cancelCharge(player);
+      this.beginDimensionCleaveFocus(player);
+      return;
+    }
+    if (slot === 1) {
+      if (this.iceCd > 0 || player.aether < SPELL_CONFIG.ice.aether || this.chargingSlot === 1) return;
+      this.beginRitualCharge(1, player);
+    } else if (slot === 3) {
+      if (this.phoenixCd > 0 || player.aether < SPELL_CONFIG.phoenix.aether || this.chargingSlot === 3) return;
+      this.beginRitualCharge(3, player);
+    }
     void enemies;
     void enemyMgr;
   }
 
+  private beginRitualCharge(slot: 1 | 3, player: PlayerLike): void {
+    this.chargingSlot = slot;
+    this.chargeTime = 0;
+    this.overchargeChimed = false;
+    player.channelingSpell = slot;
+    player.channelProgress = 0;
+    this.ritualGroup.visible = true;
+
+    const isIce = slot === 1;
+    const primary = isIce ? 0x4be0ff : 0xff6b1c;
+    const secondary = isIce ? 0xd8f8ff : 0xffd24c;
+    (this.heroRuneOuter.material as THREE.ShaderMaterial).uniforms.uColor.value.setHex(primary);
+    (this.heroRuneInner.material as THREE.ShaderMaterial).uniforms.uColor.value.setHex(secondary);
+    (this.heroRuneHalo.material as THREE.ShaderMaterial).uniforms.uColor.value.setHex(primary);
+    (this.coreRuneMain.material as THREE.ShaderMaterial).uniforms.uColor.value.setHex(primary);
+    (this.coreRuneTilt.material as THREE.ShaderMaterial).uniforms.uColor.value.setHex(secondary);
+
+    this.coreRuneMain.rotation.set(isIce ? -Math.PI / 2 : 0, 0, 0);
+    this.coreRuneTilt.visible = !isIce;
+    for (let i = 0; i < this.chargeSpears.length; i++) {
+      this.chargeSpears[i].visible = isIce;
+    }
+    bus.emit('audio:sfx', { name: isIce ? 'ice_cast' : 'cleave_focus_start', intensity: 0.6, pitch: 0.8 });
+  }
+
+  private cancelCharge(player: PlayerLike): void {
+    this.chargingSlot = 0;
+    this.chargeTime = 0;
+    this.overchargeChimed = false;
+    this.ritualGroup.visible = false;
+    player.channelingSpell = 0;
+    player.channelProgress = 0;
+  }
+
   // ===========================================================================
-  // [1] GLACIAL SOVEREIGN — 8m + 12m Runes, Hyper-Velocity Lance, 22 Ice Spires (3.5-8.5m!)
+  // [1] GLACIAL SOVEREIGN — Hold-to-Charge Ritual + 16-28 Towering Ice Spires!
   // ===========================================================================
-  private castGlacialSovereign(player: PlayerLike): void {
+  private castGlacialSovereign(player: PlayerLike, chargeMult = 1.0, overcharged = false): void {
     const cfg = SPELL_CONFIG.ice;
     if (this.iceCd > 0 || !player.spendAether(cfg.aether)) return;
     this.iceCd = cfg.cooldown;
-    bus.emit('audio:sfx', { name: 'ice_cast' });
+    bus.emit('audio:sfx', { name: 'ice_cast', pitch: overcharged ? 1.15 : 1.0 });
 
     const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     if (player.lockedTarget && player.lockedTarget.alive) {
@@ -277,19 +362,20 @@ export class SpellSystem {
       if (dir.lengthSq() > 0.01) dir.normalize();
     }
 
-    const targetPos = player.position.clone().addScaledVector(dir, 14.5);
+    const targetPos = player.position.clone().addScaledVector(dir, 14.5 * Math.min(1.25, chargeMult));
     targetPos.y = this.terrain.getTerrainHeight(targetPos.x, targetPos.z, player.position.y + 6);
 
-    // 2 MASSIVE counter-rotating 3D sacred frost-rune circles: 8m under hero + 12m at target!
-    this.spawnRuneCircle(player.position, 0x4be0ff, 8.0, 2.2, 2.4, false);
-    this.spawnRuneCircle(player.position, 0xc8f6ff, 6.2, 2.2, -3.1, false);
-    this.spawnRuneCircle(targetPos, 0x52dcff, 12.0, 3.0, -2.0, false);
+    // Expanding counter-rotating sacred frost-rune circles scaled by charge tier!
+    this.spawnRuneCircle(player.position, 0x4be0ff, 8.0 * chargeMult, 2.2, 2.4, false);
+    this.spawnRuneCircle(player.position, 0xc8f6ff, 6.2 * chargeMult, 2.2, -3.1, false);
+    this.spawnRuneCircle(targetPos, 0x52dcff, 12.0 * chargeMult, 3.0, -2.0, false);
 
-    this.vfx.flashSpellLight(player.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x52e0ff, 26, 38, 0.55);
+    this.vfx.flashSpellLight(player.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x52e0ff, 26 * chargeMult, 38 * chargeMult, 0.55);
 
     // Launch blinding hyper-velocity Refractive Glacial Lance
     const origin = player.position.clone().add(new THREE.Vector3(0, 2.2, 0)).addScaledVector(dir, 1.5);
     const lanceMesh = new THREE.Mesh(this.lanceGeo, this.iceMat);
+    lanceMesh.scale.setScalar(chargeMult);
     lanceMesh.position.copy(origin);
     lanceMesh.lookAt(targetPos);
     this.scene.add(lanceMesh);
@@ -302,31 +388,35 @@ export class SpellSystem {
       age: 0,
       flightTime: 0.22,
       detonated: false,
+      chargeMult,
+      overcharged,
     });
   }
 
   private detonateGlacialLance(lance: GlacialLance, player: PlayerLike, enemies: readonly EnemyBase[]): void {
     const cfg = SPELL_CONFIG.ice;
     const impactPos = lance.target;
+    const m = lance.chargeMult;
 
-    // HEAVY Visceral Impact Sequence + Bright Cyan Spell PointLight + Colossal Rings!
-    this.vfx.triggerImpact('HEAVY', impactPos);
-    this.vfx.flashSpellLight(impactPos.clone().add(new THREE.Vector3(0, 3.5, 0)), 0x4ce6ff, 38, 54, 1.15);
-    this.vfx.spawnRing(impactPos, 0x8be8ff, 1.2, 16.0, 0.52);
-    this.vfx.spawnRing(impactPos, 0xd8f8ff, 0.8, 24.0, 0.72);
-    this.vfx.spawnSparks(impactPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x9ef0ff, 75, 22, 1.35, 0.75, -14);
-    this.vfx.spawnCrystalShards(impactPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 36, 16, 0x9eeeff);
-    this.vfx.spawnClouds(impactPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xc8f4ff, 28, 8, 1.5, 4.8, 1.4, 1.2);
-    bus.emit('audio:sfx', { name: 'ice_shatter' });
+    // HEAVY or ULTIMATE (Max Overcharge) Visceral Impact Sequence + Bright Cyan Spell PointLight!
+    this.vfx.triggerImpact(lance.overcharged ? 'ULTIMATE' : 'HEAVY', impactPos);
+    this.vfx.flashSpellLight(impactPos.clone().add(new THREE.Vector3(0, 3.5, 0)), 0x4ce6ff, 38 * m, 54 * m, 1.15);
+    this.vfx.spawnRing(impactPos, 0x8be8ff, 1.2, 16.0 * m, 0.52);
+    this.vfx.spawnRing(impactPos, 0xd8f8ff, 0.8, 24.0 * m, 0.72);
+    this.vfx.spawnSparks(impactPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x9ef0ff, Math.round(75 * m), 22, 1.35, 0.75, -14);
+    this.vfx.spawnCrystalShards(impactPos.clone().add(new THREE.Vector3(0, 1.5, 0)), Math.min(60, Math.round(36 * m)), 16, 0x9eeeff);
+    this.vfx.spawnClouds(impactPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xc8f4ff, Math.round(24 * m), 8, 1.5, 4.8 * m, 1.4, 1.2);
+    bus.emit('audio:sfx', { name: 'ice_shatter', intensity: lance.overcharged ? 1.2 : 1.0 });
 
-    // Erupt 22 jagged translucent GLSL Ice Spires (3.5m - 8.5m tall!) progressively outward!
-    for (let i = 0; i < 22; i++) {
+    // Erupt 16-28 towering jagged translucent GLSL Ice Spires progressively outward!
+    const spireCount = lance.overcharged ? 28 : m > 1.1 ? 22 : 16;
+    for (let i = 0; i < spireCount; i++) {
       const idx = this.spireCursor;
       this.spireCursor = (this.spireCursor + 1) % MAX_SPIRES;
       const sp = this.spires[idx];
-      const ringT = i / 22;
-      const ang = i * 2.39996; // Golden-angle spiral distribution
-      const rad = 1.4 + ringT * 10.5;
+      const ringT = i / spireCount;
+      const ang = i * 2.39996;
+      const rad = 1.4 + ringT * (10.5 * m);
       const sx = impactPos.x + Math.cos(ang) * rad;
       const sz = impactPos.z + Math.sin(ang) * rad;
       const sy = this.terrain.getTerrainHeight(sx, sz, impactPos.y + 6);
@@ -335,37 +425,37 @@ export class SpellSystem {
       sp.rotY = ang;
       sp.tiltX = Math.cos(ang) * (0.14 + ringT * 0.28);
       sp.tiltZ = Math.sin(ang) * (0.14 + ringT * 0.28);
-      sp.targetH = 3.5 + (1 - ringT * 0.45) * 5.0 + Math.random() * 1.4;
-      sp.radius = 0.75 + (1 - ringT * 0.4) * 0.85;
+      sp.targetH = (3.5 + (1 - ringT * 0.45) * 5.0 + Math.random() * 1.4) * Math.min(1.4, m);
+      sp.radius = (0.75 + (1 - ringT * 0.4) * 0.85) * Math.min(1.3, m);
       sp.delay = ringT * 0.22;
       sp.age = 0;
       sp.maxAge = 3.4;
     }
 
-    // Spawn 14m reflective Frozen Battlefield Sacred Rune Zone (10s)
-    const zoneMat = createSacredRuneMaterial(0x6be8ff);
+    // Spawn reflective Frozen Battlefield Sacred Rune Zone (10s) using texMagicRuneCircle
+    const zoneMat = createSacredRuneMaterial(0x6be8ff, this.vfx.vfxTex.texMagicRuneCircle);
     zoneMat.uniforms.uOpacity.value = 0.62;
     const zoneMesh = new THREE.Mesh(this.runeGeo, zoneMat);
     zoneMesh.rotation.x = -Math.PI / 2;
-    zoneMesh.scale.setScalar(cfg.zoneRadius * 2.1);
+    zoneMesh.scale.setScalar(cfg.zoneRadius * 2.1 * m);
     zoneMesh.position.set(impactPos.x, impactPos.y + 0.14, impactPos.z);
     this.scene.add(zoneMesh);
-    this.frozenZones.push({ mesh: zoneMesh, mat: zoneMat, center: impactPos.clone(), radius: cfg.zoneRadius + 1.5, remaining: cfg.zoneDuration });
+    this.frozenZones.push({ mesh: zoneMesh, mat: zoneMat, center: impactPos.clone(), radius: (cfg.zoneRadius + 1.5) * m, remaining: cfg.zoneDuration });
 
     if (impactPos.y < 3.5 && impactPos.x > -165 && impactPos.x < 45 && impactPos.z > 50 && impactPos.z < 96) {
-      this.river.freezeSurface(impactPos, cfg.zoneRadius + 3);
+      this.river.freezeSurface(impactPos, (cfg.zoneRadius + 3) * m);
     }
 
-    this.interactivity.affectArea(impactPos, cfg.zoneRadius + 2, 'FREEZE');
-    this.onIceCoreCheck?.(impactPos, cfg.zoneRadius + 4);
+    this.interactivity.affectArea(impactPos, (cfg.zoneRadius + 2) * m, 'FREEZE');
+    this.onIceCoreCheck?.(impactPos, (cfg.zoneRadius + 4) * m);
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e.alive) continue;
       const d = e.position.distanceTo(impactPos);
       const dLine = e.position.distanceTo(player.position);
-      if (d <= cfg.zoneRadius + e.radius + 2.5 || (dLine <= cfg.range && e.position.clone().sub(player.position).normalize().dot(lance.dir) > 0.7)) {
-        e.takeDamage(cfg.damage, cfg.posture, lance.dir, 6, 'ice');
+      if (d <= (cfg.zoneRadius + 2.5) * m + e.radius || (dLine <= cfg.range * m && e.position.clone().sub(player.position).normalize().dot(lance.dir) > 0.7)) {
+        e.takeDamage(Math.round(cfg.damage * m), Math.round(cfg.posture * m), lance.dir, 6 * m, 'ice');
         if (!e.isBoss || e.state === 'STAGGERED' || e.assetKey === 'boss_mantis') {
           e.applyFreeze(e.isBoss ? cfg.bossFreezeDuration : cfg.freezeDuration);
         }
@@ -522,15 +612,15 @@ export class SpellSystem {
   }
 
   // ===========================================================================
-  // [3] PHOENIX INFERNO — 16m Sky Portal + 14m Multi-Segment Fire Phoenix + 18m Flame Pillars!
+  // [3] PHOENIX INFERNO — Hold-to-Charge Ritual + Colossal Molten Fire Phoenix!
   // ===========================================================================
-  private castPhoenixInferno(player: PlayerLike): void {
+  private castPhoenixInferno(player: PlayerLike, chargeMult = 1.0, overcharged = false): void {
     const cfg = SPELL_CONFIG.phoenix;
     if (this.phoenixCd > 0 || !player.spendAether(cfg.aether)) return;
     this.phoenixCd = cfg.cooldown;
-    bus.emit('audio:sfx', { name: 'phoenix_cast' });
-    bus.emit('audio:sfx', { name: 'boss_roar', pitch: 1.2, intensity: 0.85 });
-    bus.emit('camera:trauma', { amount: 0.48 });
+    bus.emit('audio:sfx', { name: 'phoenix_cast', intensity: overcharged ? 1.2 : 1.0 });
+    bus.emit('audio:sfx', { name: 'boss_roar', pitch: overcharged ? 1.0 : 1.2, intensity: overcharged ? 1.15 : 0.85 });
+    bus.emit('camera:trauma', { amount: overcharged ? 0.75 : 0.48 });
 
     const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
     if (player.lockedTarget && player.lockedTarget.alive) {
@@ -539,11 +629,11 @@ export class SpellSystem {
       if (dir.lengthSq() > 0.01) dir.normalize();
     }
 
-    // Colossal 16m rotating molten-gold sacred rune sky portal!
+    // Colossal rotating molten-gold sacred rune sky portal scaled by charge tier!
     const portalPos = player.position.clone().addScaledVector(dir, -4.5).add(new THREE.Vector3(0, 11.5, 0));
-    this.spawnRuneCircle(portalPos, 0xff7828, 16.0, 2.8, 1.8, true);
-    this.spawnRuneCircle(portalPos, 0xffd24c, 11.5, 2.8, -2.4, true);
-    this.vfx.flashSpellLight(portalPos, 0xff6218, 42, 60, 1.4);
+    this.spawnRuneCircle(portalPos, 0xff7828, 16.0 * chargeMult, 2.8, 1.8, true);
+    this.spawnRuneCircle(portalPos, 0xffd24c, 11.5 * chargeMult, 2.8, -2.4, true);
+    this.vfx.flashSpellLight(portalPos, 0xff6218, 42 * chargeMult, 60 * chargeMult, 1.4);
 
     // Multi-segment animated 3D Fire Phoenix / Wyrm (14m wingspan!)
     const wyrm = new THREE.Group();
@@ -592,6 +682,8 @@ export class SpellSystem {
       age: 0,
       maxAge: 2.35,
       dealtImpact: false,
+      chargeMult,
+      overcharged,
     });
   }
 
@@ -623,6 +715,135 @@ export class SpellSystem {
     this.iceCd = Math.max(0, this.iceCd - dt);
     this.cleaveCd = Math.max(0, this.cleaveCd - dt);
     this.phoenixCd = Math.max(0, this.phoenixCd - dt);
+
+    // Update Hold-to-Charge Elemental Rituals ([1] Glacial Sovereign & [3] Phoenix Inferno)
+    if (this.chargingSlot !== 0) {
+      const slot = this.chargingSlot;
+      const held =
+        (slot === 1 && (this.input.keys.has('Digit1') || this.input.leftMouseDown)) ||
+        (slot === 3 && (this.input.keys.has('Digit3') || this.input.leftMouseDown));
+      if (held && !player.controlsLocked && player.hp > 0) {
+        this.chargeTime = Math.min(2.2, this.chargeTime + unscaledDt);
+        const prog = Math.min(1, this.chargeTime / 1.45);
+        player.channelingSpell = slot;
+        player.channelProgress = prog;
+        const isIce = slot === 1;
+
+        // MAX OVERCHARGE lock-in chime + flash at >= 1.25s!
+        if (this.chargeTime >= 1.25 && !this.overchargeChimed) {
+          this.overchargeChimed = true;
+          bus.emit('audio:sfx', { name: 'ui_rank_up', pitch: isIce ? 1.35 : 0.95, intensity: 1.0 });
+          bus.emit('camera:fovSurge', { delta: -5.0, duration: 0.16 });
+          this.vfx.spawnRing(player.position, isIce ? 0x8be8ff : 0xffaa38, 1.2, isIce ? 12 : 14, 0.35);
+          this.engine.pulseBloom(0.65);
+        }
+
+        // Compute aim direction & target / conjuration core position
+        this._chargeDir.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+        if (player.lockedTarget && player.lockedTarget.alive) {
+          this._chargeDir.subVectors(player.lockedTarget.position, player.position);
+          this._chargeDir.y = 0;
+          if (this._chargeDir.lengthSq() > 0.01) this._chargeDir.normalize();
+        }
+        const expand = 1.0 + prog * 1.8; // lerp(1.0, 2.8, prog)
+        const spinSpd = 1.6 + prog * 4.5;
+
+        // Around Hero: twin counter-rotating ground rune circles + tilted shoulder halo
+        const heroBase = isIce ? 3.5 : 4.0;
+        const heroOuterSz = heroBase * expand;
+        this.heroRuneOuter.position.set(player.position.x, player.position.y + 0.16, player.position.z);
+        this.heroRuneOuter.scale.setScalar(heroOuterSz);
+        this.heroRuneOuter.rotation.z += unscaledDt * spinSpd;
+
+        this.heroRuneInner.position.set(player.position.x, player.position.y + 0.2, player.position.z);
+        this.heroRuneInner.scale.setScalar(heroOuterSz * 0.72);
+        this.heroRuneInner.rotation.z -= unscaledDt * spinSpd * 1.45;
+
+        this.heroRuneHalo.position.set(
+          player.position.x - this._chargeDir.x * 0.85,
+          player.position.y + 1.45,
+          player.position.z - this._chargeDir.z * 0.85,
+        );
+        this.heroRuneHalo.lookAt(
+          player.position.x + this._chargeDir.x * 6,
+          player.position.y + 1.45,
+          player.position.z + this._chargeDir.z * 6,
+        );
+        this.heroRuneHalo.rotation.z += unscaledDt * spinSpd * 1.2;
+        this.heroRuneHalo.scale.setScalar(1.8 + prog * 2.4);
+
+        // Update rune shader pulse
+        for (const rm of [this.heroRuneOuter, this.heroRuneInner, this.heroRuneHalo, this.coreRuneMain, this.coreRuneTilt]) {
+          const u = (rm.material as THREE.ShaderMaterial).uniforms;
+          u.uTime.value = elapsed;
+          u.uOpacity.value = 0.65 + prog * 0.35;
+        }
+
+        if (isIce) {
+          // Projected Frost Targeting Sigil (4m -> 14m) + 6 floating refractive ice spears pointing at target!
+          this._chargeTarget.copy(player.position).addScaledVector(this._chargeDir, 14.5);
+          this._chargeTarget.y = this.terrain.getTerrainHeight(this._chargeTarget.x, this._chargeTarget.z, player.position.y + 6);
+          this.coreRuneMain.position.set(this._chargeTarget.x, this._chargeTarget.y + 0.2, this._chargeTarget.z);
+          this.coreRuneMain.scale.setScalar(4.0 + prog * 10.0);
+          this.coreRuneMain.rotation.z -= unscaledDt * spinSpd * 0.9;
+
+          const spearCount = Math.min(6, 2 + Math.floor(prog * 5));
+          for (let i = 0; i < this.chargeSpears.length; i++) {
+            const sp = this.chargeSpears[i];
+            sp.visible = i < spearCount;
+            if (!sp.visible) continue;
+            const a = (i / spearCount) * Math.PI * 2 + elapsed * 1.8;
+            sp.position.set(
+              player.position.x + Math.cos(a) * (1.8 + prog * 1.2),
+              player.position.y + 2.6 + Math.sin(a * 2 + elapsed * 3) * 0.3,
+              player.position.z + Math.sin(a) * (1.8 + prog * 1.2),
+            );
+            sp.lookAt(this._chargeTarget);
+            sp.scale.setScalar(0.28 + prog * 0.22);
+          }
+          // Inward-swirling frost mist & diamond sparks
+          if (Math.random() < unscaledDt * 24) {
+            this._chargeParticlePos.set(
+              this._chargeTarget.x + (Math.random() - 0.5) * 6,
+              this._chargeTarget.y + 0.6,
+              this._chargeTarget.z + (Math.random() - 0.5) * 6,
+            );
+            this.vfx.spawnSparks(this._chargeParticlePos, 0x8be8ff, 2, 7, 0.75, 0.35, 3);
+            this.vfx.spawnClouds(this._chargeTarget, 0xc8f4ff, 1, 3, 0.8, 2.4, 0.6, 1.0);
+          }
+        } else {
+          // Phoenix Inferno: concentric fiery rune circles RIGHT AROUND the conjuring sky/flame vortex (5m -> 18m)!
+          this._chargeTarget.copy(player.position).addScaledVector(this._chargeDir, -3.8);
+          this._chargeTarget.y += 8.5 + prog * 3.0;
+          this.coreRuneMain.position.copy(this._chargeTarget);
+          this.coreRuneMain.lookAt(player.position.x + this._chargeDir.x * 20, player.position.y + 2, player.position.z + this._chargeDir.z * 20);
+          this.coreRuneMain.scale.setScalar(5.0 + prog * 13.0);
+          this.coreRuneMain.rotation.z += unscaledDt * spinSpd * 0.85;
+
+          this.coreRuneTilt.position.copy(this._chargeTarget);
+          this.coreRuneTilt.rotation.set(elapsed * 1.6, elapsed * 2.1, -elapsed * 1.4);
+          this.coreRuneTilt.scale.setScalar(3.6 + prog * 9.5);
+
+          this.wyrmLight.position.copy(this._chargeTarget);
+          this.wyrmLight.intensity = 14 + prog * 30 + Math.sin(elapsed * 24) * 4;
+          if (Math.random() < unscaledDt * 34) {
+            this.vfx.spawnSparks(this._chargeTarget, 0xff9233, 3, 11, 0.9, 0.42, 2);
+            this.vfx.fx.core(this._chargeTarget, 'FIRE', unscaledDt, 1.8 + prog * 2.4);
+          }
+        }
+      } else {
+        // RELEASE -> unleash scaled spell!
+        const t = this.chargeTime;
+        const mult = t >= 1.25 ? 1.75 : t >= 0.45 ? 1.35 : 1.0;
+        const overcharged = t >= 1.25;
+        this.cancelCharge(player);
+        if (slot === 1) {
+          this.castGlacialSovereign(player, mult, overcharged);
+        } else {
+          this.castPhoenixInferno(player, mult, overcharged);
+        }
+      }
+    }
 
     if (this.cleaveFocusActive) {
       this.cleaveFocusTimer -= unscaledDt;
@@ -781,34 +1002,36 @@ export class SpellSystem {
         const impact = w.group.position.clone();
         impact.y = this.terrain.getTerrainHeight(impact.x, impact.z, impact.y + 6);
         const cfg = SPELL_CONFIG.phoenix;
+        const wm = w.chargeMult;
 
-        // HEAVY Impact Frame + 6 Towering 12-18m Flame Pillars + 150 Embers + 26m Shockwave!
-        this.vfx.triggerImpact('HEAVY', impact);
-        this.vfx.fx.burst(_fxP.copy(impact).setY(impact.y + 2), 'FIRE', { count: 200, speed: 16, size: 2.6, life: 0.9, smoke: 60, upward: 0.7 });
-        this.vfx.fx.groundRing(impact, 'FIRE', 14, { count: 120, size: 2.2, life: 0.6 });
-        this.vfx.flashSpellLight(impact.clone().add(new THREE.Vector3(0, 5, 0)), 0xff5514, 45, 60, 1.35);
-        this.vfx.spawnScorchDecal(impact, 3.2, 14);
-        this.vfx.spawnRing(impact, 0xff6218, 1.5, 26.0, 0.65);
-        this.vfx.spawnRing(impact, 0xffd24c, 1.0, 18.0, 0.48);
-        this.vfx.spawnSparks(impact.clone().add(new THREE.Vector3(0, 2, 0)), 0xff8c28, 150, 25, 1.5, 1.05, 4.2);
-        this.vfx.spawnClouds(impact.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xff4410, 32, 10, 2.0, 6.2, 1.35, 5.5);
+        // HEAVY or ULTIMATE (Max Overcharge) Impact Frame + Towering Flame Pillars + Embers + Shockwave!
+        this.vfx.triggerImpact(w.overcharged ? 'ULTIMATE' : 'HEAVY', impact);
+        this.vfx.fx.burst(_fxP.copy(impact).setY(impact.y + 2), 'FIRE', { count: Math.round(180 * wm), speed: 16 * wm, size: 2.6 * wm, life: 0.9, smoke: 60, upward: 0.7 });
+        this.vfx.fx.groundRing(impact, 'FIRE', 14 * wm, { count: Math.round(100 * wm), size: 2.2, life: 0.6 });
+        this.vfx.flashSpellLight(impact.clone().add(new THREE.Vector3(0, 5, 0)), 0xff5514, 45 * wm, 60 * wm, 1.35);
+        this.vfx.spawnScorchDecal(impact, 3.2 * wm, 14);
+        this.vfx.spawnRing(impact, 0xff6218, 1.5, 26.0 * wm, 0.65);
+        this.vfx.spawnRing(impact, 0xffd24c, 1.0, 18.0 * wm, 0.48);
+        this.vfx.spawnSparks(impact.clone().add(new THREE.Vector3(0, 2, 0)), 0xff8c28, Math.min(200, Math.round(120 * wm)), 25, 1.5, 1.05, 4.2);
+        this.vfx.spawnClouds(impact.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xff4410, Math.round(28 * wm), 10, 2.0, 6.2 * wm, 1.35, 5.5);
 
-        for (let p = 0; p < 6; p++) {
-          const ang = (p / 6) * Math.PI * 2 + 0.3;
-          const pr = p === 0 ? 0.5 : 5.5 + (p % 2) * 3.5;
+        const pillarCount = w.overcharged ? 8 : 6;
+        for (let p = 0; p < pillarCount; p++) {
+          const ang = (p / pillarCount) * Math.PI * 2 + 0.3;
+          const pr = p === 0 ? 0.5 : (5.5 + (p % 2) * 3.5) * wm;
           const px = impact.x + Math.cos(ang) * pr;
           const pz = impact.z + Math.sin(ang) * pr;
           const py = this.terrain.getTerrainHeight(px, pz, impact.y + 6);
           this.vfx.spawnFlamePillar(
             new THREE.Vector3(px, py, pz),
             p % 2 === 0 ? 0xff5a18 : 0xffb838,
-            p === 0 ? 2.4 : 1.55,
-            p === 0 ? 22 : 13 + (p % 3) * 3,
+            (p === 0 ? 2.4 : 1.55) * Math.min(1.35, wm),
+            (p === 0 ? 22 : 13 + (p % 3) * 3) * Math.min(1.4, wm),
             1.25,
           );
         }
 
-        this.interactivity.affectArea(impact, cfg.radius + 3, 'BURN');
+        this.interactivity.affectArea(impact, (cfg.radius + 3) * wm, 'BURN');
 
         let triggeredSteam = false;
         for (let ei = 0; ei < enemies.length; ei++) {

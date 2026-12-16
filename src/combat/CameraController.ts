@@ -204,21 +204,28 @@ export class CameraController {
     if (!Number.isFinite(this.pitch)) this.pitch = 0.24;
     const safeMouseX = Number.isFinite(mouseDeltaX) ? THREE.MathUtils.clamp(mouseDeltaX, -220, 220) : 0;
     const safeMouseY = Number.isFinite(mouseDeltaY) ? THREE.MathUtils.clamp(mouseDeltaY, -220, 220) : 0;
+    // Aerial Lock-On Framing: when targeting a flying/elevated boss (dy > 4m), pull back +2.5m..+4.5m & raise pivot +1.2m!
+    const aerialDeltaY = lockOnTarget ? Math.max(0, lockOnTarget.y - heroPos.y - 4.0) : 0;
+    const aerialFactor = THREE.MathUtils.clamp(aerialDeltaY / 10.0, 0, 1);
+    const aerialDistBonus = aerialFactor > 0 ? 2.5 + aerialFactor * 2.0 : 0;
+    const aerialPivotBonus = aerialFactor * 1.2;
+
     if (this.room) this.targetDistance = 3.4;
-    else this.targetDistance = isFlying ? 7.8 : lockOnTarget ? 6.8 : 5.8;
+    else this.targetDistance = (isFlying ? 7.8 : lockOnTarget ? 6.8 : 5.8) + aerialDistBonus;
     this.distance += (this.targetDistance - this.distance) * Math.min(1, unscaledDt * 6);
 
     if (lockOnTarget) {
-      // Smoothly orient yaw/pitch to frame BOTH hero and locked target
+      // Smoothly orient yaw/pitch to frame BOTH hero and locked target (comfortably framed even for aerial bosses!)
       _toTarget.subVectors(lockOnTarget, heroPos);
       const desiredYaw = Math.atan2(_toTarget.x, _toTarget.z);
       let diff = desiredYaw - this.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.yaw += diff * Math.min(1, dt * 8.5);
-      const hDist = Math.max(2.0, Math.hypot(_toTarget.x, _toTarget.z));
-      const desiredPitch = THREE.MathUtils.clamp(0.24 - (_toTarget.y / hDist) * 0.45, -0.25, 0.62);
-      this.pitch += (desiredPitch - this.pitch) * Math.min(1, dt * 6.5);
+      const hDist = Math.max(3.5, Math.hypot(_toTarget.x, _toTarget.z));
+      const rawPitch = 0.24 - (_toTarget.y / hDist) * (aerialFactor > 0 ? 0.36 : 0.45);
+      const desiredPitch = THREE.MathUtils.clamp(rawPitch, -0.32, 0.55);
+      this.pitch += (desiredPitch - this.pitch) * Math.min(1, dt * 5.5);
     } else {
       this.yaw -= safeMouseX * 0.0024;
       this.pitch = THREE.MathUtils.clamp(this.pitch + safeMouseY * 0.0022, -0.45, 1.15);
@@ -226,7 +233,7 @@ export class CameraController {
 
     const cosP = Math.cos(this.pitch);
     const sinP = Math.sin(this.pitch);
-    _targetPos.set(heroPos.x, heroPos.y + 1.55, heroPos.z);
+    _targetPos.set(heroPos.x, heroPos.y + 1.55 + aerialPivotBonus, heroPos.z);
 
     // Slight over-shoulder right offset when locked on so player never obscures target
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));

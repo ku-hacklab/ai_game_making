@@ -406,6 +406,20 @@ export class HeroRig {
     }
   }
 
+  /** Elemental Spell Channeling Stance: raised channeling arm, braced torso, subtle power tremor. */
+  channel(weight: number, progress: number) {
+    if (weight <= 0.001) return;
+    const right = this.limbs[0], left = this.limbs[1];
+    const tremor = Math.sin(this.time * 32) * 0.025 * progress;
+    this.blend(this.chest, weight, -0.14 - progress * 0.12, -0.18, tremor);
+    this.blend(this.head, weight, -0.12 - progress * 0.1, 0.14, 0);
+    // Right weapon arm raised high channeling energy; left hand extended toward conjuration core
+    this.blend(right.arm, weight, -2.15 - progress * 0.32, 0.25, 1.12, 'YXZ');
+    this.blend(right.elbow, weight, 0.45, 0.65, 0, 'YXZ');
+    this.blend(left.arm, weight, -1.45, -0.45, -0.85, 'YXZ');
+    this.blend(left.elbow, weight, 0.35, -0.55, 0, 'YXZ');
+  }
+
   /**
    * Snappy Bloodborne/DMC-style directional Quickstep:
    * Immediately drops center of mass (-0.28m crouch), leans sharply into local dodge direction

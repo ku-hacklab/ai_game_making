@@ -40,6 +40,8 @@ export interface PlayerLike {
   /** Input lock used by cutscenes. */
   controlsLocked: boolean;
   flying: boolean;
+  channelingSpell?: 0 | 1 | 3;
+  channelProgress?: number;
   readonly lockedTarget: CombatTarget | null;
   /** Gold = parryable, crimson = must dodge, cyan = projectile. */
   receiveAttack(damage: number, telegraph: Telegraph, attackerPos: THREE.Vector3, isProjectile?: boolean): AttackResult;
