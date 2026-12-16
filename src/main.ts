@@ -267,6 +267,7 @@ async function bootstrap(): Promise<void> {
   };
 
   player = new PlayerController(engine.scene, assets, textures.contactShadow, vfxTextures);
+  player.fx = vfx.fx;
   player.difficulty = saved.difficulty;
 
   // Integrate teammate's persistent medieval Inventory & Equipment Panel ([I])

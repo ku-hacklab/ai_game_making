@@ -20,6 +20,9 @@ import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
 export type { CombatTarget } from '../game/PlayerLike';
+import type { ParticleFX, FxPalette } from '../vfx/ParticleFX';
+
+const _slashP = new THREE.Vector3();
 import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
 
 const _fwd = new THREE.Vector3();
@@ -76,12 +79,17 @@ export class PlayerController implements StoryPlayer {
   private slashArcMesh: THREE.Mesh;
   private slashArcMat: THREE.ShaderMaterial;
   private slashArcTimer = 0;
+  /** Set from main.ts: soft particle layer for slash trails. */
+  fx: ParticleFX | null = null;
+  private slashPalette: FxPalette = 'FIRE';
 
   // Dodge / Aerial Dash
   private dodgeTimer = 0;
   private dodgeCooldown = 0;
   private readonly dodgeDir = new THREE.Vector3();
   iFrameTimer = 0;
+  /** Post-hit grace so overlapping hazards/breath ticks can't chain-kill. */
+  private hurtGraceTimer = 0;
   private aerialDashTimer = 0;
   private readonly aerialDashDir = new THREE.Vector3();
 
@@ -255,6 +263,7 @@ export class PlayerController implements StoryPlayer {
     }
     const ribbonHex = tier === 0 ? 0xff9a38 : tier === 1 ? 0x52e0ff : tier === 2 ? 0xb852ff : 0xffd24c;
     (this.slashArcMat.uniforms.uColor.value as THREE.Color).setHex(ribbonHex);
+    this.slashPalette = tier === 0 ? 'FIRE' : tier === 1 ? 'FROST' : tier === 2 ? 'RIFT' : 'SOLAR';
   }
 
   setWeaponVisible(visible: boolean): void {
@@ -370,6 +379,7 @@ export class PlayerController implements StoryPlayer {
     attackerPos: THREE.Vector3,
     isProjectile = false,
   ): 'DODGED' | 'PERFECT_PARRY' | 'BLOCKED' | 'PARENTS_GRACE' | 'HIT' {
+    if (this.hurtGraceTimer > 0 && damage > 0) return 'DODGED';
     if (this.inspectMode || this.iFrameTimer > 0) {
       if (!this.inspectMode) this.addStylePoints('perfect_dodge', 12);
       return 'DODGED';
@@ -427,6 +437,7 @@ export class PlayerController implements StoryPlayer {
     }
 
     this.hp = Math.max(0, this.hp - finalDmg);
+    this.hurtGraceTimer = 0.75;
     this.animator.triggerHitFlash(0xff3344, 0.22);
     this.animator.setPose('stagger', 0.28);
 
@@ -516,6 +527,7 @@ export class PlayerController implements StoryPlayer {
 
     // Timers
     if (this.iFrameTimer > 0) this.iFrameTimer = Math.max(0, this.iFrameTimer - dt);
+    if (this.hurtGraceTimer > 0) this.hurtGraceTimer = Math.max(0, this.hurtGraceTimer - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (this.parryWindowTimer > 0) this.parryWindowTimer = Math.max(0, this.parryWindowTimer - dt);
     if (this.comboResetTimer > 0) {
@@ -994,6 +1006,17 @@ export class PlayerController implements StoryPlayer {
       this.slashArcMesh.rotation.y += dt * (this.activeSwingStage === 2 ? -18 : 18);
       this.slashArcMesh.rotation.z = this.activeSwingStage === 1 ? 0.32 : this.activeSwingStage === 2 ? -0.32 : 0.05;
       this.slashArcMesh.scale.setScalar(this.activeSwingStage === 3 ? 1.32 : 1.05);
+      if (this.fx && prog < 0.85) {
+        // Particle edge along the crescent: the blade's wake, brightest at the leading tip
+        this.slashArcMesh.updateMatrixWorld();
+        for (let k = 0; k < 5; k++) {
+          const th = (-0.5 + k / 4) * Math.PI * 0.9;
+          const r = 2.4 + (k % 2) * 0.6;
+          _slashP.set(Math.cos(th) * r, 0, -Math.sin(th) * r);
+          this.slashArcMesh.localToWorld(_slashP);
+          this.fx.trail(_slashP, this.slashPalette, dt, { rate: 45, size: 0.55, life: 0.28, jitter: 0.25, smoke: false });
+        }
+      }
     } else {
       this.slashArcMat.uniforms.uOpacity.value = 0;
     }

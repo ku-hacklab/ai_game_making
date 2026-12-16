@@ -18,6 +18,8 @@ import {
   createPhoenixFlameMaterial,
   createSacredRuneMaterial,
 } from '../shaders/SpellShaders';
+
+const _fxP = new THREE.Vector3();
 import { bus } from '../core/EventBus';
 
 export interface FrozenZone {
@@ -650,9 +652,12 @@ export class SpellSystem {
       l.age += dt;
       const t = Math.min(1, l.age / l.flightTime);
       l.mesh.position.lerpVectors(l.origin, l.target, t);
-      this.vfx.spawnSparks(l.mesh.position, 0x9ef0ff, 6, 9, 1.0, 0.35, -4);
+      this.vfx.spawnSparks(l.mesh.position, 0x9ef0ff, 2, 9, 1.0, 0.35, -4);
+      this.vfx.fx.trail(l.mesh.position, 'FROST', dt, { rate: 220, size: 1.1, life: 0.5, jitter: 0.35 });
       if (t >= 1 && !l.detonated) {
         l.detonated = true;
+        this.vfx.fx.burst(l.mesh.position, 'FROST', { count: 90, speed: 11, size: 1.5, life: 0.7, smoke: 30 });
+        this.vfx.fx.groundRing(l.mesh.position, 'FROST', 7, { count: 80, size: 1.4 });
         this.detonateGlacialLance(l, player, enemies);
         this.scene.remove(l.mesh);
         this.activeLances.splice(i, 1);
@@ -745,6 +750,23 @@ export class SpellSystem {
       const flap = Math.sin(elapsed * 15) * 0.55;
       w.leftWing.rotation.y = flap;
       w.rightWing.rotation.y = -flap;
+      // Particle-built firebird: spine, wing edges and a white-hot head (meshes hidden)
+      w.group.updateMatrixWorld();
+      for (let s = 0; s < w.segments.length; s++) {
+        w.segments[s].visible = false;
+        w.segments[s].getWorldPosition(_fxP);
+        this.vfx.fx.trail(_fxP, 'FIRE', dt, { rate: 140 - s * 14, size: 2.2 - s * 0.25, life: 0.55, jitter: 0.5 });
+      }
+      w.segments[0].getWorldPosition(_fxP);
+      this.vfx.fx.core(_fxP, 'SOLAR', dt, 2.4);
+      for (const wing of [w.leftWing, w.rightWing]) {
+        wing.visible = false;
+        const side = wing === w.leftWing ? -1 : 1;
+        for (let k = 1; k <= 6; k++) {
+          wing.localToWorld(_fxP.set(side * k * 1.25, -k * 0.25, 0));
+          this.vfx.fx.trail(_fxP, k > 4 ? 'SOLAR' : 'FIRE', dt, { rate: 50, size: 1.5 - k * 0.12, life: 0.4, jitter: 0.4, smoke: false });
+        }
+      }
       w.light.intensity = 32 + Math.sin(elapsed * 28) * 10;
       w.light.position.copy(w.group.position);
 
@@ -762,6 +784,8 @@ export class SpellSystem {
 
         // HEAVY Impact Frame + 6 Towering 12-18m Flame Pillars + 150 Embers + 26m Shockwave!
         this.vfx.triggerImpact('HEAVY', impact);
+        this.vfx.fx.burst(_fxP.copy(impact).setY(impact.y + 2), 'FIRE', { count: 200, speed: 16, size: 2.6, life: 0.9, smoke: 60, upward: 0.7 });
+        this.vfx.fx.groundRing(impact, 'FIRE', 14, { count: 120, size: 2.2, life: 0.6 });
         this.vfx.flashSpellLight(impact.clone().add(new THREE.Vector3(0, 5, 0)), 0xff5514, 45, 60, 1.35);
         this.vfx.spawnScorchDecal(impact, 3.2, 14);
         this.vfx.spawnRing(impact, 0xff6218, 1.5, 26.0, 0.65);

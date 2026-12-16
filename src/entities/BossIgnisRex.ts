@@ -8,6 +8,9 @@ import type { WorldInteractivity } from '../world/WorldInteractivity';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import { ENEMY_STATS } from '../combat/CombatConstants';
 import { ZONES } from '../world/WorldMapConfig';
+
+const _breathO = new THREE.Vector3();
+const _breathD = new THREE.Vector3();
 import { bus } from '../core/EventBus';
 
 interface SkyLightningBolt {
@@ -77,7 +80,7 @@ export class BossIgnisRex extends EnemyBase {
       new THREE.MeshBasicMaterial({
         color: 0xff4518,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.06,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -149,6 +152,7 @@ export class BossIgnisRex extends EnemyBase {
       this.movePhase = 'IDLE';
       this.takeDamage(140, 140, new THREE.Vector3(0, 0, 0), 0, 'ice');
       this.vfx.spawnRing(this.position, 0xffffff, 1.5, 18, 0.7);
+      this.vfx.fx.groundRing(this.position, 'FIRE', 8.1, { count: 78, size: 1.49 });
       this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 6, 0)), 0xeef8ff, 46, 15, 1.8, 1.0, 4);
       bus.emit('audio:sfx', { name: 'steam_blast' });
       bus.emit('vfx:comboBanner', {
@@ -253,6 +257,7 @@ export class BossIgnisRex extends EnemyBase {
       this.phase = 2;
       worldBuilder.setCitadelShattered(true);
       this.vfx.spawnRing(arena, 0xff4518, 2, 34, 0.9);
+      this.vfx.fx.groundRing(arena, 'FIRE', 15.3, { count: 121, size: 1.92 });
       bus.emit('audio:music', { state: 'BOSS_PHASE_2_SSS' });
       bus.emit('audio:sfx', { name: 'boss_roar' });
       bus.emit('camera:trauma', { amount: 0.85 });
@@ -332,6 +337,9 @@ export class BossIgnisRex extends EnemyBase {
       if (this.moveKind === 'BREATH') {
         this.yaw += dt * 1.3;
         this.breathTick += dt;
+        _breathO.set(this.position.x + Math.sin(this.yaw) * 2.0, this.position.y + 5.2, this.position.z + Math.cos(this.yaw) * 2.0);
+        _breathD.set(Math.sin(this.yaw), -0.07, Math.cos(this.yaw)).normalize();
+        this.vfx.fx.stream(_breathO, _breathD, 'FIRE', dt, { rate: 420, speed: 30, spread: 0.2, size: 2.6, life: 0.75 });
         if (this.breathTick >= 0.22) {
           this.breathTick = 0;
           const fwdX = Math.sin(this.yaw);
@@ -422,6 +430,7 @@ export class BossIgnisRex extends EnemyBase {
     if (this.moveKind === 'CLAW' || this.moveKind === 'TAIL') {
       this.moveTimer = 0.35;
       this.vfx.spawnRing(this.position, 0xffd24c, 2, 12, 0.45);
+      this.vfx.fx.groundRing(this.position, 'FIRE', 5.4, { count: 62, size: 1.32 });
       if (dist < 11.5) {
         const res = player.receiveAttack(this.moveKind === 'CLAW' ? 30 : 34, 'GOLD', this.position);
         if (res === 'PERFECT_PARRY') this.applyPostureDamage(55);
@@ -429,6 +438,7 @@ export class BossIgnisRex extends EnemyBase {
     } else if (this.moveKind === 'ROAR') {
       this.moveTimer = 0.5;
       this.vfx.spawnRing(this.position, 0xff3b1f, 2, 19, 0.65);
+      this.vfx.fx.groundRing(this.position, 'FIRE', 8.6, { count: 81, size: 1.51 });
       interactivity.affectArea(this.position, 18, 'TOPLE', this.position);
       bus.emit('audio:sfx', { name: 'boss_roar' });
       bus.emit('camera:trauma', { amount: 0.65 });
@@ -463,6 +473,7 @@ export class BossIgnisRex extends EnemyBase {
     } else if (this.moveKind === 'DIVE_SLAM') {
       this.moveTimer = 0.55;
       this.vfx.spawnRing(player.position, 0xff5a18, 1.5, 13, 0.55);
+      this.vfx.fx.groundRing(player.position, 'FIRE', 5.9, { count: 65, size: 1.35 });
       if (dist < 12) {
         const res = player.receiveAttack(36, 'GOLD', this.position);
         if (res === 'PERFECT_PARRY') this.applyPostureDamage(65);

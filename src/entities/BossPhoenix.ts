@@ -172,6 +172,7 @@ export class BossPhoenix extends EnemyBase {
     this.animator.setPose('stagger', 5.5);
     this.vfx.spawnBurst(this.eggMesh.position.clone().add(new THREE.Vector3(0, 2, 0)), 0xffd24c, 48, 15, 1.0, 0.9, -12);
     this.vfx.spawnRing(arena, 0xffae38, 1.0, 18, 0.65);
+    this.vfx.fx.groundRing(arena, 'FIRE', 8.1, { count: 78, size: 1.49 });
     bus.emit('audio:sfx', { name: 'ice_shatter' });
     bus.emit('camera:trauma', { amount: 0.75 });
     bus.emit('vfx:comboBanner', {
@@ -324,6 +325,7 @@ export class BossPhoenix extends EnemyBase {
         this.animator.root.visible = true;
         this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.4));
         this.vfx.spawnRing(arena, 0xff5518, 1.5, 26, 0.8);
+        this.vfx.fx.groundRing(arena, 'FIRE', 11.7, { count: 100, size: 1.70 });
         this.vfx.spawnBurst(arena.clone().add(new THREE.Vector3(0, 3, 0)), 0xff6b22, 55, 16, 1.4, 1.0, 2);
         bus.emit('camera:trauma', { amount: 0.85 });
         bus.emit('audio:sfx', { name: 'boss_roar' });
@@ -436,6 +438,7 @@ export class BossPhoenix extends EnemyBase {
     } else if (this.moveKind === 'DIVE') {
       this.vfx.spawnScorchDecal(player.position, 1.8, 10);
       this.vfx.spawnRing(player.position, 0xff7b38, 0.8, 7.5, 0.45);
+      this.vfx.fx.groundRing(player.position, 'FIRE', 3.4, { count: 50, size: 1.20 });
       if (this.position.distanceTo(player.position) < 9.5) {
         const res = player.receiveAttack(32, 'GOLD', this.position);
         if (res === 'PERFECT_PARRY') {

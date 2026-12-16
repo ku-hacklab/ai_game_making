@@ -258,6 +258,13 @@ export class EnemyBase implements CombatTarget {
       0.4,
       -12,
     );
+    {
+      // Soft elemental hit bloom toward the attacker side
+      _projOrigin.set(this.position.x - knockbackDir.x * this.radius * 0.6, this.position.y + this.height * 0.55, this.position.z - knockbackDir.z * this.radius * 0.6);
+      const pal = source === 'ice' ? 'FROST' : source === 'cleave' ? 'ARC' : source === 'parry_reflect' ? 'SOLAR' : 'FIRE';
+      const k = Math.min(2.2, 0.6 + finalDmg / 40);
+      this.vfx.fx.burst(_projOrigin, pal, { count: Math.round(18 * k), speed: 5 + 2 * k, size: 0.45 * k, life: 0.35, smoke: source === 'melee' ? 2 : 0 });
+    }
 
     if (!this.isBoss && this.state !== 'FROZEN') {
       this.velocity.x += knockbackDir.x * knockbackForce;
@@ -282,6 +289,8 @@ export class EnemyBase implements CombatTarget {
     this.animator.setFrozen(false);
     this.animator.setPose('dead', 0.7);
     this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0)), 0xff8c42, 18, 8, 0.55, 0.7, -8);
+    _projOrigin.set(this.position.x, this.position.y + this.height * 0.5, this.position.z);
+    this.vfx.fx.burst(_projOrigin, 'FIRE', { count: 50, speed: 6, size: 0.8 + this.radius * 0.3, life: 0.8, smoke: 18, upward: 0.9 });
     if (wasCleaved) this.onDeathSliceable?.(this);
   }
 
@@ -329,7 +338,7 @@ export class EnemyBase implements CombatTarget {
     (this.castOrbMesh.material as THREE.MeshBasicMaterial).color.setHex(orbHex);
     this.castOrbMesh.position.set(0, this.height * 0.65, this.radius + 0.32);
     this.castOrbMesh.scale.setScalar(0.15);
-    this.castOrbMesh.visible = true;
+    this.castOrbMesh.visible = false; // drawn by ParticleFX (converging core)
 
     this.animator.setPose('cast_prep', prepDuration);
     bus.emit('audio:sfx', {
@@ -519,6 +528,17 @@ export class EnemyBase implements CombatTarget {
         const prog = 1 - Math.max(0, this.stateTimer) / this.castPrepMax;
         this.telegraphRing.scale.setScalar(1.0 + prog * 0.9);
         this.castOrbMesh.scale.setScalar(0.2 + prog * 1.15 + Math.sin(prog * 22) * 0.08);
+        {
+          const k = this.getSignatureProjectileKind();
+          const pal = this.activeTelegraph === 'CYAN' ? 'ARC' : k === 'FIREBALL' ? 'FIRE' : k === 'ICE' ? 'FROST' : k === 'DARK_MAGIC' ? 'DARK' : 'ARC';
+          _projOrigin.set(
+            this.position.x + Math.sin(this.yaw) * (this.radius + 0.32),
+            this.position.y + this.height * 0.65,
+            this.position.z + Math.cos(this.yaw) * (this.radius + 0.32),
+          );
+          this.vfx.fx.core(_projOrigin, pal, dt, 0.3 + prog * 0.9);
+          this.vfx.fx.converge(_projOrigin, pal, dt, 1.2 + this.radius, 0.5);
+        }
         this.castSparkAcc += dt;
         if (this.castSparkAcc >= 0.09) {
           this.castSparkAcc = 0;
