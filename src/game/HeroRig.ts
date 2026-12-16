@@ -10,7 +10,7 @@ const { smoothstep, lerp, damp } = T.MathUtils;
 const tau = Math.PI * 2;
 
 export type Human = 'hero_boy' | 'npc_father' | 'npc_mother';
-export type HeroCutscenePose = 'none' | 'lying' | 'getting_up' | 'standing' | 'falling' | 'fallen';
+export type HeroCutscenePose = 'none' | 'lying' | 'bed_rise' | 'getting_up' | 'standing' | 'falling' | 'fallen';
 
 const proportions = {
   hero_boy: { neck: 0.825, upper: [0.127,0.751,0], elbow: [0.27,0.74,0], hand: [0.38,0.738,0] },
@@ -389,6 +389,11 @@ export class HeroRig {
       return;
     }
 
+    if (pose === 'bed_rise') {
+      this.bedRise(t, breath);
+      return;
+    }
+
     if (pose === 'getting_up') {
       const sit = smoothstep(t, 0.0, 0.52);
       const stand = smoothstep(t, 0.46, 1.0);
@@ -436,6 +441,58 @@ export class HeroRig {
         this.pose(wrist, 0.78, 0, 0, 'YZX');
       }
       return;
+    }
+  }
+
+  /**
+   * Waking up in bed, all in rig space so the root never slides: the root stands on the floor at the
+   * bed's edge facing away from it (+Z), and the body starts lying along the mattress behind it.
+   * 0-0.14 asleep, stirs and stretches · 0.14-0.44 sits up and swings the legs over the edge ·
+   * 0.44-0.6 sits, rubs an eye · 0.6-0.86 leans forward, hands on knees, pushes up · 0.86-1 settles.
+   * Bind units (hero is 1 unit tall): mattress top 0.35, bed centre 0.55 behind the root.
+   */
+  private bedRise(t: number, breath: number) {
+    const stretch = Math.sin(Math.PI * smoothstep(t, 0.02, 0.14));
+    const sit = smoothstep(t, 0.14, 0.44);
+    const seated = smoothstep(t, 0.44, 0.6);
+    const rub = Math.sin(Math.PI * smoothstep(t, 0.45, 0.6));
+    const lean = Math.sin(Math.PI * smoothstep(t, 0.58, 0.82));
+    const rise = smoothstep(t, 0.66, 0.88);
+    const settle = smoothstep(t, 0.84, 1);
+
+    // Pelvis: lying on the mattress -> seated on its edge -> standing over the feet
+    const seatY = 0.345, seatZ = -0.21;
+    const hy = lerp(lerp(0.41, seatY, sit), 0.47, rise) - lean * 0.02 * (1 - rise) - Math.sin(Math.PI * rise) * 0.015;
+    const hz = lerp(lerp(-0.55, seatZ, sit), -0.01, smoothstep(t, 0.6, 0.86));
+    this.hips.position.set(lerp(-0.03, 0, sit), hy, hz);
+    // Lying = turned a quarter towards the pillow (yaw) and on its back (pitch), unwound while sitting up
+    const yaw = (Math.PI / 2) * (1 - smoothstep(t, 0.16, 0.46));
+    const back = (-Math.PI / 2) * (1 - smoothstep(t, 0.14, 0.4));
+    this.pose(this.hips, back + 0.08 * Math.sin(Math.PI * sit) - 0.05 * Math.sin(Math.PI * rise), yaw, 0, 'YXZ');
+    const sleepBreath = breath * 0.025 * (1 - sit);
+    this.pose(this.chest, 0.05 + sleepBreath + 0.22 * Math.sin(Math.PI * sit) + 0.08 * seated * (1 - rise)
+      + lean * 0.55 - stretch * 0.12 - 0.04 * settle * Math.sin(Math.PI * settle), 0, 0);
+    this.pose(this.head, lerp(0.16, 0, sit) + 0.18 * seated * (1 - rise) - lean * 0.3 + rub * 0.12,
+      Math.sin(this.time * 0.6) * 0.05 * (1 - sit) + rub * 0.12 - 0.15 * Math.sin(Math.PI * settle), 0);
+
+    // Thigh angle that keeps the feet on the floor while seated, then straightens to stand
+    const legsOut = smoothstep(t, 0.18, 0.44);
+    const thigh = lerp(0, -1.17, legsOut) * (1 - rise) - lean * 0.18 * (1 - rise);
+    const knee = lerp(0.06, 1.17, legsOut) * (1 - rise) + lean * 0.12 * (1 - rise);
+    for (const { side, arm, elbow, wrist, thigh: th, knee: kn, ankle } of this.limbs) {
+      const right = side < 0;
+      this.pose(th, thigh + (right ? 0.04 : -0.04) * (1 - sit), 0, side * lerp(0.04, 0.09, seated) * (1 - rise), 'ZXY');
+      this.pose(kn, knee);
+      this.pose(ankle, -(thigh + knee) * 0.9 + 0.12 * (1 - legsOut), -side * 0.2, 0);
+      // Arms: at rest on the quilt, stretch overhead, push on the mattress, rub an eye, hands on knees
+      const push = Math.sin(Math.PI * smoothstep(t, 0.16, 0.44));
+      const eye = right ? rub : 0;
+      const knees = lean * (1 - rise * 0.6);
+      const pitch = 0.08 - stretch * 0.3 - push * 0.35 - eye * 1.6 - knees * 0.55 + settle * 0.04;
+      const down = 1.32 - stretch * 2.2 - push * 0.2 - eye * 0.35 - knees * 0.15;
+      this.pose(arm, pitch, -side * eye * 0.45, -side * down);
+      this.pose(elbow, 0.55 - eye * 0.2, -side * (0.25 + stretch * -0.15 + push * 0.4 + eye * 2.1 + knees * 0.35), 0, 'YXZ');
+      this.pose(wrist, 0.8 - eye * 0.5, 0, 0, 'YZX');
     }
   }
 

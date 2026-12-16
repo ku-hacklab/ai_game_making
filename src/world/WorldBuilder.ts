@@ -100,8 +100,9 @@ export class WorldBuilder {
     plinthShape.lineTo(4.1, 3.5);
     plinthShape.lineTo(-4.1, 3.5);
     plinthShape.closePath();
+    // Unit depth, scaled per house so each plinth reaches below the lowest ground under its footprint.
     const plinthGeo = new THREE.ExtrudeGeometry(plinthShape, {
-      depth: 0.72,
+      depth: 1,
       bevelEnabled: true,
       bevelSize: 0.12,
       bevelThickness: 0.1,
@@ -109,7 +110,7 @@ export class WorldBuilder {
     });
     plinthGeo.rotateX(Math.PI / 2);
     const plinthMat = new THREE.MeshStandardMaterial({
-      color: 0x706b65,
+      color: 0xa89f94,
       map: textures.rockAlbedo,
       normalMap: textures.rockNormal,
       roughness: 0.88,
@@ -121,9 +122,14 @@ export class WorldBuilder {
     plinthIM.matrixAutoUpdate = false;
     houseSpots.forEach(([hx, hz, rot], idx) => {
       const hy = yAt(hx, hz);
+      let low = hy;
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      for (let u = -4.2; u <= 4.2; u += 1.05) {
+        for (let v = -3.6; v <= 3.6; v += 0.9) low = Math.min(low, yAt(hx + u * c + v * sn, hz - u * sn + v * c));
+      }
       dummy.position.set(hx, hy + 0.18, hz);
       dummy.rotation.set(0, rot, 0);
-      dummy.scale.setScalar(1);
+      dummy.scale.set(1, Math.max(0.72, hy + 0.18 - low + 0.35), 1);
       dummy.updateMatrix();
       plinthIM.setMatrixAt(idx, dummy.matrix);
       clutter.registerContactShadow(hx, hy, hz, 5.8);

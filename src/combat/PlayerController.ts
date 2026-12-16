@@ -101,7 +101,7 @@ export class PlayerController implements StoryPlayer {
   cutsceneWalkSpeed = 0;
 
   // Optional room boundary clamp (used during Scene 1 inside house)
-  interiorBounds: { minX: number; maxX: number; minZ: number; maxZ: number; floorY: number } | null = null;
+  interiorBounds: StoryPlayer['interiorBounds'] = null;
 
   // Melee Combo State
   private comboStep = 0; // 0, 1, 2
@@ -163,7 +163,12 @@ export class PlayerController implements StoryPlayer {
         [],
         1.65,
         'hero_boy',
-        (x, z, y) => this.activeFloorTerrain?.getTerrainHeight(x, z, y) ?? this.position.y,
+        (x, z, y) => {
+          // Indoors the feet stand on the floorboards, not on the hill underneath them.
+          if (this.interiorBounds) return this.interiorBounds.floorY;
+          if (this.cutscenePose !== 'none') return this.position.y;
+          return this.activeFloorTerrain?.getTerrainHeight(x, z, y) ?? this.position.y;
+        },
       );
       const wristR = inst.root.getObjectByName('wrist.R');
       if (wristR) {
@@ -874,6 +879,21 @@ export class PlayerController implements StoryPlayer {
     if (this.interiorBounds) {
       this.position.x = THREE.MathUtils.clamp(this.position.x, this.interiorBounds.minX, this.interiorBounds.maxX);
       this.position.z = THREE.MathUtils.clamp(this.position.z, this.interiorBounds.minZ, this.interiorBounds.maxZ);
+      for (const b of this.interiorBounds.blocks ?? []) {
+        // Slide out of furniture along the shallowest side that still lies inside the room
+        const l = this.position.x - b.minX, r = b.maxX - this.position.x;
+        const n = this.position.z - b.minZ, f = b.maxZ - this.position.z;
+        if (l <= 0 || r <= 0 || n <= 0 || f <= 0) continue;
+        const left = b.minX <= this.interiorBounds.minX ? Infinity : l;
+        const right = b.maxX >= this.interiorBounds.maxX ? Infinity : r;
+        const near = b.minZ <= this.interiorBounds.minZ ? Infinity : n;
+        const far = b.maxZ >= this.interiorBounds.maxZ ? Infinity : f;
+        const m = Math.min(left, right, near, far);
+        if (m === left) this.position.x = b.minX;
+        else if (m === right) this.position.x = b.maxX;
+        else if (m === near) this.position.z = b.minZ;
+        else if (m === far) this.position.z = b.maxZ;
+      }
       this.position.y = this.interiorBounds.floorY;
       this.velocity.y = 0;
       this.grounded = true;

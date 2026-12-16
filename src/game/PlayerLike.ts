@@ -61,5 +61,8 @@ export interface StoryPlayer extends PlayerLike {
   cutscenePoseProgress: number;
   cutsceneWalkSpeed: number;
   /** Clamp box while inside the prologue house, null outdoors. */
-  interiorBounds: { minX: number; maxX: number; minZ: number; maxZ: number; floorY: number } | null;
+  interiorBounds: {
+    minX: number; maxX: number; minZ: number; maxZ: number; floorY: number;
+    blocks?: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
+  } | null;
 }

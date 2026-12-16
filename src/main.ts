@@ -384,6 +384,7 @@ async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
   wisps = new DualWispGuide(engine.scene, textures);
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
+  if (import.meta.env.DEV) Object.assign(window, { story });
 
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);
@@ -625,6 +626,8 @@ async function bootstrap(): Promise<void> {
 
   const toggleWorldInspect = () => {
     if (story.stage === 'TITLE') return;
+    // Free-fly unlocks the hero and the camera, which breaks a running cutscene
+    if (story.inCutscene && !player.inspectMode) return;
     player.inspectMode = !player.inspectMode;
     overlay.setInspectModeActive(player.inspectMode);
     if (player.inspectMode) {

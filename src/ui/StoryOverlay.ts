@@ -93,6 +93,11 @@ export class StoryOverlay {
     bus.on('story:letterbox', ({ active }) => document.body.classList.toggle('cinematic', active));
     bus.on('story:subtitle', ({ speaker, text, duration, color }) => {
       this.subtitle.replaceChildren();
+      if (!text) {
+        this.subtitle.classList.remove('shown');
+        this.timers[0] = 0;
+        return;
+      }
       if (speaker) {
         const s = document.createElement('small');
         s.textContent = speaker;

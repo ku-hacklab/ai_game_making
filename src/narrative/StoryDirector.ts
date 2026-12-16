@@ -6,11 +6,12 @@ import type { CameraController } from '../combat/CameraController';
 import type { DualWispGuide } from '../entities/DualWispGuide';
 import type { VFXManager } from '../vfx/VFXManager';
 import { NpcAnimator } from '../entities/NpcAnimator';
+import { BossRig } from '../entities/BossRig';
 import { createSacredRuneMaterial } from '../shaders/SpellShaders';
 import { DIALOGUE } from './DialogueScript';
 import { CutsceneDirector } from './CutsceneDirector';
 import { PrologueHouse, TrainingDummy } from './PrologueHouse';
-import { buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
+import { PARENT_PATHS, buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 import { ZONES } from '../world/WorldMapConfig';
@@ -38,6 +39,19 @@ export type StoryStage =
 const _csCamPos = new THREE.Vector3();
 const _csCamLook = new THREE.Vector3();
 const _vfxPos = new THREE.Vector3();
+const _dragonAhead = new THREE.Vector3();
+
+/** Seconds Ignis Rex is on screen in Scene 3 (window shot through the blackout). */
+const DRAGON_FLIGHT_TIME = 12.8;
+/**
+ * Scene 3 flyover in house-local space (+y up from the room floor, -z out of the front window):
+ * dives out of the haze over the village, swoops low past the yard, banks right, climbs and
+ * circles back high over the burning roofs. Every point stays inside the window's view.
+ */
+const DRAGON_PATH: ReadonlyArray<readonly [number, number, number]> = [
+  [-9, 15, -74], [-3, 11, -50], [4.5, 8.5, -32], [12.5, 10, -31], [15.5, 14, -46],
+  [8, 18, -60], [-6, 20, -66], [-18, 21, -64], [-30, 22, -60],
+];
 const _titleOrbitCenter = new THREE.Vector3(0, 6.2, 140);
 
 /**
@@ -48,6 +62,11 @@ const _titleOrbitCenter = new THREE.Vector3(0, 6.2, 140);
  * - Scene 4: Ruined Village Awakening (~12s) -> Half-ruined house, ash, wide morning-angle vista, Dual Wisps -> Journey ("Follow the Wisps")
  * - Plus Boss Climax, Wing Awakening, Parents' Sacrifice Twist, Chrono Rebirth & Ending Orbit.
  */
+function lerpYaw(a: number, b: number, k: number): number {
+  const d = b - a;
+  return a + Math.atan2(Math.sin(d), Math.cos(d)) * k;
+}
+
 export class StoryDirector {
   stage: StoryStage = 'TITLE';
 
@@ -78,6 +97,12 @@ export class StoryDirector {
   // Scene 3 live animation flags
   private dragonPassActive = false;
   private dragonPassTimer = 0;
+  private dragonRig: BossRig | null = null;
+  private dragonCurve: THREE.CatmullRomCurve3 | null = null;
+  private dragonPhase = 0;
+  private dragonAmp = 1;
+  private dragonTurn = 0;
+  private dragonHeading = 0;
   private villageBurning = false;
   private fireSpawnAcc = 0;
 
@@ -191,8 +216,17 @@ export class StoryDirector {
 
     // Cataclysm Ignis Rex flyover prop (hidden until Scene 3)
     const dInst = this.assets.instantiate('boss_ignis_rex');
-    this.cataclysmDragon = dInst.root;
+    // Fly around the body's centre, not the feet: the model hangs below a pivot group.
+    dInst.root.scale.multiplyScalar(0.62);
+    dInst.root.position.y = -4.3;
+    this.dragonRig = BossRig.attach('boss_ignis_rex', dInst.root);
+    this.cataclysmDragon = new THREE.Group();
+    this.cataclysmDragon.add(dInst.root);
     this.cataclysmDragon.visible = false;
+    const o = this.house.origin;
+    this.dragonCurve = new THREE.CatmullRomCurve3(
+      DRAGON_PATH.map(([x, y, z]) => new THREE.Vector3(o.x + x, o.y + y, o.z + z)), false, 'centripetal',
+    );
     this.villageCastGroup.add(this.cataclysmDragon);
 
     // Non-shadow fiery sky glow for Scene 3
@@ -241,13 +275,28 @@ export class StoryDirector {
     }
   }
 
+  /** True while a scripted scene owns the camera and the hero. */
+  get inCutscene(): boolean {
+    return this.cutscene.active || this.stage.endsWith('_CS') || this.stage === 'PROLOGUE_DOOR_TRANSITION' ||
+      this.stage === 'CLIMAX_TWIST' || this.stage === 'CHRONO_REBIRTH' || this.stage === 'ENDING_ORBIT';
+  }
+
+  /** Confines the gameplay camera to the room while the hero is inside the house. */
+  private setIndoors(inside: boolean): void {
+    const b = this.house.getInteriorBounds();
+    this.player.interiorBounds = inside ? b : null;
+    this.camera.setRoom(inside
+      ? { minX: b.minX - 0.1, maxX: b.maxX - 0.05, minY: b.floorY + 0.5, maxY: b.floorY + 2.75, minZ: b.minZ - 0.05, maxZ: b.maxZ + 0.05 }
+      : null);
+  }
+
   enterTitleMode(): void {
     this.cutscene.stop();
     this.stage = 'TITLE';
     this.resetPrologueProps(false);
     this.house.setInteriorMode(false);
     this.villageCastGroup.visible = true;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.controlsLocked = true;
     this.setScreenFade(0);
     this.setWardrobeSlats(false);
@@ -284,7 +333,7 @@ export class StoryDirector {
 
     this.player.flying = false;
     this.player.controlsLocked = true;
-    this.player.interiorBounds = this.house.getInteriorBounds();
+    this.setIndoors(true);
     this.player.setWeaponVisible(false);
     this.player.hp = this.player.maxHp;
     this.player.stamina = this.player.maxStamina;
@@ -333,7 +382,7 @@ export class StoryDirector {
     this.player.position.copy(this.house.bedStandPos);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = Math.PI * 0.85;
-    this.player.interiorBounds = this.house.getInteriorBounds();
+    this.setIndoors(true);
     this.player.controlsLocked = false;
     this.house.setDoorHighlight(true);
 
@@ -364,7 +413,7 @@ export class StoryDirector {
     this.stageTimer = 0;
     this.house.setInteriorMode(false);
     this.house.setDoorHighlight(false);
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.copy(this.house.doorOutsidePos);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = Math.PI;
@@ -451,7 +500,7 @@ export class StoryDirector {
     this.stage = 'PROLOGUE_DRAGON_CS';
     this.stageTimer = 0;
     this.house.setDoorHighlight(false);
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.controlsLocked = true;
     this.player.setWeaponVisible(false);
 
@@ -493,7 +542,7 @@ export class StoryDirector {
 
     this.player.cutscenePose = 'none';
     this.player.cutsceneWalkSpeed = 0;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.set(this.house.doorOutsidePos.x, this.house.doorOutsidePos.y, this.house.doorOutsidePos.z - 2.5);
     this.player.velocity.set(0, 0, 0);
     this.player.yaw = -Math.PI * 0.72;
@@ -545,42 +594,46 @@ export class StoryDirector {
         this.villageCastGroup.visible = true;
         if (this.motherAnim) {
           this.motherAnim.root.visible = true;
-          this.motherAnim.root.position.set(this.house.tablePos.x + 1.15, this.house.floorY, this.house.tablePos.z - 0.1);
-          this.motherAnim.root.rotation.y = -Math.PI * 0.5;
         }
         if (this.fatherAnim) {
           this.fatherAnim.root.visible = true;
-          this.fatherAnim.root.position.set(this.house.doorInsidePos.x, this.house.floorY, this.house.doorInsidePos.z + 0.8);
-          this.fatherAnim.root.rotation.y = Math.PI;
         }
+        this.poseParents(0);
+        break;
+
+      case 'showVillageMorning':
+        this.house.setRuined(false);
+        this.house.setInteriorMode(false);
+        this.house.setPorchFill(26);
+        this.villageCastGroup.visible = true;
+        break;
+
+      case 'porchFillOff':
+        this.house.setPorchFill(0);
+        break;
+
+      case 'tremor':
+        this.house.shake(1);
         break;
 
       case 'windowRedShift':
-        this.house.setWindowLight(0xff2a12, 5.2, 0.28);
-        if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 4.2;
-        break;
-
-      case 'showParentsAtDoor':
-        // Mother & Father stand bravely side-by-side blocking the front of the house
-        if (this.motherAnim) {
-          this.motherAnim.root.visible = true;
-          const my = this.terrain.getTerrainHeight(this.house.origin.x - 1.1, this.house.origin.z - 6.8);
-          this.motherAnim.root.position.set(this.house.origin.x - 1.1, my, this.house.origin.z - 6.8);
-          this.motherAnim.root.rotation.y = Math.PI;
-        }
-        if (this.fatherAnim) {
-          this.fatherAnim.root.visible = true;
-          const fy = this.terrain.getTerrainHeight(this.house.origin.x + 0.6, this.house.origin.z - 6.8);
-          this.fatherAnim.root.position.set(this.house.origin.x + 0.6, fy, this.house.origin.z - 6.8);
-          this.fatherAnim.root.rotation.y = Math.PI;
-        }
+        // Enough red to read as danger, low enough that the yard stays visible through the glass
+        this.house.setWindowLight(0xff4a22, 2.5, 0.05);
+        if (this.cataclysmFireLight) this.cataclysmFireLight.intensity = 2.6;
         break;
 
       case 'dragonPass':
         if (!isSkipping) {
           this.dragonPassActive = true;
           this.dragonPassTimer = 0;
-          if (this.cataclysmDragon) this.cataclysmDragon.visible = true;
+          this.dragonPhase = 0;
+          this.dragonAmp = 1;
+          this.dragonTurn = 0;
+          this.dragonHeading = Number.NaN;
+          if (this.cataclysmDragon) {
+            this.cataclysmDragon.visible = true;
+            this.flyDragon(0);
+          }
         }
         break;
 
@@ -589,11 +642,12 @@ export class StoryDirector {
           this.villageBurning = true;
           this.fireSpawnAcc = 0;
           // Immediate burst of flames visible right through the window
-          _vfxPos.set(-4.5, this.house.floorY + 0.4, 136);
-          this.vfx.spawnFlamePillar(_vfxPos, 0xff5a1f, 1.8, 12, 2.8);
-          _vfxPos.set(5.5, this.house.floorY + 0.4, 134);
-          this.vfx.spawnFlamePillar(_vfxPos, 0xff6e24, 1.6, 11, 2.6);
-          _vfxPos.set(0, this.house.floorY + 0.6, 130);
+          // Behind and beside the parents, so the flames frame them instead of covering them
+          _vfxPos.set(-7.5, this.terrain.getTerrainHeight(-7.5, 124) + 0.3, 124);
+          this.vfx.spawnFlamePillar(_vfxPos, 0xff5a1f, 1.4, 9, 2.6);
+          _vfxPos.set(13, this.terrain.getTerrainHeight(13, 121) + 0.3, 121);
+          this.vfx.spawnFlamePillar(_vfxPos, 0xff6e24, 1.3, 8, 2.4);
+          _vfxPos.set(2, this.house.floorY + 0.6, 122);
           this.vfx.spawnSparks(_vfxPos, 0xff8830, 80, 18, 1.2, 1.6, 4);
         }
         break;
@@ -657,7 +711,7 @@ export class StoryDirector {
     const sy = z.id === 4 ? z.shrinePos.y : this.terrain.getTerrainHeight(z.shrinePos.x, z.shrinePos.z);
     this.player.cutscenePose = 'none';
     this.player.cutsceneWalkSpeed = 0;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.position.set(z.shrinePos.x, sy, z.shrinePos.z + 3.5);
     this.player.velocity.set(0, 0, 0);
     this.player.flying = false;
@@ -757,7 +811,7 @@ export class StoryDirector {
     this.rebirthPinchTimer = 0;
     this.player.controlsLocked = true;
     this.player.flying = false;
-    this.player.interiorBounds = null;
+    this.setIndoors(false);
     this.player.stamina = 0;
     this.player.aether = 0;
     this.player.unlockedTimeReverse = true;
@@ -956,11 +1010,18 @@ export class StoryDirector {
     this.house.update(dt, this.elapsed);
 
     if (this.villageCastGroup.visible) {
-      const hero = this.player.position;
-      this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
-      this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
-      this.motherAnim?.update(dt, hero);
-      this.fatherAnim?.update(dt, hero);
+      if (this.stage === 'PROLOGUE_DRAGON_CS') {
+        // Scripted: their place, heading and gestures come from PARENT_PATHS
+        this.poseParents(this.cutscene.time);
+        this.motherAnim?.update(dt);
+        this.fatherAnim?.update(dt);
+      } else {
+        const hero = this.player.position;
+        this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
+        this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
+        this.motherAnim?.update(dt, hero);
+        this.fatherAnim?.update(dt, hero);
+      }
       this.dummy.update(dt);
     }
 
@@ -1129,23 +1190,87 @@ export class StoryDirector {
     }
   }
 
+  /** Scene 3: Mother and Father run from the table, through the door and out to face the dragon. */
+  private poseParents(t: number): void {
+    const o = this.house.origin;
+    for (const who of ['mother', 'father'] as const) {
+      const npc = who === 'mother' ? this.motherAnim : this.fatherAnim;
+      if (!npc) continue;
+      const keys = PARENT_PATHS[who];
+      let i = 0;
+      while (i < keys.length - 2 && keys[i + 1].t <= t) i++;
+      const a = keys[i];
+      const b = keys[i + 1];
+      const k = THREE.MathUtils.smoothstep(t, a.t, b.t);
+      const x = o.x + THREE.MathUtils.lerp(a.x, b.x, k);
+      const z = o.z + THREE.MathUtils.lerp(a.z, b.z, k);
+      // Step down from the raised floor to the yard across the threshold
+      const out = THREE.MathUtils.smoothstep(o.z - z, 3.3, 4.6);
+      const run = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.sin(Math.PI * k) : 0;
+      const stride = t * 10.5 + (who === 'mother' ? 1.3 : 0);
+      npc.root.position.set(
+        x,
+        THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out) + Math.abs(Math.sin(stride)) * 0.05 * run,
+        z,
+      );
+      // Turn into the run, then into the pose held at the next key
+      const travel = Math.atan2(b.x - a.x, b.z - a.z);
+      let yaw = lerpYaw(a.yaw, b.yaw, THREE.MathUtils.smoothstep(t, a.t, a.t + 0.55));
+      if (run > 0 || k > 0.999 && b.t - t > 0) {
+        yaw = lerpYaw(lerpYaw(a.yaw, travel, THREE.MathUtils.smoothstep(k, 0, 0.12)), b.yaw, THREE.MathUtils.smoothstep(k, 0.86, 1));
+      }
+      if (t >= b.t) yaw = b.yaw;
+      npc.root.rotation.set(0.13 * run, yaw, Math.sin(stride) * 0.045 * run, 'YXZ');
+      npc.setGesture(a.talk && t < b.t ? 'talk' : 'idle');
+    }
+  }
+
+  /**
+   * Ignis Rex flight: follows DRAGON_PATH, beats its wings (glides on dives, beats hard on climbs),
+   * the body rises on each downstroke, banks into turns, and head/tail trail the motion.
+   */
+  private flyDragon(dt: number): void {
+    const d = this.cataclysmDragon;
+    const curve = this.dragonCurve;
+    if (!d || !curve) return;
+    const u = Math.min(1, this.dragonPassTimer / DRAGON_FLIGHT_TIME);
+    curve.getPointAt(u, d.position);
+    curve.getPointAt(Math.min(1, u + 0.004), _dragonAhead);
+    if (u >= 1) {
+      curve.getPointAt(0.996, _dragonAhead);
+      _dragonAhead.sub(d.position).negate();
+    } else {
+      _dragonAhead.sub(d.position);
+    }
+    const len = Math.max(1e-4, _dragonAhead.length());
+    const climb = _dragonAhead.y / len;
+    const heading = Math.atan2(_dragonAhead.x, _dragonAhead.z);
+    if (Number.isNaN(this.dragonHeading)) this.dragonHeading = heading;
+    let dYaw = heading - this.dragonHeading;
+    if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+    if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+    this.dragonHeading = heading;
+    const k = Math.min(1, dt * 3);
+    if (dt > 0) this.dragonTurn += (THREE.MathUtils.clamp(dYaw / dt, -1.2, 1.2) - this.dragonTurn) * k;
+    // Glide on the dive, beat hard while climbing
+    const wantAmp = THREE.MathUtils.clamp(0.55 + climb * 3.2, 0.22, 1);
+    this.dragonAmp += (wantAmp - this.dragonAmp) * Math.min(1, dt * 1.6);
+    this.dragonPhase += dt * Math.PI * 2 * (0.62 + 0.4 * this.dragonAmp);
+    const ph = this.dragonPhase;
+    // Lift on the downstroke: vertical speed ~ sin(phase), so height ~ -cos(phase)
+    d.position.y -= Math.cos(ph) * 0.75 * this.dragonAmp;
+    const pitch = -climb * 0.75 + Math.sin(ph + 0.6) * 0.05 * this.dragonAmp;
+    const bank = THREE.MathUtils.clamp(-this.dragonTurn * 0.75, -0.65, 0.65) + Math.sin(ph * 0.5) * 0.03;
+    d.rotation.set(pitch, heading, bank, 'YXZ');
+    this.dragonRig?.flight(ph, this.dragonAmp, THREE.MathUtils.clamp(this.dragonTurn * 0.6, -0.5, 0.5));
+  }
+
   private updateScene3LiveEffects(dt: number, unscaledDt: number): void {
     if (this.stage !== 'PROLOGUE_DRAGON_CS') return;
 
     if (this.dragonPassActive && this.cataclysmDragon) {
       this.dragonPassTimer += unscaledDt;
-      const t = Math.min(1, this.dragonPassTimer / 4.8);
-      this.cataclysmDragon.position.set(
-        THREE.MathUtils.lerp(-42, 46, t),
-        19 - Math.sin(t * Math.PI) * 5.5,
-        THREE.MathUtils.lerp(112, 134, t),
-      );
-      this.cataclysmDragon.rotation.y = Math.PI * 0.45;
-      this.cataclysmDragon.rotation.z = -0.16;
-      if (t >= 1) {
-        this.dragonPassActive = false;
-        this.cataclysmDragon.visible = false;
-      }
+      this.flyDragon(unscaledDt);
     }
 
     if (this.villageBurning) {

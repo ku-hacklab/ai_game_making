@@ -234,6 +234,9 @@ export class FoliageAndClutter {
         if (terrain.isOnRoad(x, z, 4.3)) continue;
         if (terrain.isInRiver(x, z, 9.2)) continue;
         if (Math.hypot(x, z - 125) < 4.5) continue;
+        // Keep the hero's home clear, otherwise tufts grow through its floor
+        if (Math.abs(x) < 5.2 && Math.abs(z - 152) < 4.6) continue;
+        if (Math.abs(x) < 1.1 && z > 143 && z < 148) continue;
 
         const y = terrain.computeBaseHeight(x, z);
         if (y < 0.45) continue;
