@@ -80,3 +80,8 @@
 - Measured (Chrome, swiftshader, uncapped): walking village→Frostfang and back, long frames 13 → 0 (max 1899 ms → 43 ms); spell/combo burst max 1014 ms → 269 ms (one-time), idle median 9 ms.
 - Textures: all GLBs re-encoded with the existing `@gltf-transform/cli` dev dependency (`resize --width 1024 --height 1024`, `webp --quality 85`; hero_boy/npc_father_rig keep 2048, webp 88). `public/models` 208 MB → 40 MB, GPU texture memory ~4× lower.
 - Removed dead code no longer reachable from main.ts (gray-box TestScene stack, old HUDManager, F4 AnimationPanel, mobcheck script).
+
+### 16 Dec • Enemy Movement & Synchronized Skill Casting Animation State Machine (Antigravity / Gemini)
+- Audited all 9 mob/boss GLBs (`mob_*.glb`, `boss_*.glb`): confirmed 0 embedded `AnimationClip`s, so extended the existing `ProceduralAnimator` (which already supports `AnimationMixer` + 0.15s crossfades when clips exist) and `MobAnimator`/`MobRig` without duplicating systems.
+- Added `cast_prep`, `cast_release`, `heavy_attack`, and `recover` poses to `src/entities/ProceduralAnimator.ts` and `src/entities/MobAnimator.ts`.
+- Upgraded `src/entities/EnemyBase.ts` AI state machine with active `PATROL` wandering (`walk`), smooth `lerpYawSmooth` turning with `turnRate` banking, and a synchronized `SKILL_PREP` → `SKILL_CAST` → `RECOVER` timeline: stops & faces player, charges an elemental glowing orb + swirling sparks + flash light at hand/mouth during `cast_prep`, releases the GLB projectile at the exact launch frame of `cast_release`, and cancels cleanly if staggered/frozen/killed. No new dependencies; `npm run build` passes cleanly.

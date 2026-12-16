@@ -12,6 +12,10 @@ export type AnimPose =
   | 'parry'
   | 'windup'
   | 'lunge'
+  | 'heavy_attack'
+  | 'cast_prep'
+  | 'cast_release'
+  | 'recover'
   | 'stagger'
   | 'hover'
   | 'fly'
@@ -272,6 +276,45 @@ export class ProceduralAnimator {
         tScaleXZ = 1.0 + 0.09 * s;
         wRotX = 1.75 * s;
         wPosZ = this.height * (0.16 + 0.35 * s);
+        break;
+      }
+      case 'heavy_attack': {
+        // Weighty overhead/charge slam with clear anticipation & follow-through
+        const slam = THREE.MathUtils.smoothstep(p, 0.12, 0.65);
+        tPitch = THREE.MathUtils.lerp(-0.34, 0.52, slam);
+        tScaleY = 1.0 - Math.sin(slam * Math.PI) * 0.16;
+        tScaleXZ = 1.0 + Math.sin(slam * Math.PI) * 0.14;
+        wRotX = THREE.MathUtils.lerp(-2.0, 1.95, slam);
+        wPosZ = this.height * (0.14 + 0.4 * slam);
+        break;
+      }
+      case 'cast_prep': {
+        // Skill channeling: rear up, raise arms/weapon, vibrate slightly as energy gathers
+        const c = Math.min(1, p * 1.25);
+        const tremor = Math.sin(this.poseTimer * 36) * 0.03 * c;
+        tPitch = -0.26 * c + tremor;
+        tBobY = 0.12 * c;
+        tScaleY = 1.0 + 0.09 * c;
+        tScaleXZ = 1.0 - 0.05 * c;
+        wRotX = -1.65 * c;
+        wPosY = this.height * (0.56 + 0.24 * c);
+        break;
+      }
+      case 'cast_release': {
+        // Snappy forward projection thrust when releasing fireball/ice/dark/energy projectile
+        const r = Math.sin(Math.min(1, p) * Math.PI);
+        tPitch = 0.36 * r;
+        tScaleY = 1.0 - 0.08 * r;
+        tScaleXZ = 1.0 + 0.08 * r;
+        wRotX = 1.45 * r;
+        wPosZ = this.height * (0.16 + 0.36 * r);
+        break;
+      }
+      case 'recover': {
+        // Settle back into combat stance with subtle breathing recovery
+        const settle = 1 - p;
+        tPitch = 0.14 * settle;
+        tBobY = -0.04 * settle + Math.sin(this.phase * 0.8) * 0.02;
         break;
       }
       case 'stagger': {

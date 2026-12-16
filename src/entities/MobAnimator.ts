@@ -42,16 +42,19 @@ export class MobAnimator implements EnemyAnimator {
   }
 
   setPose(pose: AnimPose, _duration = 0.4): void {
-    if (pose === this.lastPose && pose !== 'lunge' && pose !== 'stagger') return;
+    if (pose === this.lastPose && pose !== 'lunge' && pose !== 'heavy_attack' && pose !== 'cast_release' && pose !== 'stagger') return;
     this.lastPose = pose;
     this.hit = 0;
     const attacks = mobs[this.kind].attacks;
     switch (pose) {
       case 'walk': case 'run': case 'fly': this.play('walk'); break;
-      case 'windup': this.play('windup'); break;
+      case 'windup': case 'cast_prep': this.play('windup'); break;
       case 'lunge': this.play(attacks[this.variant], true); break;
+      case 'heavy_attack': this.play(attacks[0], true); break;
+      case 'cast_release': this.play(attacks[Math.min(1, attacks.length - 1)], true); break;
       case 'stagger': this.play('stagger', true); break;
       case 'dead': this.play('death'); break;
+      case 'recover':
       default: this.play('idle');
     }
   }
