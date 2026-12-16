@@ -48,3 +48,41 @@ test('combo damages once per attack and cannot hit from across the arena', () =>
   step(60, 'attack');
   assert.equal(duel.foe.hp, 118);
 });
+test('winning freezes the result and a fresh duel resets all combat resources', () => {
+  const { duel, step } = fixture(true);
+  for (let i = 0; i < 25 && !duel.finished; i++) step(30, 'attack');
+  assert.equal(duel.foe.hp, 0);
+  const hp = duel.hero.hp;
+  step(600);
+  assert.equal(duel.hero.hp, hp);
+  const next = fixture(true).duel;
+  assert.deepEqual([next.hero.hp, next.foe.hp, next.stamina, next.aether, next.streak], [100, 180, 100, 0, 0]);
+});
+test('red breaks a guard and clears the hit streak', () => {
+  const { duel, step } = fixture();
+  duel.pattern = 1;
+  step(58, 'attack');
+  assert.equal(duel.streak, 1);
+  step(10, 'parry');
+  assert.equal(duel.hero.hp, 80);
+  assert.equal(duel.streak, 0);
+});
+test('diagonal sprint is normalized and cannot leave the arena', () => {
+  const { duel } = fixture();
+  const input = { sprint: true, axis: () => -1, take: () => false };
+  const start = { ...duel.hero };
+  for (let i = 0; i < 30; i++) duel.update(1 / 60, input, 0);
+  const h = duel.hero;
+  assert.ok(Math.abs(Math.hypot(h.x - start.x, h.z - start.z) - 3.5) < 0.001);
+  assert.ok(duel.stamina < 100);
+  for (let i = 0; i < 120; i++) duel.update(1 / 60, input, 0);
+  assert.ok(Math.abs(Math.hypot(h.x, h.z) - 11) < 0.001);
+});
+test('releasing lock lets a strike miss a target behind the player', () => {
+  const { duel } = fixture();
+  const actions = new Set(['attack', 'lock']);
+  const input = { axis: key => key === 'KeyW' ? -1 : 0, take: key => actions.delete(key) };
+  for (let i = 0; i < 12; i++) duel.update(1 / 60, input, 0);
+  assert.equal(duel.locked, false);
+  assert.equal(duel.foe.hp, 180);
+});

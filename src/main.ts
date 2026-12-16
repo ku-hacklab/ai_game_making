@@ -19,6 +19,8 @@ function init() {
   const input = new InputManager(canvas, () => screen === 'playing', () => show('paused'));
   const meters = ['hp', 'stamina', 'aether', 'boss'].map(id => el(id) as HTMLMeterElement);
   const hint = el('hint'), event = el('event');
+  const style = el('style');
+  const grades = ['D', 'C', 'B', 'A', 'S'];
   let time = 0;
 
   function show(next: Screen) {
@@ -37,7 +39,7 @@ function init() {
     el('subtitle').textContent = title ? 'Rewind the World' : 'Training grounds';
     el('goal').textContent = next === 'won' ? 'Sentinel defeated. Try a harder duel or return to the title.'
       : next === 'lost' ? 'Time your defense as the inner ring reaches the edge.'
-      : 'Defeat the sentinel. Chain three strikes and match your defense to the incoming ring.';
+      : 'Defeat the sentinel. Chain three strikes. Defend when the two rings meet.';
     el('difficulty').hidden = !title;
     el('restart').hidden = next !== 'paused';
     el('back').hidden = title;
@@ -75,6 +77,8 @@ function init() {
       meters[1].value = game.stamina;
       meters[2].value = game.aether;
       meters[3].value = game.foe.hp;
+      const rank = grades[Math.min(4, Math.floor(game.streak / 2))];
+      if (style.textContent !== rank) style.textContent = rank;
       const warning = game.phase === 'windup';
       const message = warning ? game.attack.hint : game.phase === 'stunned' ? 'Stunned' : game.locked ? '◇ Locked' : 'Free camera';
       if (hint.textContent !== message) {
@@ -85,7 +89,7 @@ function init() {
       event.style.opacity = String(game.impact);
       if (game.finished) show(game.foe.hp <= 0 ? 'won' : 'lost');
     }
-    engine.impact.value = game.impact ** 5;
+    engine.impact.value = screen === 'playing' ? game.impact ** 5 * 0.45 : 0;
     if (screen === 'playing' || screen === 'title') {
       arena.draw(game, input, dt, screen === 'title' ? t : time, screen === 'title');
     }

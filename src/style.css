@@ -28,7 +28,9 @@ meter::-moz-meter-bar { background:var(--bar) }
 #stamina { --bar:#b0cf77 }
 #aether { --bar:#56e8f6 }
 #hint,#event,#help { position:absolute; left:50%; transform:translateX(-50%); background:#100b17c9; padding:8px 15px }
-#hint { top:21%; font-size:clamp(12px,1.5vw,22px) }
+#rank { position:absolute; top:22%; right:3%; color:#ffcf91 }
+#style { font:30px Georgia,serif; vertical-align:middle }
+#hint { top:6%; font-size:clamp(12px,1.5vw,22px) }
 #event { bottom:19%; opacity:0; font-size:16px }
 #help { bottom:3%; width:max-content; max-width:96%; letter-spacing:0.05em; font-size:11px; text-transform:none }
 #fps { position:fixed; top:42%; left:4px; display:none; white-space:pre; background:#100b17cc; color:#ffcc84; font:12px monospace }
@@ -39,4 +41,5 @@ meter::-moz-meter-bar { background:var(--bar) }
   #vitals,#enemy { padding:6px; width:45% }
   label { grid-template-columns:66px 1fr }
   #hint { top:27% }
+  #rank { top:28% }
 }

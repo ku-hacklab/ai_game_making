@@ -14,7 +14,15 @@
 | Frost club · 6,032 tris | pending | pending | `wpn_1_frost_club.glb` |
 | Rift blade · 5,942 tris | pending | pending | `wpn_2_rift_blade.glb` |
 | Solar greatsword · 6,048 tris | pending | pending | `wpn_3_solar_greatsword.glb` |
+| Frostfang · 11,974 tris | pending | pending | `boss_frostfang.glb` |
+| Mantis · 11,642 tris | pending | pending | `boss_mantis.glb` |
+| Phoenix · 11,760 tris | pending | pending | `boss_phoenix.glb` |
+| Phoenix egg · 11,866 tris | pending | pending | `boss_phoenix_egg.glb` |
 
 [PR #1](https://github.com/ku-hacklab/ai_game_making/pull/1) · 16 ธ.ค. 2026 · ตรวจ header และอ่านจำนวนสามเหลี่ยมจาก mesh primitives ทั้ง 8 ไฟล์ ไม่มี animation clip ใน GLB ชุดนี้
 
-ก่อนนำเข้า M2 ให้ลดจำนวนสามเหลี่ยมของพ่อ แม่ ตู้ และกระบองเริ่มต้นตามงบในแผน ตรวจแกน ขนาด และวัสดุในเกมด้วย ไฟล์ต้นฉบับรวมประมาณ 151 MB และ Vite คัดลอกไปยัง dist ทุกครั้ง แม้ฉาก M1 จะใช้รูปทรงจาก three.js ทั้งหมด
+ก่อนนำเข้า M2 ให้ลดจำนวนสามเหลี่ยมของพ่อ แม่ ตู้ และกระบองเริ่มต้นตามงบในแผน ตรวจแกน ขนาด และวัสดุในเกมด้วย ไฟล์ต้นฉบับรวมประมาณ 151 MB และ Vite คัดลอกไปยัง dist ทุกครั้ง แม้ฉาก M1 จะโหลดเฉพาะตัวเอกและกระบอง
+
+ไฟล์บอสและไข่ 4 ไฟล์เพิ่มใน `1eeefd2` รวมเป็น 12 GLB ตัวบอสยังไม่ทำงานใน M1
+
+M1 ใช้ `hero_boy` และ `wpn_0_club` ผ่าน `src/game/HeroRig.ts` ไฟล์ทั้งคู่มีค่าที่ไม่ใช่ตัวเลขใน attribute TANGENT จึงตัด attribute นี้เฉพาะในหน่วยความจำเพื่อให้ three.js คำนวณจาก UV โครงกระดูกและน้ำหนักของตัวละครผูกตามสัดส่วนของไฟล์ชุดแรก หากเปลี่ยนโมเดลให้ตรวจท่าพัก จุดจับ และการเหวี่ยงอีกครั้ง

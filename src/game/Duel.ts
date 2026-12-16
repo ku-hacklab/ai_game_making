@@ -30,6 +30,7 @@ export class Duel {
   timer = 0;
   pattern = 0;
   combo = 0;
+  streak = 0;
   swing = 0;
   private chain = 0;
   private strikePending = false;
@@ -57,6 +58,8 @@ export class Duel {
     this.regenDelay = 0.55;
   }
   private flash(sound: Sound, label: string) {
+    if (sound === 'hurt') this.streak = 0;
+    if (sound === 'hit' || sound === 'parry') this.streak++;
     this.event = label;
     this.impact = 1;
     this.freeze = sound === 'parry' ? 0.09 : 0.045;
@@ -127,9 +130,10 @@ export class Duel {
       h.z = f.z + uz * 1.35;
       confine(h);
     }
-    if (this.strikePending && this.swing <= 0.2) {
+    if (this.strikePending && this.swing <= 0.155) {
       this.strikePending = false;
       if (distance <= 2.65 && -ux * Math.sin(h.yaw) - uz * Math.cos(h.yaw) > 0.25) {
+        this.swing = 0.155; // Hold the extended contact pose during hit-stop.
         f.hp = Math.max(0, f.hp - [0, 14, 18, 30][this.combo]);
         this.aether = Math.min(100, this.aether + 5);
         this.flash('hit', 'STRIKE  ' + this.combo);

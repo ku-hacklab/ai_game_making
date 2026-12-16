@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Engine } from '../core/Engine';
 import type { InputManager } from '../core/InputManager';
+import { loadHero } from './HeroRig';
 import type { Duel } from './Duel';
 
 function solid(parent: T.Object3D, geometry: T.BufferGeometry, color: number, y = 0, x = 0, z = 0, glow = 0) {
@@ -44,6 +45,8 @@ function fighter(dummy: boolean) {
 }
 
 export class Arena {
+  private rig?: Awaited<ReturnType<typeof loadHero>>;
+  private diamond = new T.Mesh(new T.OctahedronGeometry(0.11), new T.MeshBasicMaterial({ color: 0xffda7e }));
   private hero = fighter(false);
   private foe = fighter(true);
   private warning = new T.Group();
@@ -63,7 +66,12 @@ export class Arena {
   constructor(engine: Engine) {
     const { scene, camera, sun } = engine;
     this.camera = camera;
-    scene.add(this.hero.root, this.foe.root, this.warning);
+    scene.add(this.hero.root, this.foe.root, this.warning, this.diamond);
+    loadHero().then(rig => {
+      this.rig = rig;
+      this.hero.root.add(rig.skin);
+      this.hero.body.visible = false;
+    }).catch(error => console.warn('Using the training stand-in', error));
     scene.background = new T.Color(0xffab75);
     scene.fog = new T.FogExp2(0xc17b7b, 0.024);
     sun.position.set(-12, 18, -16);
@@ -121,6 +129,10 @@ export class Arena {
 
   draw(game: Duel, input: InputManager, dt: number, time: number, title: boolean) {
     const h = game.hero, f = game.foe;
+    this.rig?.pose(game, time);
+    this.diamond.visible = game.locked && !title;
+    this.diamond.position.set(f.x, 2.96 + Math.sin(time * 4) * 0.055, f.z);
+    this.diamond.rotation.y = time * 2;
     this.hero.root.position.set(h.x, game.height, h.z);
     this.foe.root.position.set(f.x, 0, f.z);
     this.hero.root.rotation.y = h.yaw;
@@ -130,7 +142,8 @@ export class Arena {
     this.hero.arm.rotation.y = game.parry ? 1 : game.swing ? Math.cos(game.swing * 13) * 1.4 : 0;
     this.hero.legs[0].rotation.x = game.moving ? Math.sin(time * 14) * 0.57 : 0;
     this.hero.legs[1].rotation.x = -this.hero.legs[0].rotation.x;
-    this.foe.body.rotation.x = game.phase === 'stunned' ? 0.55 : 0;
+    const recoil = game.event.startsWith('STRIKE') ? game.impact ** 2 * 0.19 : 0;
+    this.foe.body.rotation.x = game.phase === 'stunned' ? 0.55 : -recoil;
     this.foe.arm.rotation.x = game.phase === 'windup' ? -1.9 : game.phase === 'recover' ? 0.2 : -0.55;
     this.warning.visible = game.phase === 'windup';
     if (this.warning.visible) {

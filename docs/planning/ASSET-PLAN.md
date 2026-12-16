@@ -18,7 +18,7 @@ Model with HD + Texture ≈ 25 credits. 14 P0 assets × 25 ≈ 350; allow 3× fo
 | 2 | `wpn_0_club` | 5k | handle at origin, blade +Y | GLB received, see inventory |
 | 3 | `npc_father`, `npc_mother` | 15k each | for Act 0 + silhouettes | GLB received, see inventory |
 | 4 | `prop_wardrobe` | 5k | slatted door for POV scene | GLB received, see inventory |
-| 5 | `boss_frostfang` | 25k | Boss 1 | ☐ |
+| 5 | `boss_frostfang` | 25k | Boss 1 | GLB received, see inventory |
 | 6 | `boss_ignis_rex` | 30k | Final boss; most important visual | ☐ |
 | 7 | `mob_ice_crawler` | 8k | scale/tint variants reused as other mobs | ☐ |
 | 8 | `env_village_house` | 5k | reused burnt via shader morph | ☐ |
@@ -27,7 +27,8 @@ Model with HD + Texture ≈ 25 credits. 14 P0 assets × 25 ≈ 350; allow 3× fo
 | 11 | `env_hearthfire_shrine` | 4k | save point | ☐ |
 | 12 | `env_gothic_bridge` | 8k | Zone 1 landmark | ☐ |
 
-## P1 assets (only after M3 gate)
+## P1 assets (integrate after M3 gate)
+Mantis, Phoenix, Phoenix egg and three weapon variants are already in the [inventory](../assets.md). Check existing files before spending credits.
 `boss_mantis`, `boss_phoenix` + `boss_phoenix_egg`, `wpn_1/2/3`, `mob_rift_beetle`, `mob_cinder_gargoyle`, `env_solar_obelisk`, `env_ruin_arch`, `env_tree_cursed`, `env_forest_boulder`, `env_watchtower`.
 
 ## P2 / skip
