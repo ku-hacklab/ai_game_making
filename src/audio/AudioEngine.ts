@@ -1,0 +1,426 @@
+import { bus } from '../core/EventBus';
+
+export type MusicState = 'PEACEFUL' | 'EXPLORATION' | 'BOSS_PHASE_1' | 'BOSS_PHASE_2_SSS' | 'ASCENSION_REBIRTH';
+
+const MAX_VOICES = 24;
+
+// D Major / D Minor / D Lydian note frequencies (Hz)
+const D_MAJOR_PENT = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99];
+const D_MINOR = [146.83, 174.61, 220.0, 261.63, 293.66, 329.63, 349.23, 440.0];
+const D_LYDIAN_CHORD = [146.83, 220.0, 293.66, 369.99, 415.3, 587.33];
+
+/**
+ * 100% Procedural Web Audio Engine (Zero External Audio Files):
+ * - Master DynamicsCompressor + Gain + Low-Pass Ducking Filter (for Chrono-Slash Focus)
+ * - Strict 24-voice polyphony cap
+ * - 5-State Adaptive Soundtrack Sequencer (Peaceful, Exploration, Boss Phase 1, Boss Phase 2/SSS, Ascension/Rebirth)
+ * - Full Psychoacoustic Combat, Parry, Sakuga Cleave, Ice, Fire, Dragon Roar & Time Reverse SFX
+ */
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private duckFilter: BiquadFilterNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private activeVoices = 0;
+  private masterVolume = 0.75;
+  private musicState: MusicState = 'PEACEFUL';
+  private zoneId = 0;
+  private stepIndex = 0;
+  private stepTimer = 0;
+  private unlocked = false;
+
+  constructor() {
+    bus.on('audio:music', ({ state, zoneId }) => {
+      this.musicState = state;
+      if (zoneId !== undefined) this.zoneId = zoneId;
+    });
+    bus.on('audio:sfx', ({ name, intensity, pitch }) => {
+      this.playSfx(name, intensity ?? 1.0, pitch ?? 1.0);
+    });
+  }
+
+  unlock(): void {
+    if (this.unlocked) {
+      if (this.ctx?.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    this.ctx = new AudioCtx();
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 18;
+    comp.ratio.value = 6;
+
+    this.duckFilter = this.ctx.createBiquadFilter();
+    this.duckFilter.type = 'lowpass';
+    this.duckFilter.frequency.value = 18000;
+
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.masterVolume;
+
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.32;
+
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = 0.78;
+
+    this.musicGain.connect(this.duckFilter);
+    this.sfxGain.connect(this.duckFilter);
+    this.duckFilter.connect(comp);
+    comp.connect(this.masterGain);
+    this.masterGain.connect(this.ctx.destination);
+
+    // Pre-bake 1.5s white noise buffer once for crisp snares, crashes, fire, and ice shatters
+    const sr = this.ctx.sampleRate;
+    const len = Math.floor(sr * 1.5);
+    this.noiseBuffer = this.ctx.createBuffer(1, len, sr);
+    const ch = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+    this.unlocked = true;
+  }
+
+  setVolume(v: number): void {
+    this.masterVolume = Math.min(1, Math.max(0, v));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  /** Muffle world audio via low-pass filter during Dimension Cleave Chrono-Slash focus. */
+  setLowPassDuck(active: boolean): void {
+    if (!this.duckFilter || !this.ctx) return;
+    this.duckFilter.frequency.setTargetAtTime(active ? 620 : 18000, this.ctx.currentTime, 0.06);
+  }
+
+  /** Instant 45ms dead silence punch for Anime Sakuga Cleave impact! */
+  triggerSakugaSilence(durationMs = 45): void {
+    if (!this.masterGain || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(t);
+    this.masterGain.gain.setValueAtTime(0.001, t);
+    this.masterGain.gain.setValueAtTime(this.masterVolume, t + durationMs * 0.001);
+  }
+
+  update(unscaledDt: number): void {
+    if (!this.unlocked || !this.ctx || this.ctx.state !== 'running') return;
+    const stepInterval =
+      this.musicState === 'BOSS_PHASE_2_SSS'
+        ? 0.17
+        : this.musicState === 'BOSS_PHASE_1'
+          ? 0.28
+          : this.musicState === 'PEACEFUL'
+            ? 0.42
+            : 0.55;
+
+    this.stepTimer += unscaledDt;
+    if (this.stepTimer < stepInterval) return;
+    this.stepTimer -= stepInterval;
+    this.triggerMusicStep();
+    this.stepIndex = (this.stepIndex + 1) % 32;
+  }
+
+  private canSpawnVoice(): boolean {
+    return this.activeVoices < MAX_VOICES;
+  }
+
+  private trackVoice(dur: number): void {
+    this.activeVoices++;
+    setTimeout(() => {
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+    }, Math.ceil(dur * 1000) + 40);
+  }
+
+  private triggerMusicStep(): void {
+    if (!this.ctx || !this.musicGain || !this.canSpawnVoice()) return;
+    const t = this.ctx.currentTime;
+
+    if (this.musicState === 'PEACEFUL') {
+      // D Major pentatonic plucked harp arpeggio + warm sine pad on beat 0/16
+      const pattern = [0, 2, 4, 5, 7, 5, 4, 2];
+      const freq = D_MAJOR_PENT[pattern[this.stepIndex % pattern.length]];
+      this.playTone(freq, 'triangle', 0.01, 0.55, 0.14, this.musicGain, 2200);
+      if (this.stepIndex % 8 === 0) {
+        this.playTone(146.83, 'sine', 0.4, 2.2, 0.16, this.musicGain, 600);
+        this.playTone(220.0, 'sine', 0.4, 2.2, 0.09, this.musicGain, 700);
+      }
+      return;
+    }
+
+    if (this.musicState === 'EXPLORATION') {
+      if (this.stepIndex % 8 === 0) {
+        this.playTone(73.42, 'sawtooth', 0.5, 3.2, 0.11, this.musicGain, 260);
+      }
+      if (this.stepIndex % 4 === 2) {
+        const note = D_MINOR[(this.stepIndex + this.zoneId * 2) % D_MINOR.length];
+        const wave: OscillatorType = this.zoneId === 1 ? 'sine' : this.zoneId === 2 ? 'triangle' : 'sawtooth';
+        const mult = this.zoneId === 1 ? 2.0 : 1.0;
+        this.playTone(note * mult, wave, 0.05, 1.1, 0.08, this.musicGain, this.zoneId === 3 ? 480 : 1800);
+      }
+      return;
+    }
+
+    if (this.musicState === 'BOSS_PHASE_1' || this.musicState === 'BOSS_PHASE_2_SSS') {
+      const intense = this.musicState === 'BOSS_PHASE_2_SSS';
+      // Driving war-drum membrane hits
+      if (this.stepIndex % 4 === 0 || (intense && this.stepIndex % 2 === 0)) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(intense ? 115 : 95, t);
+        osc.frequency.exponentialRampToValueAtTime(34, t + 0.16);
+        g.gain.setValueAtTime(0.28, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(g).connect(this.musicGain);
+        osc.start(t);
+        osc.stop(t + 0.23);
+        this.trackVoice(0.23);
+      }
+      // Dark brass sawtooth ostinato
+      if (this.stepIndex % 2 === 0) {
+        const bass = [73.42, 73.42, 87.31, 65.41][Math.floor(this.stepIndex / 4) % 4];
+        this.playTone(bass, 'sawtooth', 0.01, 0.22, 0.15, this.musicGain, intense ? 950 : 580);
+      }
+      // High soaring lead line in Phase 2 / Style S+
+      if (intense && this.stepIndex % 3 === 0) {
+        const lead = D_MINOR[(this.stepIndex * 3) % D_MINOR.length] * 2;
+        this.playTone(lead, 'sawtooth', 0.02, 0.3, 0.1, this.musicGain, 2400);
+      }
+      return;
+    }
+
+    if (this.musicState === 'ASCENSION_REBIRTH') {
+      if (this.stepIndex % 4 === 0) {
+        const f = D_LYDIAN_CHORD[(this.stepIndex / 4) % D_LYDIAN_CHORD.length];
+        this.playTone(f, 'sawtooth', 0.35, 2.2, 0.1, this.musicGain, 1200);
+        this.playTone(f * 1.006, 'triangle', 0.35, 2.2, 0.09, this.musicGain, 1600);
+      }
+      if (this.stepIndex % 6 === 0) {
+        this.playTone(1174.66, 'sine', 0.01, 1.4, 0.1, this.musicGain, 4000);
+      }
+    }
+  }
+
+  private playTone(
+    freq: number,
+    type: OscillatorType,
+    attack: number,
+    release: number,
+    gainVal: number,
+    dest: AudioNode,
+    cutoff = 6000,
+    endFreq?: number,
+  ): void {
+    if (!this.ctx || !this.canSpawnVoice()) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, freq), t);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + attack + release);
+    }
+
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff;
+
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gainVal, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + release);
+
+    osc.connect(filter).connect(g).connect(dest);
+    osc.start(t);
+    osc.stop(t + attack + release + 0.02);
+    this.trackVoice(attack + release);
+  }
+
+  private playNoise(duration: number, filterType: BiquadFilterType, freq: number, q: number, gainVal: number): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer || !this.canSpawnVoice()) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(gainVal, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    src.connect(filter).connect(g).connect(this.sfxGain);
+    src.start(t);
+    src.stop(t + duration + 0.02);
+    this.trackVoice(duration);
+  }
+
+  playSfx(name: string, intensity = 1.0, pitch = 1.0): void {
+    if (!this.unlocked || !this.ctx || !this.sfxGain) return;
+    const vol = Math.min(1.2, intensity);
+
+    switch (name) {
+      case 'swing':
+        this.playNoise(0.14, 'bandpass', 720 * pitch, 2.2, 0.26 * vol);
+        this.playTone(210 * pitch, 'sine', 0.01, 0.11, 0.12 * vol, this.sfxGain, 1200, 95);
+        break;
+      case 'hit_wood':
+        this.playTone(130 * pitch, 'triangle', 0.005, 0.14, 0.42 * vol, this.sfxGain, 900, 48);
+        this.playNoise(0.07, 'bandpass', 1400, 1.4, 0.25 * vol);
+        break;
+      case 'hit_blade':
+        this.playTone(185 * pitch, 'sawtooth', 0.004, 0.12, 0.34 * vol, this.sfxGain, 1600, 58);
+        this.playTone(1480 * pitch, 'sine', 0.004, 0.16, 0.18 * vol, this.sfxGain, 5000, 920);
+        break;
+      case 'hit_heavy':
+        this.playTone(98, 'sine', 0.005, 0.28, 0.55 * vol, this.sfxGain, 420, 32);
+        this.playNoise(0.18, 'lowpass', 700, 0.9, 0.36 * vol);
+        break;
+      case 'parry_perfect':
+        // Crisp 1.8kHz + 3.6kHz FM-style metallic steel bell + sub-bass drop
+        this.playTone(1800 * pitch, 'sine', 0.003, 0.58, 0.36 * vol, this.sfxGain, 8000);
+        this.playTone(3620 * pitch, 'triangle', 0.003, 0.45, 0.24 * vol, this.sfxGain, 9000);
+        this.playTone(2710 * pitch, 'sine', 0.003, 0.32, 0.16 * vol, this.sfxGain, 7000);
+        this.playTone(88, 'sine', 0.005, 0.36, 0.48 * vol, this.sfxGain, 320, 34);
+        break;
+      case 'parry_block':
+        this.playTone(620, 'square', 0.005, 0.16, 0.2 * vol, this.sfxGain, 1500, 280);
+        break;
+      case 'dodge':
+        this.playNoise(0.18, 'highpass', 1100, 1.0, 0.22 * vol);
+        break;
+      case 'jump':
+        this.playTone(170, 'sine', 0.01, 0.14, 0.16 * vol, this.sfxGain, 1200, 340);
+        break;
+      case 'footstep':
+        this.playNoise(0.05, 'lowpass', 380, 0.8, 0.14 * vol);
+        break;
+      case 'water_splash':
+        this.playNoise(0.32, 'bandpass', 1200, 0.9, 0.32 * vol);
+        break;
+      case 'flask':
+        this.playTone(440, 'sine', 0.02, 0.42, 0.22 * vol, this.sfxGain, 3200, 880);
+        this.playTone(659.25, 'triangle', 0.06, 0.45, 0.18 * vol, this.sfxGain, 3600, 1174);
+        break;
+      case 'telegraph_gold':
+        this.playTone(1180, 'sine', 0.01, 0.32, 0.25 * vol, this.sfxGain, 5000, 1560);
+        break;
+      case 'telegraph_crimson':
+        this.playTone(210, 'sawtooth', 0.02, 0.38, 0.28 * vol, this.sfxGain, 900, 125);
+        break;
+      case 'telegraph_cyan':
+        this.playTone(940, 'triangle', 0.01, 0.36, 0.26 * vol, this.sfxGain, 6000, 1880);
+        break;
+      case 'ice_cast':
+        this.playNoise(0.28, 'highpass', 2600, 1.6, 0.28 * vol);
+        this.playTone(1320, 'sine', 0.01, 0.38, 0.22 * vol, this.sfxGain, 6000, 2400);
+        break;
+      case 'ice_shatter':
+        this.playNoise(0.34, 'highpass', 3100, 1.2, 0.42 * vol);
+        this.playTone(2200, 'triangle', 0.003, 0.22, 0.24 * vol, this.sfxGain, 8000, 960);
+        this.playTone(120, 'sine', 0.005, 0.25, 0.4 * vol, this.sfxGain, 400, 42);
+        break;
+      case 'cleave_focus_start':
+        this.playTone(540, 'sine', 0.04, 0.55, 0.22 * vol, this.sfxGain, 3500, 1180);
+        break;
+      case 'cleave_line':
+        this.playTone(1120 * pitch, 'sine', 0.008, 0.24, 0.24 * vol, this.sfxGain, 7000, 2240 * pitch);
+        break;
+      case 'cleave_silence':
+        this.triggerSakugaSilence(45);
+        break;
+      case 'cleave_rip':
+        this.playNoise(0.26, 'bandpass', 2400, 1.8, 0.48 * vol);
+        this.playTone(1950, 'sawtooth', 0.005, 0.25, 0.26 * vol, this.sfxGain, 6500, 380);
+        this.playTone(62, 'sine', 0.01, 0.55, 0.65 * vol, this.sfxGain, 220, 30);
+        break;
+      case 'cleave_sheathe':
+        // Crisp 3.4kHz metallic sheath snap ("KASHING!") + 32Hz sub-bass drop
+        this.playTone(3420, 'sine', 0.002, 0.32, 0.36 * vol, this.sfxGain, 9000, 2850);
+        this.playTone(5120, 'triangle', 0.002, 0.18, 0.22 * vol, this.sfxGain, 9500);
+        this.playTone(48, 'sine', 0.005, 0.55, 0.62 * vol, this.sfxGain, 180, 30);
+        break;
+      case 'phoenix_cast':
+        this.playNoise(0.75, 'bandpass', 580, 0.9, 0.45 * vol);
+        this.playTone(440, 'sawtooth', 0.05, 0.72, 0.24 * vol, this.sfxGain, 2200, 196);
+        break;
+      case 'steam_blast':
+        this.playNoise(0.65, 'bandpass', 1600, 0.8, 0.5 * vol);
+        this.playTone(90, 'sine', 0.01, 0.45, 0.52 * vol, this.sfxGain, 320, 32);
+        break;
+      case 'wing_unfold':
+        this.playNoise(0.45, 'bandpass', 950, 1.2, 0.32 * vol);
+        this.playTone(587.33, 'triangle', 0.04, 0.85, 0.26 * vol, this.sfxGain, 4500, 880);
+        break;
+      case 'aerial_dash':
+        this.playNoise(0.28, 'highpass', 1400, 1.0, 0.34 * vol);
+        this.playTone(320, 'sine', 0.01, 0.26, 0.28 * vol, this.sfxGain, 1800, 720);
+        break;
+      case 'boss_roar':
+        this.playTone(108, 'sawtooth', 0.08, 1.15, 0.42 * vol, this.sfxGain, 520, 48);
+        this.playTone(164, 'sawtooth', 0.1, 1.05, 0.28 * vol, this.sfxGain, 760, 62);
+        this.playNoise(1.0, 'bandpass', 420, 1.2, 0.36 * vol);
+        break;
+      case 'boss_intro_drum':
+        this.playTone(84, 'sine', 0.005, 0.75, 0.62 * vol, this.sfxGain, 260, 32);
+        this.playNoise(0.32, 'lowpass', 360, 0.8, 0.35 * vol);
+        break;
+      case 'soul_absorb':
+        this.playTone(293.66, 'triangle', 0.08, 1.2, 0.28 * vol, this.sfxGain, 3200, 880);
+        this.playTone(440, 'sine', 0.12, 1.2, 0.22 * vol, this.sfxGain, 4000, 1174);
+        break;
+      case 'time_reverse_tick':
+        this.playTone(880 * pitch, 'sine', 0.05, 0.09, 0.18 * vol, this.sfxGain, 5000, 1320 * pitch);
+        break;
+      case 'rebirth_wave':
+        this.playTone(146.83, 'sawtooth', 0.1, 2.2, 0.34 * vol, this.sfxGain, 1400, 293.66);
+        this.playTone(587.33, 'triangle', 0.15, 2.4, 0.28 * vol, this.sfxGain, 5200, 1174.66);
+        this.playNoise(1.4, 'bandpass', 1200, 0.7, 0.32 * vol);
+        break;
+      case 'shrine_rest':
+        this.playTone(587.33, 'sine', 0.05, 0.9, 0.24 * vol, this.sfxGain, 4000, 880);
+        break;
+      case 'parents_grace':
+        this.playTone(587.33, 'triangle', 0.02, 1.1, 0.32 * vol, this.sfxGain, 5000, 1174.66);
+        this.playTone(739.99, 'sine', 0.04, 1.2, 0.26 * vol, this.sfxGain, 5500, 1479.98);
+        break;
+      case 'impact_light':
+        this.playTone(92, 'sine', 0.004, 0.28, 0.55 * vol, this.sfxGain, 320, 38);
+        this.playNoise(0.11, 'bandpass', 1800, 1.2, 0.32 * vol);
+        break;
+      case 'impact_heavy':
+        // Layered 36Hz sub-bass shock drop + sharp crack transient
+        this.playTone(110, 'sine', 0.004, 0.52, 0.72 * vol, this.sfxGain, 260, 34);
+        this.playTone(62, 'triangle', 0.006, 0.65, 0.45 * vol, this.sfxGain, 190, 32);
+        this.playNoise(0.24, 'bandpass', 2200, 1.0, 0.48 * vol);
+        break;
+      case 'impact_ultimate':
+        // Colossal 32Hz sub-bass drop + shattering celestial crack + ringing harmonic overtone
+        this.playTone(88, 'sine', 0.004, 0.95, 0.85 * vol, this.sfxGain, 220, 30);
+        this.playTone(48, 'sawtooth', 0.006, 0.85, 0.48 * vol, this.sfxGain, 160, 28);
+        this.playNoise(0.38, 'bandpass', 2800, 0.9, 0.58 * vol);
+        this.playTone(2160, 'sine', 0.005, 0.55, 0.24 * vol, this.sfxGain, 8000, 1280);
+        break;
+      case 'sonic_boom':
+        // Aerodynamic pressure crack + supersonic air-rip boom
+        this.playTone(135, 'sine', 0.003, 0.38, 0.62 * vol, this.sfxGain, 360, 36);
+        this.playNoise(0.32, 'highpass', 1350, 0.85, 0.46 * vol);
+        this.playNoise(0.22, 'lowpass', 520, 0.9, 0.42 * vol);
+        break;
+      case 'eclipse_pinch':
+        // Vacuum implosion pull before supernova
+        this.playTone(440, 'sine', 0.18, 0.15, 0.28 * vol, this.sfxGain, 3000, 62);
+        this.playNoise(0.26, 'bandpass', 900, 2.4, 0.34 * vol);
+        break;
+      default:
+        this.playTone(680, 'sine', 0.005, 0.08, 0.14 * vol, this.sfxGain, 3200);
+        break;
+    }
+  }
+}

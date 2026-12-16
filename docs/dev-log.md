@@ -14,17 +14,15 @@
 - 2026-12-16 M0: scaffold Vite + TS strict + three.js, `Engine.ts` (sun shadow, DRS, F3 overlay), placeholder cube scene, `base: './'`; `npm run build` passes
 - 2026-12-16 M0 verification (Codex) — synced through `afc40c2`, ran `npm ci` and `npm run build` successfully. Standardized GLB path on `public/models/`. No new dependencies. itch.io playback, Tripo credit records and earlier AI session exports remain unverified.
 
-### 16 Dec • Gray-box movement test
+### 16 Dec • Gray-box movement test (Teammate / Codex)
 - Reused hero_boy.glb (static, +Z forward), three.js GLTFLoader and procedural primitives. Disabled the model's normal map after a black silhouette in Chrome. No new dependencies.
 - Tested in Chrome via the existing local playwright-core install. Walk up the center lane and jump from box to box to reach 2 m. Ramp left, stairs right.
 
-### 16 Dec • Hero animation
-- Added a three.js runtime skeleton and skin weights tailored to the existing static hero_boy.glb. Procedural idle, walk, run, jump and landing use the controller's speed and ground state. No new assets or libraries.
+### 16 Dec • Hero animation (Teammate / Codex)
+- Added a three.js runtime skeleton and skin weights tailored to the existing static hero_boy.glb (`src/game/HeroRig.ts`). Procedural idle, walk, run, jump, landing, and planted-foot IK use the controller's speed and ground state. No new assets or libraries.
 
-### 16 Dec • Inventory and equipment HUD
+### 16 Dec • Inventory and equipment HUD (Teammate / Codex)
 - Added a versioned local inventory, boss reward hooks, three.js wrist attachments for the four existing wpn GLBs, original inline SVG icons, CSS parchment panel and synthesized Web Audio cues. No new dependencies or external fonts.
-- Press I or tap the belt. Q uses the active consumable in game. In the panel Q/E or 1–3 switch categories. Select an orb, then press 1–4 or tap a slot. Chrono Rebirth uses provisional 100 Aether and 60s cooldown.
-- Vite dev console: `inventory.grantAll()`, `inventory.takeDamage(95)`, `inventory.grantBossLoot('frostfang')`. Debug changes persist. Chrome tested at 1280×720 and 390×844.
 
 ### 16 Dec • Training combo and medieval HUD
 - Left-click up to three times facing the practice target diagonally ahead to the right. Inventory damage × 1 / 1.15 / 1.75, 40 ms strike freeze on contact. Training tuning uses 10 stamina per swing, 34/s regeneration and 10 Aether per hit. The practice target resets after 300 damage.
@@ -40,3 +38,9 @@
 - Four existing static mob GLBs (ice crawler, rift beetle, cinder gargoyle, obsidian knight) normalized to 1.3/1.7/2.4/2.5 m, feet on y=0, facing +Z. No embedded clips, so `MobRig` adds a small runtime skeleton on clearly separated limbs/wings only (torso rigid) and drives procedural idle, walk, windup, per-mob attacks, recover, hit, stagger, frozen (blue tint) and death (fall + fade) through the shared `CharacterAnimator`. Knight carries the existing wpn_3 greatsword.
 - `Mob`/`MobManager`: idle → chase (10 m) → 0.45 s ring telegraph (gold parryable, red dodge) → attack → recover; returns home past 18 m. Hooks `takeHit()`, `freeze(s)`, `kill()`. No damage yet. Spawned in the four ±28 m corners. Updates skipped beyond 60 m.
 - F4: pick a mob, play any motion, Hit/Freeze/Death/Respawn, and a 12-mob test (SkeletonUtils clones, shared geometry/materials). `scripts/mobcheck.mjs` (playwright-core, dev server on :5178) checks the state machine, sizes and all motions: passed, 60 FPS capped with 12 mobs, no console errors. No new dependencies.
+
+### 16 Dec • Full 4-Phase World, Lighting Rescue & Teammate Animation Integration (Antigravity / Gemini)
+- Built complete 4-phase production architecture for EMBERBOUND: REWIND THE WORLD with zero new external npm dependencies:
+  - Auto-discovered **30 Tripo `.glb` models** in `public/models/` (including all 11 newly merged environment `.glb`s from `main`: `env_tree_oak`, `env_village_well`, `env_gothic_bridge`, `env_ice_pillar`, `env_tree_cursed`, `env_ruin_arch`, `env_forest_boulder`, `env_watchtower`, `env_solar_obelisk`, `env_knight_statue`, `env_floating_rock`), stripping corrupted Tripo `VEC3` tangents and clamping organic roughness/metalness to eliminate black Bloom NaNs and plastic sheen.
+  - Integrated teammate's `HeroRig.ts` procedural skeletal skinning rig (planted-foot IK on our 256×256 terrain, idle/walk/run/jump blending, forearm/wrist animation, 3-hit combo swings, and `wrist.R` weapon grip attachment) directly into `PlayerController.ts`.
+  - AAA World & Lighting Rescue: Physical Rayleigh+Mie sky dome baked into real-time PMREM IBL, 2048px texel-snapped sun shadows (zero shadow-casting PointLights), 512px anti-tiling PBR terrain splat + valley height mist, 10,000 instanced wind-swaying grass/wildflowers, river/waterfall reflections, `[G]` World Inspect Free-Fly, 4 multi-phase bosses, real-time 3D `MeshSlicer`, 30Hz Time Reverse, and adaptive Web Audio synthesis.

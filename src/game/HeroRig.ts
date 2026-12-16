@@ -59,7 +59,7 @@ export class HeroRig {
   private pelvisY = 0;
 
   constructor(source: T.Mesh | null, private root: T.Group, private blocks: Block[], private scale: number,
-    private model: Human) {
+    private model: Human, private floorSampler?: (x: number, z: number, y: number) => number) {
     const profile = proportions[model];
     this.head = this.joint('head', this.chest, 0, profile.neck, 0);
     this.limbs = [this.limb(-1), this.limb(1)];
@@ -199,6 +199,15 @@ export class HeroRig {
     const forward = (leg.z + 0.01) * this.scale;
     const x = p.x + cos * lateral + sin * forward;
     const z = p.z - sin * lateral + cos * forward;
+    if (this.floorSampler) {
+      const y = this.floorSampler(x, z, p.y + 0.5);
+      const yAhead = this.floorSampler(x + sin * 0.14, z + cos * 0.14, p.y + 0.5);
+      floor = Math.max(y, p.y - 0.35);
+      slope = T.MathUtils.clamp(Math.atan2(y - yAhead, 0.14), -0.45, 0.45);
+      leg.floor = dt && leg.lift > 0.05 ? damp(leg.floor, floor, 40, dt) : floor;
+      leg.slope = dt ? damp(leg.slope, slope, 36, dt) : slope;
+      return;
+    }
     for (const { bounds: { min, max }, ramp } of this.blocks) {
       // Test the toe as well as the ankle when approaching a riser.
       const toe = ramp ? 0 : 0.105;
@@ -334,6 +343,19 @@ export class HeroRig {
     this.blend(right.elbow, weight, 0.7, 0.88 - 0.78 * smoothstep(t, 0.27, 0.51), 0, 'YXZ');
     this.blend(right.wrist, weight, 1.61 + 0.17 * across, lerp(-0.18, -1.3, smoothstep(t, 0.25, 0.5)), 0, 'YZX');
     this.blend(left.arm, weight, 0.1 + twist * 0.65, 0, -1.1);
+    this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
+  }
+
+  /** Defensive Arcane Ward / Parry guard pose layered cleanly over locomotion. */
+  guard(weight: number) {
+    if (weight <= 0.001) return;
+    const right = this.limbs[0], left = this.limbs[1];
+    this.blend(this.chest, weight, 0.08, -0.34, 0);
+    this.blend(this.head, weight, -0.05, 0.28, 0);
+    this.blend(right.arm, weight, -1.25, 0.55, 1.32, 'YXZ');
+    this.blend(right.elbow, weight, 0.72, 0.92, 0, 'YXZ');
+    this.blend(right.wrist, weight, 1.45, -0.45, 0.25, 'YZX');
+    this.blend(left.arm, weight, -0.65, -0.35, -1.15);
     this.blend(left.elbow, weight, 0.65, -0.95, 0, 'YXZ');
   }
 
