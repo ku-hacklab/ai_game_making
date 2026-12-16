@@ -51,6 +51,7 @@ export class Engine {
   quality: Quality = 'HIGH';
   timeScale = 1.0;
   paused = false;
+  debugInfo?: () => string;
 
   // Post-FX timers
   private impactBlackoutTimer = 0;
@@ -173,6 +174,11 @@ export class Engine {
 
   getSunDirection(out: THREE.Vector3): THREE.Vector3 {
     return out.copy(this.sunOffset).normalize();
+  }
+
+  /** Alias kept for compatibility with src/game/TestScene.ts. */
+  followSun(target: THREE.Vector3): void {
+    this.updateSunFollow(target);
   }
 
   /** Keeps the single shadow frustum centered on the hero & snapped to exact shadow-texel increments (ZERO shimmer!). */

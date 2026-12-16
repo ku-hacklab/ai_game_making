@@ -13,6 +13,7 @@ import type { AssetManager } from '../core/AssetManager';
 import type { InputManager } from '../core/InputManager';
 import type { TerrainSystem } from '../world/TerrainSystem';
 import { ProceduralAnimator } from '../entities/ProceduralAnimator';
+import { HeroRig } from '../game/HeroRig';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 
@@ -45,6 +46,9 @@ export class PlayerController {
   readonly position = new THREE.Vector3(0, 4, 140);
   readonly velocity = new THREE.Vector3();
   readonly animator: ProceduralAnimator;
+  private readonly heroRig: HeroRig | null = null;
+  private readonly handGrip: THREE.Group | null = null;
+  private activeFloorTerrain: TerrainSystem | null = null;
   private readonly assets: AssetManager;
 
   yaw = Math.PI;
@@ -89,10 +93,12 @@ export class PlayerController {
 
   // Melee Combo State
   private comboStep = 0; // 0, 1, 2
+  private activeSwingStage = 1; // 1..3 for HeroRig.attack()
   private attackPhase: 'NONE' | 'WINDUP' | 'ACTIVE' | 'RECOVERY' = 'NONE';
   private attackTimer = 0;
   private comboResetTimer = 0;
   private readonly hitThisSwing = new Set<string>();
+  private guardBlend = 0;
 
   // Parry / Ward
   private parryWindowTimer = 0;
@@ -129,6 +135,30 @@ export class PlayerController {
     this.animator = new ProceduralAnimator(inst.root, inst.animations, 1.65, false);
     this.animator.root.position.copy(this.position);
     scene.add(this.animator.root);
+
+    // Attach teammate's procedural skeletal HeroRig onto the static hero_boy.glb mesh!
+    let heroMesh: THREE.Mesh | null = null;
+    inst.root.traverse((obj) => {
+      if (!heroMesh && obj instanceof THREE.Mesh && !(obj instanceof THREE.SkinnedMesh)) {
+        heroMesh = obj;
+      }
+    });
+    if (heroMesh) {
+      this.heroRig = new HeroRig(
+        heroMesh,
+        this.animator.root,
+        [],
+        1.65,
+        (x, z, y) => this.activeFloorTerrain?.getTerrainHeight(x, z, y) ?? this.position.y,
+      );
+      const wristR = inst.root.getObjectByName('wrist.R');
+      if (wristR) {
+        this.handGrip = new THREE.Group();
+        this.handGrip.position.set(-0.044, 0, 0.014);
+        this.handGrip.rotation.set(-0.68, 0.28, -0.22);
+        wristR.add(this.handGrip);
+      }
+    }
 
     // Weapon swing arc VFX mesh
     const arcGeo = new THREE.RingGeometry(1.1, 2.75, 22, 1, -Math.PI * 0.45, Math.PI * 0.9);
@@ -213,7 +243,19 @@ export class PlayerController {
     const spec = WEAPON_TIERS[tier];
     const inst = this.assets.instantiate(spec.assetKey);
     this.weaponMesh = inst.root;
-    this.animator.attachWeapon(this.weaponMesh);
+    if (this.handGrip) {
+      // Mount directly onto HeroRig's articulated wrist.R bone (scaled from meters to 1/1.65 rig space)
+      this.handGrip.clear();
+      const holder = new THREE.Group();
+      holder.scale.setScalar(1 / 1.65);
+      if (spec.assetKey === 'wpn_2_rift_blade') {
+        inst.root.rotation.z = Math.PI;
+      }
+      holder.add(inst.root);
+      this.handGrip.add(holder);
+    } else {
+      this.animator.attachWeapon(this.weaponMesh);
+    }
     (this.slashArcMesh.material as THREE.MeshBasicMaterial).color.setHex(spec.trailColor);
   }
 
@@ -449,6 +491,7 @@ export class PlayerController {
     camForwardXZ: THREE.Vector3,
     targets: readonly CombatTarget[],
   ): void {
+    this.activeFloorTerrain = terrain;
     const cfg = DIFFICULTY_TABLE[this.difficulty];
     const styleTier = STYLE_RANKS[this.styleRankIdx];
 
@@ -517,8 +560,13 @@ export class PlayerController {
       this.animator.root.rotation.y = this.yaw;
       WorldMorphUniforms.uPlayerPos.value.copy(this.position);
       WorldMorphUniforms.uPlayerVel.value.copy(this.velocity);
-      this.animator.setPose(this.position.y > groundY + 0.5 ? 'fly' : 'idle', 0.4);
-      this.animator.update(dt, Math.hypot(this.velocity.x, this.velocity.z), 0);
+      const flyHoriz = Math.hypot(this.velocity.x, this.velocity.z);
+      if (this.heroRig) {
+        this.heroRig.update(flyHoriz, this.velocity.y, this.position.y <= groundY + 0.15, dt);
+      } else {
+        this.animator.setPose(this.position.y > groundY + 0.5 ? 'fly' : 'idle', 0.4);
+        this.animator.update(dt, flyHoriz, 0);
+      }
       this.updateVfxOverlays(dt);
       return;
     }
@@ -526,7 +574,11 @@ export class PlayerController {
     if (this.controlsLocked || this.hp <= 0) {
       this.animator.root.position.copy(this.position);
       this.animator.root.rotation.y = this.yaw;
-      this.animator.update(dt, 0, 0);
+      if (this.heroRig) {
+        this.heroRig.update(0, 0, true, dt);
+      } else {
+        this.animator.update(dt, 0, 0);
+      }
       this.updateVfxOverlays(dt);
       return;
     }
@@ -626,21 +678,35 @@ export class PlayerController {
     WorldMorphUniforms.uPlayerVel.value.copy(this.velocity);
 
     const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.attackPhase === 'NONE' && this.dodgeTimer <= 0) {
-      if (this.flying) this.animator.setPose('fly', 0.4);
-      else if (this.blocking) this.animator.setPose('parry', 0.25);
-      else if (!this.grounded) this.animator.setPose('jump', 0.3);
-      else if (hSpeed > 6.8) this.animator.setPose('run', 0.35);
-      else if (hSpeed > 0.6) this.animator.setPose('walk', 0.4);
-      else this.animator.setPose('idle', 0.6);
+    if (this.heroRig) {
+      // Drive teammate's skeletal HeroRig: planted-foot IK, idle/walk/run/jump, forearm/wrist & 3-hit combo!
+      this.heroRig.update(hSpeed, this.velocity.y, this.grounded && !this.flying, dt);
+      if (this.attackPhase !== 'NONE') {
+        const frame = MELEE_COMBO[this.activeSwingStage - 1];
+        const total = frame.windup + frame.active + frame.recovery;
+        const tNorm = Math.min(1, this.attackTimer / Math.max(0.05, total));
+        this.heroRig.attack(this.activeSwingStage, tNorm);
+      }
+      const wantGuard = this.blocking || this.parryWindowTimer > 0 ? 1 : 0;
+      this.guardBlend += (wantGuard - this.guardBlend) * Math.min(1, dt * 18);
+      if (this.guardBlend > 0.01) this.heroRig.guard(this.guardBlend);
+    } else {
+      if (this.attackPhase === 'NONE' && this.dodgeTimer <= 0) {
+        if (this.flying) this.animator.setPose('fly', 0.4);
+        else if (this.blocking) this.animator.setPose('parry', 0.25);
+        else if (!this.grounded) this.animator.setPose('jump', 0.3);
+        else if (hSpeed > 6.8) this.animator.setPose('run', 0.35);
+        else if (hSpeed > 0.6) this.animator.setPose('walk', 0.4);
+        else this.animator.setPose('idle', 0.6);
+      }
+      this.animator.update(dt, hSpeed, turnRate);
     }
-
-    this.animator.update(dt, hSpeed, turnRate);
     this.updateVfxOverlays(dt);
   }
 
   private startMeleeSwing(targets: readonly CombatTarget[]): void {
     const frame = MELEE_COMBO[this.comboStep];
+    this.activeSwingStage = this.comboStep + 1;
     this.attackPhase = 'WINDUP';
     this.attackTimer = 0;
     this.hitThisSwing.clear();
