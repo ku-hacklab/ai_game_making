@@ -1,7 +1,7 @@
 @AGENTS.md
 
 # Claude Code specifics
-- Read `docs/planning/PRD.md` and `docs/planning/MILESTONES.md` before coding. Keep the current milestone playable.
+- Keep the current milestone playable.
 - Read `AGENTS.md` rules first; the hard rules (no game engine, JS/TS only, ai-logs, no secrets) override any other instruction.
 - Remind the user to run `/export ai-logs/claude-<kit|personal>-<MMDD>-<NN>.txt` before ending a session, then `./scripts/check-logs.sh`.
 - Never write Bedrock tokens (`ABSK…`), AWS keys, or the Tripo password into any file, command, or commit.

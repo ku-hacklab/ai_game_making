@@ -1,7 +1,6 @@
 # AGENTS.md — AI Game Making (team03 · KU HACKLAB)
 
 Shared instructions for every AI coding agent (Claude Code, Codex, Cursor, …) working in this repo.
-Plan, scope tiers and milestones: `docs/planning/` (read `PRD.md` + `MILESTONES.md` before building; build only the current milestone).
 `CLAUDE.md` imports this file. Full rule summary (Thai): `docs/rules-summary.md`.
 
 ## What this project is
