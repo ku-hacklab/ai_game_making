@@ -20,3 +20,8 @@
 
 ### 16 Dec • Hero animation
 - Added a three.js runtime skeleton and skin weights tailored to the existing static hero_boy.glb. Procedural idle, walk, run, jump and landing use the controller's speed and ground state. No new assets or libraries.
+
+### 16 Dec • Inventory and equipment HUD
+- Added a versioned local inventory, boss reward hooks, three.js wrist attachments for the four existing wpn GLBs, original inline SVG icons, CSS parchment panel and synthesized Web Audio cues. No new dependencies or external fonts.
+- Press I or tap the belt. Q uses the active consumable in game. In the panel Q/E or 1–3 switch categories. Select an orb, then press 1–4 or tap a slot. Chrono Rebirth uses provisional 100 Aether and 60s cooldown.
+- Vite dev console: `inventory.grantAll()`, `inventory.takeDamage(95)`, `inventory.grantBossLoot('frostfang')`. Debug changes persist. Chrome tested at 1280×720 and 390×844.

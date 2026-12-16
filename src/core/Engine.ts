@@ -15,6 +15,8 @@ export class Engine {
   private readonly fpsEl: HTMLElement;
   private updaters: Array<(dt: number, t: number) => void> = [];
   private dprStep = 0;
+  paused = false;
+  private gameTime = 0;
   private frames = 0;
   private acc = 0;
   private slowTime = 0;
@@ -101,8 +103,10 @@ export class Engine {
       this.clock.update();
       const elapsed = this.clock.getDelta();
       const dt = Math.min(elapsed, 0.1);
-      const t = this.clock.getElapsed();
-      for (const fn of this.updaters) fn(dt, t);
+      if (!this.paused) {
+        this.gameTime += dt;
+        for (const fn of this.updaters) fn(dt, this.gameTime);
+      }
       this.renderer.render(this.scene, this.camera);
       this.measure(elapsed);
     };

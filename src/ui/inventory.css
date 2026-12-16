@@ -1,0 +1,151 @@
+#inventory, #belt {
+  --oak: #2b1d12;
+  --wine: #6b1f1f;
+  --gold: #c8a24a;
+  --paper: #d9c7a0;
+  --head: Cinzel, Georgia, 'Times New Roman', serif;
+  font: 16px/1.35 Georgia, serif;
+  color: var(--oak);
+}
+#inventory, #inventory *, #belt, #belt * { box-sizing: border-box }
+#inventory button, #belt {
+  appearance: none; cursor: pointer; padding: 0; font: inherit; color: inherit;
+  background: transparent; border: 0;
+}
+#inventory button:focus-visible, #belt:focus-visible { outline: 3px solid #ffdf80; outline-offset: 2px; box-shadow: 0 0 0 6px #4c261b }
+#inventory button svg, #belt svg { pointer-events: none }
+#inventory::backdrop { background: radial-gradient(ellipse, transparent 25%, #10080280), #14100cb3 }
+#inventory {
+  width: min(880px, 95vw); max-width: none; max-height: 94dvh;
+  padding: 5px; border: 5px solid var(--oak); border-radius: 5px;
+  background: var(--oak); box-shadow: inset 0 0 0 1px var(--gold), 0 24px 70px #0009;
+}
+#inventory[open] { animation: reveal 180ms ease-out }
+@keyframes reveal { from { opacity: 0; transform: translateY(12px) } }
+#inventory .page {
+  position: relative; display: grid; min-height: 540px;
+  grid-template: 'title title title' 83px 'tabs grid detail' 1fr 'footer footer footer' 97px / 17% 49% 34%;
+  background:
+    radial-gradient(ellipse at 40% 35%, #fff1cb8c, transparent 65%),
+    repeating-linear-gradient(104deg,#57280105 0 1px, transparent 1px 4px),
+    repeating-radial-gradient(ellipse at 30% 40%,#784e1306 0 1px, transparent 2px 5px),
+    radial-gradient(ellipse, var(--paper) 58%, #b89d6b);
+  box-shadow: inset 0 0 30px #5f35096e;
+}
+#inventory .page::before, #inventory .page::after {
+  content: ''; position: absolute; width: 19px; height: 19px; top: 9px; left: 9px;
+  border: double var(--wine); border-width: 5px 0 0 5px; pointer-events: none;
+}
+#inventory .page::after { inset: auto 9px 9px auto; transform: rotate(180deg) }
+#inventory header { grid-area: title; position: relative; display: grid; place-items: center }
+#inventory h1, #inventory h2 { font-family: var(--head); margin: 0; line-height: 1.15 }
+#inventory h1 { display: flex; align-items: center; gap: 18px; font-size: 32px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em }
+#inventory h1::before, #inventory h1::after { content: ''; width: 115px; height: 3px; border-block: 1px solid #775226; transform: skew(-45deg) }
+#inventory header button { position: absolute; right: 18px; top: 16px; font: 29px Georgia; border: 1px solid #5d391d; width: 37px; height: 37px; color: var(--wine) }
+#inventory header button:hover { background: #fff3 }
+#inventory nav { grid-area: tabs; padding-top: 41px; display: flex; flex-direction: column; gap: 10px }
+#inventory nav button {
+  display: flex; align-items: center; gap: 8px; padding: 15px 0 15px 10px;
+  background: linear-gradient(#493322,var(--oak)); color: #ebd9ae; text-transform: capitalize;
+  clip-path: polygon(0 0,100% 0,91% 50%,100% 100%,0 100%); box-shadow: inset 0 0 0 3px #2a120c, inset 0 0 0 4px #ad854e;
+}
+#inventory nav button[aria-selected=true] { color: #ffdfa1; background: linear-gradient(#8f3027,var(--wine)); box-shadow: inset 0 0 0 3px var(--wine), inset 0 0 0 4px var(--gold) }
+#inventory nav button:hover, #inventory nav button:focus-visible { filter: brightness(1.4); text-decoration: underline }
+#inventory nav svg { width: 22px; flex-shrink: 0 }
+#inventory section { grid-area: grid; padding: 4px 6% }
+#inventory .sectionTitle { display: flex; justify-content: space-between; align-items: center; text-transform: capitalize; font-size: 21px; margin-bottom: 10px }
+#inventory small { font: bold 12px var(--head); text-transform: uppercase; letter-spacing: .14em }
+#inventory .slots { display: grid; gap: 9px }
+#inventory [role=row] { display: grid; grid-template-columns: repeat(5,1fr); gap: 9px }
+#inventory .cell, #inventory .loadout button, #belt span {
+  display: grid; place-items: center; position: relative; aspect-ratio: 1; min-width: 0;
+  border-radius: 4px; border: 2px solid #795632; background: radial-gradient(#583e28,#342316);
+  box-shadow: inset 0 3px 9px #100905aa, 0 1px 1px #ffeecc;
+  color: #f1cf87; transition: transform .12s, box-shadow .12s;
+}
+#inventory .common { --edge: #e0c18b; --wax: #88402d }
+#inventory .rare { --edge: #96d4eb; --wax: #30576a }
+#inventory .relic { --edge: #ffbf45; --wax: #85301d }
+#inventory .cell[data-pick] {
+  border: 3px double var(--edge); color: var(--edge);
+  background: radial-gradient(#60442c,#21160f);
+}
+#inventory .cell[aria-selected=true] { outline: 2px solid var(--wine); outline-offset: 2px }
+#inventory .cell[aria-disabled] { cursor: default }
+#inventory .cell svg, #inventory .loadout svg, #belt svg { width: 68%; filter: drop-shadow(0 2px 1px #130900) }
+#inventory .cell em {
+  position: absolute; bottom: 0; width: 100%; background: linear-gradient(100deg,#bc8e34,#f2d285,#c8a24a);
+  color: #291608; font: bold 11px/1.3 Georgia; text-align: center;
+}
+#inventory .cell b, #belt strong { position: absolute; right: 3px; bottom: 0; color: #fff2ca; text-shadow: 0 1px 3px black }
+#inventory .cell[data-pick]:hover, #inventory .loadout button:hover {
+  transform: translateY(-1px); box-shadow: 0 0 12px 2px #edb849, inset 0 0 10px #daa54685;
+}
+#inventory .hint { margin: 21px 0 0; font-size: 14px; text-align: center; color: #5b3b21 }
+#inventory aside {
+  grid-area: detail; border-left: 3px double #937447; padding: 10px 8%;
+  display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center;
+  background: linear-gradient(90deg,#54300c12,transparent 16%);
+}
+#inventory .seal {
+  width: 76px; aspect-ratio: 1; border-radius: 48% 53% 49% 47%; display: grid; place-items: center;
+  color: var(--edge); background: var(--wax); border: double 5px #38190e83; margin-bottom: 12px;
+  box-shadow: inset 0 2px 4px #ffdea654, inset 0 -3px 7px #25050199, 0 3px 3px #391b0a70;
+}
+#inventory .seal svg { width: 78% }
+#inventory aside small { color: var(--wine) }
+#inventory h2 { font-size: 25px; margin: 6px 0 }
+#inventory aside p { margin: 9px 0; font-size: 15px }
+#inventory aside strong { padding: 7px 0; color: var(--wine); font-size: 15px; width: 100%; border-block: 1px solid #a78a5e }
+#inventory aside button {
+  background: var(--wine); color: #ffe9af; min-width: 140px; padding: 8px 24px; margin-top: 7px;
+  border: 4px double var(--gold); letter-spacing: .05em; box-shadow: 0 2px 4px #4d291948;
+}
+#inventory aside button:hover { background: #8a2d23 }
+#inventory footer { grid-area: footer; display: flex; align-items: center; justify-content: center; gap: 24px; margin: 10px 4% 0; border-top: 3px double #927444 }
+#inventory .loadout, #belt { display: flex; align-items: center; gap: 9px }
+#inventory .loadout button { width: 50px }
+#inventory .loadout .held { display: flex; width: auto; aspect-ratio: auto; height: 50px; gap: 8px; padding: 0 14px 0 6px; margin-right: 9px; font-size: 14px }
+#inventory .held svg { width: 35px }
+#inventory kbd, #belt kbd { position: absolute; top: 0; left: 2px; font: bold 12px Georgia; color: #fff4d3; text-shadow: 1px 1px 1px black; z-index: 1 }
+#inventory .message { position: absolute; bottom: 5px; width: 97%; text-align: center; color: var(--wine); font-size: 13px; pointer-events: none }
+#belt {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); gap: 5px;
+  padding: 6px 10px; background: #24170ff2; border: 3px double var(--gold); color: #f4dba1;
+  border-radius: 5px; box-shadow: 0 4px 12px #24170f55; font: 13px Georgia; white-space: nowrap;
+}
+#belt span { width: 37px; box-shadow: inset 0 2px 7px #100905aa }
+#belt b { margin: 0 4px }
+#belt span:last-of-type { color: #ffb268 }
+@media (max-width: 780px) {
+  #inventory { width: min(480px, 96vw) }
+  #inventory .page { grid-template: 'title' 58px 'tabs' auto 'grid' auto 'detail' auto 'footer' auto / 100%; min-height: 0 }
+  #inventory h1 { font-size: 21px; gap: 8px }
+  #inventory h1::before, #inventory h1::after { width: 26px }
+  #inventory header button { right: 9px; top: 12px; width: 32px; height: 32px; line-height: 26px }
+  #inventory nav { flex-direction: row; padding: 0 8px; gap: 3px }
+  #inventory nav button { flex: 1; font-size: 14px; padding: 12px 4px; gap: 4px; justify-content: center }
+  #inventory nav svg { width: 16px }
+  #inventory section { padding: 10px 5% 0 }
+  #inventory .sectionTitle, #inventory .hint, #inventory footer small, #inventory .held b { display: none }
+  #inventory .slots, #inventory [role=row] { gap: 7px }
+  #inventory .cell em { font-size: 9px }
+  #inventory aside { margin: 12px 5% 0; padding: 9px 0; border: 0; border-top: 3px double #927444; background: none }
+  #inventory .seal { width: 46px; margin-bottom: 5px }
+  #inventory h2 { font-size: 21px; margin: 3px 0 }
+  #inventory aside p, #inventory aside strong { font-size: 14px; margin: 4px 0 }
+  #inventory footer { margin-top: 0; padding: 10px 0 24px }
+  #inventory .loadout button, #inventory .loadout .held { width: min(13vw,50px); height: auto; aspect-ratio: 1; padding: 0; justify-content: center }
+  #inventory .message { bottom: 9px }
+  #belt { padding: 5px; font-size: 12px; gap: 3px }
+  #belt span { width: min(10vw,35px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #inventory[open], #inventory .cell, #inventory .loadout button { animation: none; transition: none }
+  #inventory .cell[data-pick]:hover, #inventory .loadout button:hover { transform: none }
+}
+#inventory .cell:has(em) b { bottom: auto; top: 0 }
+@media (max-width: 400px) {
+  #belt span { width: 8vw }
+  #belt { font-size: 11px }
+}

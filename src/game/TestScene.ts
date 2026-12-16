@@ -1,3 +1,6 @@
+import { Inventory } from './Inventory';
+import { bindWeapon } from './HeldWeapon';
+import { InventoryUI } from '../ui/InventoryUI';
 import * as T from 'three';
 import type { Engine } from '../core/Engine';
 import { CameraRig } from './CameraRig';
@@ -54,11 +57,19 @@ export async function testScene(engine: Engine, canvas: HTMLCanvasElement) {
   await player.load();
   engine.scene.add(player.root);
   const input = new Input(canvas);
+  const inventory = new Inventory();
+  bindWeapon(player.root, inventory);
+  new InventoryUI(inventory, canvas, paused => {
+    input.clear();
+    engine.paused = paused;
+  });
+  if (import.meta.env.DEV) Object.assign(window, { inventory });
   const rig = new CameraRig(engine.camera, surfaces);
   engine.debugInfo = () => player.debug();
   let remaining = 0;
   const step = 1 / 120;
   engine.onUpdate(dt => {
+    inventory.advance(dt);
     if (input.reset) {
       player.reset();
       input.clear();
