@@ -99,6 +99,16 @@ export class PlayerController implements StoryPlayer {
   cutscenePose: HeroCutscenePose = 'none';
   cutscenePoseProgress = 0;
   cutsceneWalkSpeed = 0;
+  /** 0..1 reunion-hug layer applied over the locked cutscene pose (Outro Beat 6). */
+  cutsceneHug = 0;
+  /** Camera pitch (CameraController.pitch) so flight climbs/dives where the player looks. */
+  camPitch = 0.24;
+  private flightBank = 0;
+  private flightNose = 0;
+  private flightLiftTimer = 0;
+  private lastSpaceTapTime = -1;
+  private wasAirborne = false;
+  private airPeakVy = 0;
 
   // Optional room boundary clamp (used during Scene 1 inside house)
   interiorBounds: StoryPlayer['interiorBounds'] = null;
@@ -258,12 +268,10 @@ export class PlayerController implements StoryPlayer {
     this.weaponMesh = inst.root;
     if (this.handGrip) {
       // Mount directly onto HeroRig's articulated wrist.R bone (scaled from meters to 1/1.65 rig space)
+      // AssetManager already normalizes every weapon so handle grip = (0,0,0) and blade extends along +Y
       this.handGrip.clear();
       const holder = new THREE.Group();
       holder.scale.setScalar(1 / 1.65);
-      if (spec.assetKey === 'wpn_2_rift_blade') {
-        inst.root.rotation.z = Math.PI;
-      }
       holder.add(inst.root);
       this.handGrip.add(holder);
     } else {
@@ -639,9 +647,15 @@ export class PlayerController implements StoryPlayer {
     if (input.consumeBuffer('flight') && this.unlockedFlight) {
       this.flying = !this.flying;
       if (this.flying) {
+        // Root cause fix: the old 7.5 m/s kick was lerped back to 0 within ~0.2s, so the hero never
+        // cleared the landing check. Hold a lift target for 0.34s (~+3.5m) and nudge off the floor.
         this.grounded = false;
-        this.velocity.y = Math.max(this.velocity.y, 7.5);
+        this.position.y += 0.25;
+        this.velocity.y = Math.max(this.velocity.y, 11.5);
+        this.flightLiftTimer = 0.34;
         bus.emit('audio:sfx', { name: 'wing_unfold' });
+      } else {
+        this.aerialDashTimer = 0;
       }
     }
 
@@ -837,8 +851,15 @@ export class PlayerController implements StoryPlayer {
 
     if (this.dodgeTimer > 0) {
       this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
-      this.velocity.x = this.dodgeDir.x * PLAYER_PHYSICS.dodgeSpeed;
-      this.velocity.z = this.dodgeDir.z * PLAYER_PHYSICS.dodgeSpeed;
+      // Front-loaded burst: full 18 m/s, eases to run speed in the last 30% so recovery blends instead of sliding.
+      const k = this.dodgeTimer / PLAYER_PHYSICS.dodgeDuration;
+      const spd = PLAYER_PHYSICS.walkSpeed + (PLAYER_PHYSICS.dodgeSpeed - PLAYER_PHYSICS.walkSpeed) * Math.min(1, k / 0.3);
+      this.velocity.x = this.dodgeDir.x * spd;
+      this.velocity.z = this.dodgeDir.z * spd;
+      _slashP.copy(this.position).y += 0.9;
+      this.fx?.trail(_slashP, 'ARC', dt, { rate: 90, size: 0.5, life: 0.22, jitter: 0.35, smoke: false });
+      _slashP.y += 0.5;
+      this.fx?.trail(_slashP, 'HOLY', dt, { rate: 40, size: 0.35, life: 0.18, jitter: 0.5, smoke: false });
     } else if (this.attackPhase === 'NONE') {
       const targetSpd = (sprinting ? PLAYER_PHYSICS.sprintSpeed : PLAYER_PHYSICS.walkSpeed) * (1 + speedBonus);
       const tx = hasMove ? moveDir.x * targetSpd : 0;
@@ -903,11 +924,20 @@ export class PlayerController implements StoryPlayer {
 
       const groundY = terrain.getTerrainHeight(this.position.x, this.position.z, this.position.y + 1.2);
       if (this.position.y <= groundY) {
+        if (this.wasAirborne && this.airPeakVy < -6) {
+          // Landing compression is handled by HeroRig; add a dust puff + thud scaled by impact.
+          this.fx?.groundRing(this.position, 'DARK', 0.6 + Math.min(1.2, -this.airPeakVy * 0.06), { count: 14, size: 0.5, life: 0.45 });
+          bus.emit('audio:sfx', { name: 'footstep', intensity: 0.7 });
+        }
         this.position.y = groundY;
         this.velocity.y = 0;
         this.grounded = true;
+        this.wasAirborne = false;
+        this.airPeakVy = 0;
       } else {
         this.grounded = false;
+        this.wasAirborne = true;
+        this.airPeakVy = Math.min(this.airPeakVy, this.velocity.y);
       }
     }
 
