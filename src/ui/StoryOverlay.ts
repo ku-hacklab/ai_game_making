@@ -313,7 +313,9 @@ export class StoryOverlay {
 
   setInspectModeActive(active: boolean): void {
     this.inspect.classList.toggle('active', active);
-    this.inspect.textContent = active ? '[G] Free fly · Space/E up · C down · Shift boost' : '[G] World inspect';
+    // Nothing on screen during normal play; the key help only appears while free-flying.
+    this.inspect.textContent = '[G] Free fly · Space/E up · C down · Shift boost';
+    this.inspect.style.display = active ? '' : 'none';
   }
 
   renderSlicePreview(lines: SliceLineScreen[], active: SliceLineScreen | null): void {

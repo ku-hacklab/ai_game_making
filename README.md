@@ -27,7 +27,8 @@ Team03 · KU HACKLAB · AI Game Making Hackathon (Bangkok Bank × MIT Media Lab)
 11. [AI-assisted workflow](#ai-assisted-workflow)
 12. [Assets and audio](#assets-and-audio)
 13. [Hackathon compliance](#hackathon-compliance)
-14. [Documentation](#documentation)
+14. [Known limitations](#known-limitations)
+15. [Documentation](#documentation)
 
 ---
 
@@ -208,6 +209,8 @@ npm ci
 npm run dev
 ```
 
+Other scripts: `npm run build` (typecheck + production build), `npm test` (unit tests), `npm run check:world` (browser smoke test with a dev server on :5179), `npm run zip` (itch.io bundle).
+
 Then open the URL that Vite prints.
 
 For team testing over a LAN or Tailscale, `./run-dev.sh [port]` binds to Tailscale when it is available and falls back to localhost.
@@ -279,6 +282,17 @@ All content was created after the theme announcement (16 Dec 2026, 09:30 Bangkok
 **Dependencies:** `three` (runtime). Development only: `vite`, `typescript`, `@types/three` and `@gltf-transform/cli` (model optimisation).
 
 ---
+
+## Known limitations
+
+Written by the team after a self-review, so reviewers do not have to guess.
+
+- **Large files.** `StoryDirector.ts` (~2.4k lines), `PlayerController.ts`, `SpellSystem.ts` and `AudioEngine.ts` grew fast during a 2-day hackathon and should be split into smaller modules. We chose not to refactor them late, to keep the game playable.
+- **Test coverage is partial.** Unit tests (`npm test`) cover save/load and progression/difficulty logic. Combat, rendering and cutscenes are verified by playing and by the Playwright smoke test, not by automated tests.
+- **Bundle size.** The game is two ~0.7 MB JS chunks (about 420 KB gzip together) plus ~53 MB of models and audio, so the first load takes a few seconds.
+- **Performance numbers are observations**, measured on team laptops (F3 overlay), not a benchmark suite.
+- **Repo size.** Source audio and teaser media are committed, so `.git` is large.
+- **AI logs.** Claude and Antigravity logs are full sanitized transcripts. Codex logs are short sanitized per-task records (prompt, work, verification). All logs are in `ai-logs/`.
 
 ## Documentation
 

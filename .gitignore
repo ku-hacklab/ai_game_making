@@ -9,3 +9,6 @@ dist/
 recordings/
 media/teaser/teaser_audio_preview.mp3
 media/teaser/emberbound_teaser.mp4
+.tmp-video/
+exports/
+pitch/

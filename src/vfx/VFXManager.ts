@@ -487,23 +487,18 @@ export class VFXManager {
    * - ULTIMATE: Dimension Cleave Sakuga / Chrono Rebirth Supernova
    */
   triggerImpact(tier: ImpactTier, worldPos: THREE.Vector3): void {
-    const blackoutMs = tier === 'ULTIMATE' ? 48 : tier === 'HEAVY' ? 38 : 22;
-    const invertMs = tier === 'ULTIMATE' ? 72 : tier === 'HEAVY' ? 58 : 34;
-    const bloomBoost = tier === 'ULTIMATE' ? 1.9 : tier === 'HEAVY' ? 1.4 : 0.85;
-    const blackoutStr = tier === 'ULTIMATE' ? 0.98 : tier === 'HEAVY' ? 0.9 : 0.82;
-    const invertStr = tier === 'ULTIMATE' ? 1.0 : tier === 'HEAVY' ? 0.92 : 0.72;
+    // No black/white screen flashes: a short hit-stop, a soft bloom accent and camera shake carry the hit.
+    const bloomBoost = tier === 'ULTIMATE' ? 0.45 : tier === 'HEAVY' ? 0.2 : 0;
     const hitStop = tier === 'ULTIMATE' ? 0.055 : tier === 'HEAVY' ? 0.042 : 0.032;
 
     // Beat 1: Instant Hit-Stop + Millisecond Blackout + Silence Dip + Inward FOV Snap (-7°)
     bus.emit('combat:hitstop', { duration: hitStop, timeScale: 0.02 });
-    this.engine?.triggerImpactFrame(blackoutMs, invertMs, bloomBoost, blackoutStr, invertStr);
-    if (tier !== 'LIGHT') {
-      this.audio?.triggerSakugaSilence(blackoutMs);
-    }
+    this.engine?.pulseBloom(bloomBoost);
+    if (tier !== 'LIGHT') this.audio?.triggerSakugaSilence(30);
     bus.emit('camera:fovSurge', { delta: tier === 'LIGHT' ? -4 : -7, duration: 0.06 });
 
     // Schedule Beat 2 & Beat 3 right as blackout transitions into high-contrast impact frame!
-    this.pendingWhipTimer = blackoutMs * 0.001;
+    this.pendingWhipTimer = 0.03;
     this.pendingWhipFov = tier === 'ULTIMATE' ? 18 : tier === 'HEAVY' ? 13 : 8;
     this.pendingWhipPos.copy(worldPos);
     this.pendingWhipTier = tier;
@@ -516,6 +511,7 @@ export class VFXManager {
     slot.light.position.copy(pos);
     slot.light.color.setHex(colorHex);
     slot.light.distance = distance;
+    intensity *= 0.4; // spell lights used to wash the whole scene white
     slot.light.intensity = intensity;
     slot.peakIntensity = intensity;
     slot.age = 0;
@@ -718,12 +714,12 @@ export class VFXManager {
     f.mesh.position.copy(origin);
     f.age = 0;
     f.maxAge = duration;
-    f.startScale = startScale;
-    f.endScale = endScale;
+    f.startScale = startScale * 0.6;
+    f.endScale = endScale * 0.55;
     const mat = f.mesh.material as THREE.MeshBasicMaterial;
     mat.color.setHex(colorHex);
-    mat.opacity = 1.0;
-    f.mesh.scale.setScalar(startScale);
+    mat.opacity = 0.7;
+    f.mesh.scale.setScalar(f.startScale);
   }
 
   /** Expanding 3D Mach-Cone sonic boom ring for Spacebar Aerial Dash Surge! */
@@ -819,7 +815,7 @@ export class VFXManager {
         const tier = this.pendingWhipTier;
         this.engine?.triggerRadialShockwave(
           this.pendingWhipPos,
-          tier === 'ULTIMATE' ? 1.15 : tier === 'HEAVY' ? 0.85 : 0.45,
+          tier === 'ULTIMATE' ? 0.7 : tier === 'HEAVY' ? 0.4 : 0.15,
           tier === 'ULTIMATE' ? 0.52 : 0.38,
         );
         if (tier !== 'LIGHT') {

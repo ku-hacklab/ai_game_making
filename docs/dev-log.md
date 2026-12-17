@@ -3,11 +3,17 @@
 บันทึก library, เครื่องมือ, การตัดสินใจสำคัญ (ต้องระบุ library ที่ใช้ทุกตัว)
 
 ## Libraries
-- three (3D rendering) — npm
-- vite (build/dev server) — npm, dev
-- typescript — npm, dev
-- @types/three — npm, dev
-- Audio: Web Audio API (synthesized, no library). Physics: custom collision (Rapier only if needed)
+Runtime (shipped in the browser build)
+- **three** (3D rendering, includes GLTFLoader, DRACOLoader, MeshoptSimplifier, post-processing) — npm
+- Audio: Web Audio API (no library). Music, ambience and most SFX are pre-rendered files in `public/audio/`; some cues are synthesized at runtime (`AudioEngine`). Physics: custom collision (no physics library)
+
+Dev-only (never shipped; all npm, all in `package.json`)
+- **vite** (build/dev server), **typescript** (strict), **@types/three**
+- **vitest** — unit tests for pure logic (`npm test`, `tests/`)
+- **playwright-core** — browser smoke test `scripts/worldcheck.mjs` (`npm run check:world`, needs a local Chrome)
+- **@gltf-transform/cli** — offline GLB simplify / resize / WebP re-encode
+
+Offline tooling (not game code, not shipped): `scripts/teaser_audio.py` and `scripts/cut_teaser_vo.py` (Python, NumPy/SciPy/ffmpeg) cut the pitch-teaser audio; the SFX/ambience sources were synthesized with Python by Claude (see `EMBERBOUND_AUDIO_GUIDE.md`). The game itself is 100% TypeScript.
 
 ## AI tooling overview
 
@@ -198,3 +204,5 @@
 - 1:18–1:26 is a skill showcase (Glacial Sovereign, Dimension Cleave, Phoenix Inferno, combo) with cut cameras and skill name cards.
 - Boss shots: two camera angles each (over-the-shoulder / side / low front) and the hero casts a signature skill on every boss.
 - Teaser-only VFX softening: spell point lights, star flares, clouds and particle bursts are scaled down while recording; impact invert off; enemy HP bars hidden. Fight shots skip frames whose mean brightness is above a limit (`flashCut`), which reads as a cut.
+
+- 2026-12-17 (Claude Code): pre-judging self-review. Added `vitest` + `playwright-core` as dev dependencies, `tests/` (SaveSystem + progression/difficulty tables, 11 tests), `npm test` and `npm run check:world`. Split `three` into its own Vite chunk (entry 1.47 MB -> 0.72 MB, three 0.75 MB). Redacted personal e-mail addresses from two Antigravity logs, replaced the banner-only `claude-kit-1216-01.txt` with an honest session note. README gained a "Known limitations" section.
