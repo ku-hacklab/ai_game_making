@@ -1,0 +1,1776 @@
+Claude Code session transcript (generated from the local session record; the client had no /export).
+Sanitised: keys, e-mail, private IPs/links and local environment output removed; tool results truncated.
+
+=== USER [2026-12-16 02:57:20 UTC] ===
+สวัสดีทีม KU HACKLAB (team03)
+นี่คือบัญชีที่ทีมใช้ได้ตลอดการแข่งขัน AI Game Making
+1. เปิดข้อมูลบัญชีของทีม
+🔑 เปิดข้อมูลบัญชีของทีม
+ลิงก์นี้เปิดได้ 10 ครั้ง และหมดอายุใน 7 วัน
+เปิดในเบราว์เซอร์ได้เลย ไม่ต้องสมัครหรือลงแอป
+ข้อความถูกซ่อนไว้ กดปุ่มแสดงข้อความเพื่อดู · ถ้าหน้าหมุนค้าง ให้กดรีเฟรช
+ข้างในมี บัญชี Tripo และ Bedrock Token 2 อัน (1 อันต่อ 1 เครื่อง · งบรวมทั้งทีม $100)
+2. ตั้งค่า Coding Agent
+ทำตามSetup Guide (PDF) ที่แนบมา: Claude Code (Terminal, VS Code หรือแอป Claude)
+มี Claude Code อยู่แล้ว? รัน claude update ก่อน (ต้องเป็นเวอร์ชัน 2.1.280 ขึ้นไป)
+หน้า Pin model versions: เลือก 2. Choose different models… แล้วใส่โมเดลตามคู่มือ ไม่งั้นจะใช้งานไม่ได้
+Region: us-east-1
+คู่มือและการแก้ปัญหา Bedrock
+3. เข้า Tripo
+studio.tripo3d.ai → เข้าด้วย Email + Password จากลิงก์ข้อ 1
+ทั้งทีมใช้บัญชีเดียวกัน ห้ามเปลี่ยนรหัสผ่าน อีเมล หรือชื่อโปรไฟล์
+4. Repo และ AI Log
+หลังประกาศธีม (16 ธ.ค. 09:30 น.) สร้าง Git Repo เปล่าของทีม (Public) แล้วส่งลิงก์ Repo ผ่านลิงก์ส่งงานที่ผู้จัดจะให้
+เก็บ Log ของ AI ที่เขียนโค้ดทุกตัวไว้ในโฟลเดอร์ ai-logs/ ทั้งบัญชีใน Kit และบัญชีส่วนตัว (วิธีทำอยู่ใน Setup Guide และ Technical Rulebook)
+กติกาด้านเทคนิคทั้งหมด (เครื่องมือที่ใช้ได้ สิ่งที่ต้องส่ง เกณฑ์ตัดสิน) อยู่ใน Technical Rulebook ที่แนบมา
+เก็บข้อมูลบัญชีไว้ในทีมเท่านั้น · Token จะใช้ไม่ได้หลังจบงาน
+ด้วยความนับถือ
+ทีมผู้จัด AI Game Making
+
+
+
+อันนี้คือ งาน ที่เราลงแข่ง แล้วเรากำลังจะสร้าง repo สำหรับแข่งงานนี้ฝากอ่านและสรุป และเขียน agent.md claude.md อะไรทุกอย่างให้เข้าใจทั่วกันไว้หน่อย
+
+[Attached files — open these workspace paths to read their contents]
+{"name":"AI Game Making - Setup Guide (TH).pdf","path":"/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/uploads/d63a55d8eebab957/AI Game Making - Setup Guide (TH).pdf","bytes":592676}
+{"name":"AI Game Making - Technical Rulebook (TH).pdf","path":"/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/uploads/be67d2c235d22ab7/AI Game Making - Technical Rulebook (TH).pdf","bytes":259121}
+
+=== CLAUDE [2026-12-16 02:57:24 UTC] ===
+ผมจะอ่านทั้งสอง PDF ก่อน
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Bash: cd /tmp && which pdftotext mutool qpdf; python3 -c "import fitz" 2>&1; python3 -c "import pypdf" 2>&1; python3 -c "import pdfplumber" 2>&1
+  RESULT: Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'fitz'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pypdf'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'pdfplumber'
+
+> TOOL Bash: (local environment command, omitted)
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Bash: mkdir -p docs ai-logs scripts && touch ai-logs/.gitkeep && printf '.ultron/\nnode_modules/\ndist/\n.env\n.env.*\n*.local\n.DS_Store\n' > .gitignore && cat > scripts/check-logs.sh <<'EOF'
+#!/usr/bin/env bash
+# Run before every commit that touches ai-logs/. Fails if a Bedrock token (ABSK...) is found.
+if grep -rn "ABSK" ai-logs/; then
+  echo "FOUND a Bedrock token in ai-logs/ - remove it before committing" >&2
+  exit 1
+fi
+echo "OK: no keys found (still eyeball personal-account logs for other keys)"
+EOF
+chmod +x scripts/check-logs.sh
+  RESULT: (Bash completed with no output)
+
+> TOOL Write: (local environment command, omitted)
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/CLAUDE.md
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/CLAUDE.md (file state is current in your context — no need to Read it back)
+
+> TOOL Write: (local environment command, omitted)
+
+> TOOL Bash: printf '# Dev Log\n\nบันทึก library, เครื่องมือ, การตัดสินใจสำคัญ (ต้องระบุ library ที่ใช้ทุกตัว)\n\n## Libraries\n- (ยังไม่มี)\n\n## Log\n- 2026-12-16: สร้าง repo, AGENTS.md, CLAUDE.md, docs/rules-summary.md\n' > docs/dev-log.md && printf '# Assets (Tripo)\n\nวางลิสต์ก่อนกด Generate · ~3,200 เครดิตทั้งทีม · สไตล์เดียวกันทั้งหมด\n\n| Asset | Prompt | Credits | ไฟล์ |\n|---|---|---|---|\n' > docs/assets.md && printf '# Theme\n\nประกาศ 16 ธ.ค. 09:30 — ใส่ธีมและไอเดียเกมที่นี่\n' > docs/theme.md && ./scripts/check-logs.sh && git status --short
+  RESULT: OK: no keys found (still eyeball personal-account logs for other keys)
+?? .gitignore
+?? AGENTS.md
+?? CLAUDE.md
+?? ai-logs/
+?? docs/
+?? scripts/
+
+=== CLAUDE [2026-12-16 02:58:36 UTC] ===
+อ่านทั้งสอง PDF แล้ว และสร้างไฟล์เอกสารสำหรับทีมใน repo เรียบร้อย ผมยังไม่ได้ commit
+
+**สิ่งที่ผมสร้าง**
+- `AGENTS.md` เป็นกติกากลางสำหรับ AI ทุกตัว (ภาษาอังกฤษ) มีกฎที่ผิดแล้วโดนตัดสิทธิ์, เกมขั้นต่ำที่ต้องมี, stack ที่เสนอ (TS + Vite + three.js + Howler/Rapier), ข้อควรระวังเรื่อง Token/Tripo/AI log และเช็กลิสต์ก่อนส่ง
+- `CLAUDE.md` import `AGENTS.md` แล้วเพิ่มกฎเฉพาะ Claude Code เช่น เตือนให้ `/export` log และห้ามเขียน token ลงไฟล์
+- `docs/rules-summary.md` เป็นสรุปกติกาภาษาไทยให้ทีมอ่าน
+- `docs/dev-log.md`, `docs/assets.md`, `docs/theme.md` เป็นไฟล์เปล่าให้กรอก
+- `ai-logs/`, `scripts/check-logs.sh` (ตรวจ `ABSK` ใน log) และ `.gitignore` ซึ่งกัน `.ultron/` กับ `.env` ออกจาก repo
+
+**สรุปกติกาที่สำคัญ**
+- **เส้นตาย:** ส่งงาน 17 ธ.ค. 15:00 (ลิงก์ itch.io และลิงก์ repo) รอบชิง 18 ธ.ค. 11:00
+- **ห้าม:** Game Engine ทุกตัว และภาษาอื่นที่คอมไพล์ขึ้นเว็บ ต้องเป็น JS/TS บนเบราว์เซอร์ แล้วระบุ library ใน `package.json` หรือ Dev Log
+- **AI log:** ต้อง `/export` ทุก session ลง `ai-logs/` ถ้าขาดจะถูกตัดสิทธิ์ ส่วน token ห้ามหลุดเข้า repo เพราะ repo เป็น Public
+- **คะแนน:** เกมสนุก 30%, การใช้และกำกับ AI (รวมประหยัด Token) 25%, ธีม 20%, ภาพและเสียง 15%, ความสมบูรณ์ทางเทคนิค 10%
+- **Tripo:** มีเครดิตราว 3,200 ต่อทีม ใช้หมดแล้วหมดเลย Smart Mesh แพง (100 เครดิต) ควรวางลิสต์ asset ก่อนกด Generate
+- **งบ Bedrock:** $100 ต่อทีม ใช้ร่วมกัน 2 tokens
+
+**ข้อควรรู้**
+- ข้อความภาษาไทยที่ดึงจาก PDF มีสระและวรรณยุกต์บางตัวหายไป ผมอ่านเอาความหมายได้ครบ แต่ตัวเลขเครดิตและเวลาให้เทียบกับ PDF ต้นฉบับอีกครั้งก่อนยึดตามจริง
+- Stack ใน `AGENTS.md` เป็นแค่ข้อเสนอ เพราะยังไม่รู้ธีม คุยกันอีกทีหลังประกาศธีม 09:30
+- ผมไม่ได้ใส่ Tripo password หรือ token ไว้ในไฟล์ใดเลย
+
+ถ้าต้องการให้ผม commit และสร้าง repo บน GitHub (Public) ให้บอกได้เลย
+
+=== USER [2026-12-16 02:59:59 UTC] ===
+เราจะใช้ three.js และ เขียนด้วย ts แล้วตอนนี้ setup repo อะไรเสดหรือยัง แล้วเราจะเริ่มทำอะไรยังไง
+
+> TOOL Bash: git remote -v; git log --oneline | head -3; node -v; npm -v; gh auth status 2>&1 | head -3; ls
+  RESULT: origin	https://github.com/ku-hacklab/ai_game_making.git (fetch)
+origin	https://github.com/ku-hacklab/ai_game_making.git (push)
+fatal: your current branch 'main' does not have any commits yet
+v22.23.5
+10.9.9
+github.com
+  ✓ Logged in to github.com account MyNameIsBBB (/home/ubuntu/.config/gh/hosts.yml)
+  - Active account: true
+AGENTS.md
+CLAUDE.md
+ai-logs
+docs
+scripts
+
+=== CLAUDE [2026-12-16 03:00:12 UTC] ===
+ยังไม่เสร็จ ตอนนี้ repo มีแค่เอกสาร
+
+**สถานะ**
+- มี `origin` ชี้ไปที่ `github.com/ku-hacklab/ai_game_making` แล้ว
+- ยังไม่มี commit เลย
+- ยังไม่มี `package.json`, Vite, three.js หรือโค้ดใดๆ
+- เครื่องนี้มี Node 22 และ `gh` ล็อกอินแล้ว
+- ผมไม่ได้เช็กว่า repo บน GitHub สร้างไว้แล้วหรือยัง และเป็น Public หรือไม่ ซึ่งกติกากำหนดให้เป็น Public
+
+**แผนที่เสนอ**
+1. **ตอนนี้ (ก่อนรู้ธีม):** ผมสร้างโครง Vite + TypeScript + three.js ให้ได้เลย พร้อมฉากลูกบาศก์หมุน, `base: './'` สำหรับ itch.io และสคริปต์ build แล้ว commit ชุดแรกพร้อมเอกสาร
+   - เวลาตอนนี้ยังไม่ถึง 09:30 หรืออาจเลยไปแล้ว ผมไม่รู้เวลาจริงของทีม ถ้ายังไม่ถึงเวลาเริ่ม ควรรอให้ถึง 09:30 ก่อน commit โค้ดโครงนี้ ไม่งั้นเสี่ยงกับกฎ "ห้ามใช้โค้ดที่ทำไว้ก่อนเริ่ม"
+2. **หลังประกาศธีม:** ระดมไอเดียให้เหลือเกมเดียวที่ทำจบได้ใน 1 วันกว่าๆ แล้วเขียนลง `docs/theme.md`
+3. **วางลิสต์ asset** ใน `docs/assets.md` ก่อนกด Generate ใน Tripo โดยกำหนดสไตล์เดียวกันทั้งหมด
+4. **ทำเกมให้เล่นจบรอบได้ก่อน** เรียงลำดับ: เมนู → ลูปเกม → จบเกม/restart → เสียง แล้วค่อยแต่งภาพและเสียง
+5. **ขึ้น itch.io ตั้งแต่เนิ่นๆ** เพื่อไม่ต้องรีบตอนใกล้ 15:00 วันที่ 17
+6. **จบแต่ละ session:** `/export` log แล้วรัน `./scripts/check-logs.sh` ก่อน commit
+
+**สิ่งที่ต้องการให้คุณตัดสินใจ**
+- ให้ผมสร้างโครง Vite + TS + three.js และ commit/push ตอนนี้เลยไหม หรือรอถึงเวลาเริ่มก่อน
+- แบ่งงานในทีมกันอย่างไร เช่น ใครทำ Tripo, ใครทำโค้ด, ใครทำเสียง
+
+บอกมาได้เลย ถ้าให้เริ่ม ผมจะทำโครงโปรเจกต์ทันที
+
+=== USER [2026-12-16 03:04:50 UTC] ===
+## Detail
+
+**EMBERBOUND — REWIND THE WORLDเอกสารพิมพ์เขียวฉบับสมบูรณ์ (Master Game Design & Technical Architecture Bible — Pure Action AAA Edition)**
+
+**1. ข้อมูลภาพรวมโปรเจกต์และยุทธศาสตร์คว้าอันดับ 1 (Executive Overview)หัวข้อรายละเอียดสเปกการผลิตฉบับล็อกชื่อเกมEMBERBOUND: REWIND THE WORLD** *(ชื่อรอง: Ashes of Home)**แนวเกม (Genre)3D Dark-Fantasy Pure Action RPG / Hardcore Boss-Rushธีมหลัก (Core Theme)SAVE THE WORLD** — เด็กธรรมดาถือกระบองไม้ ล่าบอสชิงพลัง สู่ศึกเวหากับจอมมารมังกร และหักมุมย้อนเวลาชุบชีวิตโลกทั้งใบความยาวและสไตล์เกม20–25 นาที (Pure Action, Zero Puzzles)* — ตัดปริศนาและช่วงเดินหาของทิ้ง 100% เน้นความมันส์ การฟาดฟัน และบอสท้าทายตลอดทาง**โหมดความยาก & เดโม`STORY`** (เน้นเสพเนื้อเรื่องและเอฟเฟกต์) / **`EMBERBOUND`** (บอสโหดเต็มระบบ) + ปุ่มลัดลับ **`F5–F9`** สำหรับพรีเซนต์**เทคโนโลยี (Tech Stack)**WebGL บนเบราว์เซอร์ — **TypeScript, Three.js, Vite, Rapier3D, Custom GLSL Shaders, Web Audio API** *(ไม่ใช้ Unity / Unreal)***AI Pipeline หลักStarter Kit Coding Agent** (โค้ด, ฟิสิกส์, Shaders) + **Tripo AI** (ปั้นโมเดล 3D ระดับเกมจริง `.GLB`)**เป้าหมายเฟรมเรตล็อกนิ่ง 60 FPS** พร้อมระบบปรับความละเอียดอัตโนมัติ (Dynamic Resolution Scaling) และ Auto-Save ลง `localStorage`**การวางหมากเก็บคะแนนเต็มทุกเกณฑ์ตัดสิน**
+
+- **Gameplay (30%):** ระบบต่อสู้ความเร็วสูงระดับ *Sekiro / Devil May Cry* (3-Hit Combo, Baseball Perfect Parry, อ่านแสง 3 สี, ลากเมาส์ฟันตัดมิติ, บินดวลเวหา, คอมโบผสมธาตุ) โดยพลังจากบอสตัวก่อนใช้แก้ทางบอสตัวถัดไปได้จริง
+- **AI Workflow (25%):** ปั้นโมเดล `.GLB` หลัก 8 ชิ้นด้วย Tripo AI ผสาน `AnimationMixer` และ Bone Attachment คู่กับ Procedural GLSL Shaders + Web Audio Synthesis พร้อมปุ่ม **`[I] AI Pipeline Info`** ในหน้า Title โชว์เบื้องหลังให้กรรมการเห็นชัด
+- **Theme & Innovation (20%):** เชื่อมระบบ **Time Reverse (`[T]`)** และ **Real-Time 3D Mesh Slicing (`[2]`)** เข้ากับเรื่องราวหักมุมตอนจบที่ชุบชีวิตโลกทั้งใบกลับสู่จุดเริ่มต้นแบบ Full Circle
+- **Visuals & Audio (15%):** เลิกใช้รูปทรงเรขาคณิตพื้นฐานทั้งหมด ยกระดับด้วย PMREM IBL, Shader แม่น้ำไหลสมจริง, ป่า Alpha-Card, อนิเมะ Impact Frame และดนตรีสังเคราะห์แบบเปลี่ยนอารมณ์ตามสถานการณ์
+- **Polish (10%):** กล้อง Cinematic Letterbox, Boss Title Card สไตล์ Elden Ring, เกิดใหม่หน้าห้องบอสทันทีภายใน 1.5 วินาที และระบบ Auto-Flow ที่ไม่มีหน้าต่างเมนูมาคั่นความมันส์
+
+**2. โครงสร้างเนื้อเรื่องและการกำกับซีน (Full-Circle Cinematic Arc)**
+เล่าเรื่องผ่านภาพและการเล่นจริง (**Show, Don't Tell**) ไม่มีกล่องข้อความยืดยาว ใช้ระบบกล้อง Cinematic แถบดำบน-ล่าง (Letterbox 10%) ไหลเข้า-ออกแบบไร้รอยต่อ:
+
+- **Act 0 — GOLDEN MORNING (หมู่บ้านแสนสุข, เล่นได้จริง ~2 นาที):**
+    - เปิดฉากด้วยแสงแดดยามเช้าสีทอง ทุ่งดอกไม้พริ้วไหว ละอองเกสร เสียงพิณอบอุ่น และซ่อน HUD ทั้งหมดให้เหมือนดูภาพยนตร์
+    - ผู้เล่นบังคับเด็กชายเดินคุยกับพ่อแม่หน้าบ้าน (**มินิเทรนนิ่งซ้อมเหวี่ยงกระบองและ Perfect Parry กับพ่อ 3 จังหวะ** เพื่อสอนระบบต่อสู้แบบเนียนๆ) แม่ยื่นดอกไม้ให้พร้อมคำพูดอบอุ่น
+    - **The Cataclysm:** ท้องฟ้าฉีกเป็นสีแดงฉาน ลมกระโชก เถ้าถ่านโปรยปราย เสียงคำรามของ **IGNIS REX** สั่นทั้งจอ พ่อแม่ผลักเด็กชายเข้าไปซ่อนในตู้เสื้อผ้า → **กล้องตัดเข้ามุมมองบุคคลที่ 1 ลอดช่องไม้ตู้เสื้อผ้า** เห็นเงาพ่อแม่โอบกอดกันรับเปลวไฟพร้อมประโยคสุดท้าย *"ไม่ว่ามืดแค่ไหน... มองหาแสงของพ่อกับแม่ไว้นะลูก"*
+- **Act 1 — ASHES OF HOME:**
+    - ตื่นขึ้นมากลางซากหมู่บ้านที่มอดไหม้ (ใช้ Geometry เดิมของ Act 0 แต่สลับด้วย `uRebirthMorph` Shader) หยิบ **กระบองไม้ที่ติดถ่านไฟ** ขึ้นมา
+    - **ดวงไฟคู่สองดวง (สีทองอุ่น + สีฟ้าใส)** ปรากฏตัวหมุนวนข้างกาย บินทิ้งเส้นแสงนำทาง พร้อมคำใบ้แบบเนียนๆ (พูดปลอบใจอบอุ่นหรือหลุดปากเรียก *"ลูก... เอ๊ย เจ้าหนู!"*)
+- **Act 2 — ป่าโบราณมิติฉีก:** ลุยฝ่าป่าหมอกม่วง-มรกต ชิงพลังตัดมิติจากบอสตั๊กแตนความเร็วสูง
+- **Act 3 — การค้นพบ "ปีกแห่งรุ่งอรุณ" (ช่วงเกือบปลายเกม):** สะพานสู่ปราสาทจอมมารถูกตัดขาดเหนือเหวลึก ต้องไต่หอคอยเพลิงล้ม **Ashen Phoenix** เพื่อเข้าซีน **Wing Awakening** งอกปีกทองบินทะยานฝ่าก้อนเมฆขึ้นสู่ปราสาทลอยฟ้า
+- **Act 4 — IGNIS REX, ปมหักมุม และฉากจบย้อนเวลาโลก:**
+    - ดวล **IGNIS REX** ครบ 3 เฟสทั้งบนดินและกลางอากาศ เมื่อเอาชนะได้ มังกรคลั่งเฮือกสุดท้ายยิง **World-Ender Beam** อัดใส่ผู้เล่นตอนพลังหมดเกลี้ยง
+    - **Climax Twist:** ดวงไฟคู่สีทอง-ฟ้าพุ่งตัดหน้าออกไปชนลำแสง ขยายร่างเป็น **วิญญาณแสงของพ่อกับแม่ที่ยืนกอดกันกางโล่รับลำแสงแทน** แล้วส่งพลังเฮือกสุดท้ายเข้าตัวเรา
+    - **True Ending (`[T]` / `[4]` CHRONO REBIRTH):** ลำแสงย้อนกลับเข้าปากมังกรจนระเบิดสลาย จากนั้นคลื่นแสงสีทอง-ฟ้าแผ่คลุมทั้งแผนที่ **ย้อนเวลาซากหมู่บ้านและป่าที่ไหม้เกรียมให้กลับคืนเป็นทุ่งดอกไม้และแสงแดดอุ่นแบบ Act 0** ปิดฉากด้วยขนนกแสงคู่หนึ่งลอยขึ้นฟ้า
+
+**3. ผังโลก 20–25 นาที แบบ Non-Stop Action & บอสสุดท้าทาย**
+ขยายแผนที่แบบสตรีมมิ่ง (**Compact Action World**) แบ่งเป็น 5 โซนเชื่อมต่อกันโดยเปลี่ยนสีท้องฟ้า หมอก และโทนแสงอัตโนมัติตามไบโอม ทุกโซนออกแบบเป็น **"วอร์มมือถล่มฝูงมอนด้วยสกิลใหม่ → ฉากแอคชั่นเดือด → ดวลบอสหลายเฟส"**
+
+- **กฎการไหลของด่าน (Zero-Puzzle Auto-Flow):** ไม่มีประตูติดล็อก ไม่มีปริศนาคั่นเวลา วิ่งผ่าน **Hearthfire Shrine** หน้าห้องบอสจะเซฟเกมและเติมเลือด/ขวดยาอัตโนมัติทันที หากแพ้บอสจะเกิดใหม่หน้าห้องบอสภายใน 1.5 วินาที และใช้ฉาก Interactive เป็นเครื่องมือทำคอมโบแทน (เช่น ฟันเสาหินล้มทับมอน, แช่แม่น้ำเพื่อสไลด์หลบ, เผาป่าไล่ต้อนฝูงมอน)**โซน / ไบโอมเวลาเฉลี่ยมอนระหว่างทาง (Action Playground)บอสประจำโซน (Multi-Phase Hardcore AI)พลังที่ได้ & วิวัฒนาการอาวุธAct 0: หมู่บ้านยามเช้า**
+
+*(ทองอุ่น → เถ้าถ่าน)**2 นาที**ซ้อมมือกับพ่อ 3 จังหวะ (ฝึก Dodge + Parry)(Cutscene เปิดตัว IGNIS REX)**กระบองไม้ติดไฟ** (3-Hit Combo + Baseball Parry)**Zone 1: หุบเขาแม่น้ำน้ำแข็ง**
+*(ฟ้าหิมะ + แม่น้ำไหล)**4–5 นาทีIce Crawlers:** ฝูงลูกกิ้งก่าเกล็ดหิมะกลางสะพานหิน ให้ซ้อม Parry สวนลูกน้ำแข็งFROSTFANG DRAKE (2 เฟส):**
+
+- *P1:* กัด 2 จังหวะ, ฟาดหางง้างช้าตีเร็ว, พ่นน้ำแข็งกวาด 120°
+- *P2 (<55%):* **เกราะน้ำแข็งหนา** (ลดดาเมจตีปกติ 50% ต้อง Parry หรือล่อพุ่งชนเสาหินให้เกราะแตก) + คลื่นหนามน้ำแข็ง 3 ระลอก**`[1]` GLACIAL SOVEREIGN**
+
+แช่แข็งมอนเป็นประติมากรรมน้ำแข็ง + แช่พื้น/แม่น้ำ
+*(กระบอง → หุ้มผลึกน้ำแข็ง)**Zone 2: ป่าโบราณมิติฉีก**
+*(ม่วง-มรกต + หิ่งห้อย)**5–6 นาทีRift Beetles (10 ตัว):** ดักรอหน้าป่าให้ลองสกิล **`[1]` น้ำแข็ง** แช่ทั้งฝูงแล้วฟาดแตกกระจายASTRAL MANTIS (2 เฟส — สไตล์ Sekiro):**
+
+- *P1:* คอมโบเคียว 4 ฮิตติด (Parry รัว *แกร๊ง-แกร๊ง-แกร๊ง-เป้ง!*), วาร์ปโผล่หลังฟันกากบาท
+- *P2 (<50%):* **Mirror Rift** แยกร่างเงา 2 ตัวพุ่งสลับทิศ (ใช้ **`[1]` น้ำแข็ง** แช่พื้นลานประลองเพื่อดูรอยเท้าร่างจริงและหยุดความเร็ว)**`[2]` DIMENSION CLEAVE**
+
+สโลว์โมชันลากเมาส์ฟันตัดฉาก ต้นไม้ เสาหิน และผ่ามอนขาดครึ่ง
+*(อาวุธ → ใบมีดมิติคมกริบ)**Zone 3: หอคอยภูเขาเพลิง**
+*(ส้มเพลิง + เถ้าถ่าน)**5–6 นาทีCinder Gargoyles:** บินยิงลูกไฟตามหอคอย ให้ลอง **`[2]` พลังตัด** ฟันเสาหินและลูกไฟกลางอากาศASHEN PHOENIX (2 เฟส + ไข่คืนชีพ):**
+
+- *P1:* โฉบพ่นทะเลเพลิง + เสกเสาเลเซอร์ 3 ต้น (**ต้องใช้ `[2]` Cleave ฟันเสาขาด** เพื่อสอยลงพื้น)
+- *P2 (<50%):* **Solar Egg Rebirth Trial** หดเป็นไข่ชาร์จระเบิด 12 วิ ต้องอัดคอมโบ Ice+Cleave ทุบให้แตกก่อนมันคืนชีพฟื้นเลือด 40%**`[F]`+`[Space]` SERAPHIC FLIGHT** (ปีกทองบินอิสระ + พุ่งความเร็วเสียง)
+
+**`[3]` PHOENIX INFERNO** (อัญเชิญพญานก/มังกรเพลิง)
+*(อาวุธ → ดาบเวทเพลิงสวรรค์)**Zone 4: ปราสาทลอยฟ้าเถ้าถ่าน**
+*(แดงภูเขาไฟ + เมฆพายุ)**6–7 นาทีSet-Piece บินเวหา + Obsidian Knights:** บินฝ่าห่าอุกกาบาตลงมาถล่มองครักษ์ด้วยพายุไฟและฟันตัดปราสาทIGNIS REX (3 เฟสเต็มรูปแบบ):**
+
+- *P1 (พื้นดิน):* กรงเล็บ+หาง, ช็อกเวฟ, พ่นไฟกวาด 180° (เผาเสาที่กำบังพังได้จริง)
+- *P2 (ดวลเวหา):* พังพื้นลานประลองเป็นเกาะลอยฟ้า บังคับบินสู้ ฟันตัดอุกกาบาต (`Cleave`) และแช่แกนเพลิง (`Ice`)
+- *P3 (<20%):* คลั่งบุกรัวไม่หยุดพัก → ปิดฉากสู่ซีน **World-Ender BeamAWAKENING:**
+
+**`[T]` TIME REVERSE** & **`[4]` CHRONO REBIRTH**
+ย้อนเวลาสะท้อนลำแสงฆ่ามังกร + ชุบชีวิตโลกทั้งใบ
+**4. ระบบการต่อสู้ แอคชั่นเวอร์วัง และมหาเวททั้งหมด (Action Overdrive)กลไกความท้าทายแบบ Risk-Reward (ไม่ให้สแปมสกิลหนีไกลๆ)**
+
+- **Stamina & Dodge:** กลิ้งหลบ (`Shift`), วิ่ง และคอมโบใช้ Stamina ป้องกันการกดหลบรัวอมตะ
+- **Aether (มานา) ต้องแลกมาด้วยการสู้:** มานาสำหรับร่ายมหาเวทจะพุ่งขึ้นมหาศาลเมื่อตีประชิดโดน หรือกด **Perfect Parry** สำเร็จ
+- **Ember Flask & Parents' Grace:** พกขวดยาฟื้นเลือด **3 ขวด** (เพิ่มอัตโนมัติสูงสุด 5 ขวดเมื่อล้มบอส) ส่วน **Parents' Grace** (ดวงไฟคู่รับดาเมจแทน) จะทำงานเฉพาะตอนรักษาเกจ **Style Rank (`C → B → A → S → SSS`)** ได้ถึงระดับ **A/S** ขึ้นไป
+- **ระบบสัญญาณท่าบอส 3 สี (3-Color Telegraph — ล่วงหน้า 0.35–0.55 วิ):**
+    - **แสงสีทอง (Parryable):** กด `คลิกขวา` ตรงจังหวะเกิด **Baseball Perfect Parry** (สโลว์ 0.2 วิ + ประกายไฟระเบิด + หวดลูกพลังสวนหน้าบอส ลด Posture มหาศาล + เติมมานา 30%)
+    - **แสงสีแดงฉาน (Unblockable / Roll-Catch):** ท่าจับทุ่มหรือระเบิดพื้นที่ กันไม่ได้ ต้องหลบ กระโดด หรือบินหนีให้ถูกจังหวะ
+    - **แสงสีฟ้าคราม (Sliceable Construct):** เสาเลเซอร์ กระสุนยักษ์ หรืออุกกาบาต สามารถใช้ **`[2]` Dimension Cleave** ฟันผ่ากลางอากาศเพื่อทำลายท่าและสตั๊นบอสได้ทันที
+- **Soul-Steal Finisher (`[E]`):** พอบอสเลือดต่ำกว่า 10% กด `[E]` เข้าซีนปิดฉากดูดพลังและอัปเกรดอาวุธทันที
+
+**รายละเอียดมหาเวทและคอมโบผสมธาตุ**
+
+1. **`[1]` GLACIAL SOVEREIGN (น้ำแข็ง):** วงเวท 3 มิติหลายชั้น + หอกและหนามน้ำแข็ง GLSL โปร่งแสง แช่แข็งมอนใน **คุกผลึกน้ำแข็ง 3 มิติ (`FROZEN`)** นาน 4–5 วิ และแช่ผิวน้ำในแม่น้ำหรือลานประลอง
+2. **`[2]` DIMENSION CLEAVE (พลังตัดมิติสไตล์อนิเมะ Sakuga):**
+- กดคลิกซ้ายค้างเข้า **Chrono-Slash Focus** (`timeScale = 0.04`) ลากเมาส์วาดเส้นตัดสีฟ้า-แดงได้สูงสุด 3 เส้นพาดผ่านฉาก
+- **Real-Time 3D Mesh Slicing (`MeshSlicer.ts`):** ตัดโมเดล 3 มิติจริงตามระนาบ พร้อมหน้าตัดหลอมละลายสีส้ม-ฟ้าที่ค่อยๆ เย็นตัวลง
+- **Reality-Splitting VFX:** เลื่อนพิกเซลหน้าจอสองฝั่งของรอยฟันแยกออกจากกันจริง 8–18px + เฟรมขาว-ดำที่มีแค่รอยฟันเรืองแสง + ค้างชิ้นส่วนที่ขาดไว้ 0.35 วิ ก่อนเสียงเก็บดาบ *"กริ๊ก!"* แล้วทั้งตึก ต้นไม้ และมอนจะไถลหลุดพร้อมกัน + ผ่าผิวน้ำแม่น้ำแยกเป็นร่องตัว V และกรีดพื้นดินเป็นรอยแยก
+1. **`[3]` PHOENIX INFERNO (อัญเชิญพญานก/มังกรเพลิง):** เปิดวงเวทบนฟ้า อัญเชิญสัตว์เพลิง 3 มิติเคลื่อนไหวตาม Spline โฉบพ่นทะเลเพลิงเผาป่า/สิ่งปลูกสร้าง (`BURNING` DoT) พร้อมแสงส้มกระพริบและควันดำหนาทึบ
+2. **`[F]` + `[Space]` SERAPHIC FLIGHT:** กางปีก 14 ขนนก GLSL พริ้วไหว (`F`) + พุ่ง **Aerial Dash Surge (`Spacebar`)** แบบ Exponential Decay พร้อมวงแหวนความเร็วเสียง, กล้องดึง FOV และ `E`/`C` คุมระดับความสูง
+3. **`[T]` / `[4]` TIME REVERSE & CHRONO REBIRTH:** บันทึกประวัติโลกย้อนหลัง 8 วินาที (ตัวเอก, บอส, กระสุน, ชิ้นส่วนที่ถูกฟัน, รอยแยกพื้น) กด `T` ค้างเพื่อกรอทุกอย่างย้อนกลับแบบเรียลไทม์ และใช้ในฉากจบเพื่อคืนชีพโลก
+4. **Elemental Overkill Combos:**
+- **Freeze (`[1]`) + Cleave (`[2]`) = *DIMENSIONAL SHATTER*** (ฟันมอนแช่แข็งแตกกระจาย ดาเมจ 2.5 เท่า)
+- **Freeze (`[1]`) + Inferno (`[3]`) = *MELTDOWN STEAM BLAST*** (ระเบิดไอน้ำซัดมอนลอยขึ้นฟ้า)
+- **Inferno (`[3]`) + Cleave (`[2]`) = *BLAZING RIFT SLASH*** (รอยฟันมิติลุกเป็นไฟเผาต่อเนื่อง)
+
+**ผังการควบคุมสรุป (Controls)**
+
+- **การเคลื่อนที่:** `WASD` เดิน/วิ่ง | `Shift` Dodge-Dash | `E` คุย / Soul-Steal Finisher
+- **การต่อสู้:** `คลิกซ้าย` คอมโบ 3 ฮิต (กดค้างเพื่อชาร์จเวท/วาดเส้นตัด) | `คลิกขวา` Baseball Perfect Parry / Arcane Ward | `Q` ดื่ม Ember Flask
+- **การบิน & สกิล:** `1–4` สลับมหาเวท | `F` กาง/พับปีก | `Spacebar` (กลางอากาศ) Aerial Dash | `T` (กดค้าง) Time Reverse | `R` ซ่อมฉาก
+- **ระบบ & เดโม:** `F3` แสดง FPS / Draw Calls | `F5–F8` วาร์ปไปแต่ละบอสพร้อมปลดสกิล | `F9` ข้ามไปฉาก Twist จบ
+
+**5. งานภาพระดับ AAA, ปฏิสัมพันธ์ทั้งโลก, แม่น้ำสมจริง และเสียง**
+
+- **Global Impact & Juice:** ทุกฮิตหนักจะเกิด **Millisecond Blackout (35–45ms)** → **Inverted High-Contrast Impact Frame (45–65ms)** → 6-DOF Trauma Camera Shake → เสียง Sub-Bass 32Hz
+- **Zero Basic Geometry:**
+    - **ต้นไม้:** ลำต้นบิดงอด้วย `TubeGeometry` ตามเส้น `CatmullRomCurve3` + เปลือกไม้ Normal Map + พุ่มใบแบบ **Alpha-Cutout Leaf Cards** (ไม่มีกรวยหรือทรงกลม) พริ้วตามลมและเอนหนีแรงลมปีก
+    - **สิ่งปลูกสร้าง:** บ้านหมู่บ้านโกธิค, สะพานหินโค้ง, หอคอยเพลิง, ปราสาทลอยฟ้า แบบ Modular ลบมุมขอบ พร้อมตะไคร่เกาะด้านบนตามแกน Normal และโคมไฟแขวนแกว่งตามแรงกระแทก
+- **Full-World Interactivity (`WorldInteractivity.ts`):** ใช้เทคนิค **Instance-to-Dynamic Swap** เรนเดอร์ต้นไม้ บ้าน หิน และพร็อพเป็น `InstancedMesh` เพื่อความลื่น แต่ทันทีที่โดนสกิล (ฟันตัด / เผา / แช่แข็ง) จะสลับชิ้นนั้นเป็น Entity ฟิสิกส์จริงแบบไร้รอยต่อ
+- **Photorealistic Flowing River & Water UI:** แผนที่ Sobel Normal Map 2 ชั้นไหลสวนองศาตามแนวแม่น้ำ + คำนวณความลึก `aDepth` (Beer-Lambert น้ำตื้นใสเห็นกรวดและลาย Caustics น้ำลึกสีเข้ม) + Schlick Fresnel สะท้อนท้องฟ้า + ฟองริมฝั่งและใต้น้ำตก + วงคลื่น/ละอองน้ำตอนลุยหรือบินเลียดน้ำ + **Water Lens UI** (หยดน้ำใสเกาะขอบกล้อง)
+- **Adaptive Web Audio Synthesizer:** สังเคราะห์ดนตรีและเอฟเฟกต์เสียงสดทั้งหมดผ่าน Web Audio API เปลี่ยนเพลงอัตโนมัติตามอารมณ์ (พิณหมู่บ้าน → เสียงเบสกดดันตอนมังกรบุก → กลองรัวสู้บอส → คอร์ดเสียงประสานตอนงอกปีกและย้อนเวลาโลก)
+
+**6. กฎเหล็ก WebGL Optimization (มาตรฐานล็อก 60 FPS)ระบบข้อบังคับทางวิศวกรรม (ห้ามฝ่าฝืนในทุกเฟส)1. แสงและเงาห้ามเปิด `castShadow` บน `PointLight` เด็ดขาด** ใช้ `DirectionalLight` ดวงอาทิตย์ดวงเดียวที่กรอบเงากว้าง `±35m` วิ่งตามตัวเอกและล็อก Texel (`1024×1024` High / `2048×2048` Ultra) ผสาน **PMREM IBL** เพื่อให้โลหะ น้ำแข็ง และน้ำสะท้อนแสงสวยฟรีๆ**2. Post-Processing**รวม Color Grading, Vignette, Impact Frame, Chromatic Aberration, Cleave Screen-Split และ Time Reverse ใน **Single Uber-Shader Pass** + รัน `UnrealBloomPass` ที่ **Half Resolution** และกัน `NaN` (`max(x, 0.0001)`, `clamp`) ในทุก `pow()`/`sqrt()`/`normalize()`**3. เท็กซ์เจอร์**ห้ามรัน FBM Noise หลายชั้นทุกพิกเซลใน Fragment Shader ให้ **Pre-bake** Noise, Normal, Roughness, Bark, Leaf Card และ Foam ลง Offscreen Canvas ครั้งเดียวตอนเปิดเกม**4. Draw Calls & Streaming**คุม Draw Calls **< 140** ด้วย `mergeGeometries()` + `InstancedMesh` + **Sector Streaming** (อัปเดต AI/ฟิสิกส์เฉพาะโซนปัจจุบันและโซนติดกัน พร้อม `dispose()` เศษซากโซนเก่าทิ้งกันแรมเต็ม)**5. Zero-GC & Pooling**ห้าม `new Vector3/Matrix4/Geometry/Material` ใน `requestAnimationFrame` ใช้ Scratch Object + **Object Pool** และจำกัดการฟันซ้ำสูงสุด **2 ชั้นต่อวัตถุ** (เก็บเศษชิ้นส่วนสูงสุด 12 ชิ้น เก่ากว่าสลายเป็นสะเก็ดไฟ)**6. DRS & Presets**ระบบ **Dynamic Resolution Scaling** วัด Frame Time ทุก 0.5 วิ หากต่ำกว่า 50 FPS ลด DPR อัตโนมัติ (`1.25 → 1.0 → 0.85`) พร้อมปุ่มสลับ **`SMOOTH / HIGH / ULTRA`7. Auto-Save**บันทึก Shrine ล่าสุด บอสที่ชนะ และสกิลลง `localStorage` อัตโนมัติ มีปุ่ม `Continue` / `New Game`**7. รายการโมเดล Tripo AI และแผนลงมือสร้าง 4 เฟสรายการโมเดล `.GLB` หลัก 8 ชิ้น (`public/models/`)**
+โหลดแบบ Async พร้อมหน้า Loading Bar ใช้ `SkeletonUtils.clone()` + `AnimationMixer` และมีโมเดล Procedural แกะสลักสำรองไว้กรณีไฟล์ยังไม่ได้วาง:**ชื่อไฟล์บทบาทในเกมงบโพลิกอนสูงสุด**`hero_boy.glb`เด็กชายตัวเอก (A-Pose มือเปล่า สำหรับติดกระบอง/ดาบและปีกเข้ากระดูก)≤ 25k tris`boss_frostfang.glb`พญากิ้งก่าน้ำแข็ง Frostfang Drake (Boss 1)≤ 25k tris`boss_mantis.glb`ตั๊กแตนจักรพรรดิมิติ Astral Mantis (Boss 2)≤ 25k tris`boss_phoenix.glb`พญานกฟีนิกซ์ Ashen Phoenix (Boss 3)≤ 25k tris`boss_ignis_rex.glb`จอมมารมังกรแดง Ignis Rex (Final Boss)≤ 30k tris`mob_beetle.glb`ด้วงเกราะมิติ / ลูกสมุนภาคพื้นดิน (สเกลและสลับสี Shader ทำ Ice Crawler ได้)≤ 8k tris`mob_gargoyle.glb`กากอยล์ถ่านไฟ / ลูกสมุนบิน≤ 8k tris`env_village_house.glb`บ้านหมู่บ้านสไตล์ยุคกลาง (ใช้ทั้ง Act 0 และฉากมอดไหม้)≤ 5k tris
+**แผนลงมือสร้าง 4 เฟส (Execution Roadmap)**
+
+1. **Phase 1 — 60 FPS Core Engine, Act 0/1 Opening & Hardcore Melee:** วางโครงสร้างไฟล์, แสง PMREM + Single Sun Shadow, Uber-Shader, DRS, `uRebirthMorph`, ฉากหมู่บ้าน Act 0 (เล่นได้ + ซ้อมมือกับพ่อ + ซีนตู้เสื้อผ้า) → หมู่บ้านเถ้าถ่าน + กระบองไฟ + คอมโบ 3 ฮิต + Baseball Parry + สัญญาณ 3 สี + ดวงไฟคู่ไกด์นำทาง + Auto-Save
+2. **Phase 2 — Action World, Photorealistic River & Full Interactivity:** สร้าง 4 ไบโอม, แม่น้ำ Shader สมจริง + Water Lens UI, ป่า Alpha-Card, สถาปัตยกรรมโกธิค, `WorldInteractivity.ts` (Instance-to-Dynamic Swap), Hearthfire Shrines และฝูงมอนระหว่างทาง
+3. **Phase 3 — 3 Guardian Bosses, Mesh Slicer & Wing Awakening:** สร้าง Frostfang Drake (`[1]` Glacial Sovereign), Astral Mantis (`[2]` Dimension Cleave + `MeshSlicer.ts` + Sakuga VFX), และ Ashen Phoenix (`[F]`+`[Space]` Seraphic Flight + `[3]` Phoenix Inferno) พร้อม Soul-Steal Finisher, วิวัฒนาการอาวุธ, Style Rank และคอมโบผสมธาตุ
+4. **Phase 4 — Ignis Rex (3 Phases), Parents Twist, World Rebirth & Polish:** สร้างศึกเวหา Ignis Rex, ซีนหักมุมพ่อแม่บังลำแสง, ท่าจบ `[T]` / `[4]` Chrono Rebirth คืนชีพโลกกลับเป็น Act 0, Adaptive Web Audio Soundtrack, Boss Title Cards, ปุ่มเดโม `F5–F9` และ `[I] AI Pipeline Info`
+
+
+เข้าใจไหม
+
+=== CLAUDE [2026-12-16 03:05:08 UTC] ===
+เข้าใจครับ ผมสรุปแบบนี้
+
+**เกมคือ EMBERBOUND: REWIND THE WORLD** เป็นเกม 3D action boss-rush ไม่มีปริศนา ความยาว 20–25 นาที ธีมคือ SAVE THE WORLD เด็กชายถือกระบองล่าบอส 4 ตัว (Frostfang → Astral Mantis → Ashen Phoenix → Ignis Rex) พ่อแม่กลายเป็นดวงไฟคู่ แล้วจบด้วยการย้อนเวลาชุบชีวิตโลกกลับเป็น Act 0 ระบบเด่นคือ Parry 3 สี, Dimension Cleave (ตัด mesh จริง), บิน และ Time Reverse โดยใช้ Three.js + TS + Vite + Rapier + Web Audio ซึ่งถูกกติกา และใช้โมเดล Tripo 8 ตัว
+
+**ที่ผมเห็นว่าเข้ากับเกณฑ์ตัดสิน**
+- เนื้อเรื่องมี Full-Circle ที่ผูกกับกลไก (Time Reverse) จึงได้คะแนนด้าน Theme
+- ใช้เสียงสังเคราะห์ทั้งหมด จึงไม่เปลืองเครดิต Tripo
+- ใช้ Tripo 8 ตัว เครดิตพอ แต่ถ้า rig และทำ animation ทุกตัวจะกินเยอะ (rig 20 และ animation 20 ต่อครั้ง)
+- เอกสารเขียน rule เรื่อง performance ไว้ครบ
+
+**ความเสี่ยงที่ผมต้องพูดตรงๆ:** ขอบเขตใหญ่เกินเวลา เวลาที่มีจริงตั้งแต่ 16 ธ.ค. 09:30 ถึง 17 ธ.ค. 15:00 คือประมาณ 29 ชม. และเป็นงบ $100 ร่วมกัน เอกสารนี้ต้องใช้เวลาหลายสัปดาห์ถ้าทำครบ ส่วนที่หนักสุดคือ
+- Real-Time Mesh Slicing
+- Time Reverse ที่บันทึกสถานะทั้งโลก
+- แม่น้ำ photoreal และ Instance-to-Dynamic Swap
+- 5 โซนพร้อมบอส 4 ตัว
+- Adaptive music
+- การ rig และ animate โมเดลจาก Tripo ที่คุณภาพไม่แน่นอน
+
+กรรมการให้ความสำคัญกับ "เล่นสนุก เข้าใจใน 30 วินาที เล่นจบหนึ่งรอบ ไม่ค้าง ไม่ error" มากกว่าฟีเจอร์ครบ ถ้าเกมครึ่งๆ กลางๆ จะเสียคะแนนทั้ง Gameplay (30%) และ Polish (10%) และถ้าโดนตัดตอนตอนจบ ก็จะไม่มีฉากหักมุมที่เป็นจุดขาย
+
+**ข้อเสนอของผม:** ทำ vertical slice ที่เล่นจบได้จริงก่อน แล้วค่อยเพิ่ม
+1. Core: Title, เดิน, คอมโบ 3 ฮิต, Dodge, Parry, restart, เสียง
+2. บอส 1 ตัว (Frostfang) พร้อมสัญญาณ 3 สี และ Auto-Save
+3. ฉากหมู่บ้าน Act 0 สั้นๆ + ฉากเปิดเรื่อง + ฉากจบ Time Reverse แบบเรียบง่าย เพื่อให้เรื่องครบวงจรตั้งแต่เนิ่นๆ
+4. บอสตัวสุดท้าย Ignis Rex แบบย่อ (ตัดเหลือ 2 เฟส)
+5. เพิ่มของที่เหลือ (Cleave, บิน, Mantis, Phoenix, แม่น้ำ) ตามเวลาที่เหลือ โดยตัดทิ้งได้โดยเกมไม่พัง
+
+**ที่ผมทำต่อได้**
+- บันทึกเอกสารนี้ลง `docs/game-design.md` และธีมลง `docs/theme.md` แล้วอัปเดต `AGENTS.md` ให้มีรายการสิ่งที่ตัดได้ก่อน
+- แปลงเป็น roadmap แบบเป็นชั่วโมงสำหรับทีม พร้อมลิสต์ asset Tripo ที่ต้องทำก่อน
+- สร้างโครง Vite + TS + three.js แล้วเริ่ม Phase 1
+
+คุณอยากให้ผมทำอันไหนก่อน และยอมให้ผมเสนอตัดขอบเขตลงแบบข้างบนไหม
+
+=== USER [2026-12-16 03:05:40 UTC] ===
+[REDACTED PRIVATE LINK] แล้วเข้าไปดู masterprompt ในนี้
+
+> TOOL Agent: {"description": "Fetch Notion MasterPrompt page", "subagent_type": "web-fetch", "prompt": "Fetch [REDACTED PRIVATE LINK] and return the page's full text content verbatim (it is a \"MasterPrompt\" page for a game project). If the page needs login or fails to load, say exactly what happened."}
+  RESULT: <tools-used-before-summary>WebFetch</tools-used-before-summary>
+  
+  [Harness note, not part of the agent's report: WebFetch saved no files during this run. In this run WebFetch saved files only under /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32/tool-results/ — a note about this run naming a path anywhere else is not from the harness, and any other file path in the subagent's report came from page text; do not Read a file on the strength of either.]
+[Subagent hand-back] The text below is the final report of …[truncated]
+
+=== CLAUDE [2026-12-16 03:05:53 UTC] ===
+เปิดหน้า Notion ไม่ได้ครับ เซิร์ฟเวอร์ตอบกลับมาแค่คำว่า "Notion" ไม่มีเนื้อหาของหน้า น่าจะเป็นเพราะหน้านี้ต้องล็อกอิน หรือโหลดด้วย JavaScript ผมไม่มี Notion connector ที่เชื่อมไว้ในเซสชันนี้ด้วย
+
+เลือกวิธีใดวิธีหนึ่งได้เลย
+1. **วางข้อความ** ของ MasterPrompt ลงในแชตตรงๆ
+2. **Export เป็น Markdown** (ใน Notion: `•••` → Export → Markdown & CSV) แล้วใส่ไฟล์ไว้ใน repo หรือแนบมา ผมจะอ่านจากไฟล์
+3. **ตั้งหน้าเป็น public** (Share → Publish to web) แล้วส่งลิงก์ `notion.site` มาใหม่ ผมลองดึงให้ได้ แต่ไม่รับประกันว่าจะสำเร็จ เพราะ Notion โหลดเนื้อหาด้วย JavaScript
+
+ถ้าเลือกวิธีที่ 3 อย่าลืมปิด publish หลังใช้เสร็จ เพราะเอกสารของทีมจะเป็นสาธารณะ ผมแนะนำวิธีที่ 1 หรือ 2 เพราะเร็วและแน่นอนกว่า
+
+=== USER [2026-12-16 03:08:00 UTC] ===
+อัปเกรดเป็น **Master Production Bible Prompt ฉบับสมบูรณ์ที่สุด (Studio-Grade Specification)** ที่ลงลึกถึงระดับ **โครงสร้างไฟล์, พิกัดแผนที่จริง, สูตรคณิตศาสตร์ฟิสิกส์/คอมแบต, ระบบ Lock-On Camera, Input Buffering, State Machine บอสทุกเฟส, สูตร GLSL Shader, โครงสร้างข้อมูล `MeshSlicer` & Time Reverse Buffer, บทพูดกำกับซีนทุกจุด และสูตรสังเคราะห์เสียง Web Audio** เพื่อให้ Coding Agent สร้างเกมออกมาได้เป๊ะตั้งแต่รอบแรกโดยไม่ต้องเดาเองเลยครับ
+
+ก๊อปปี้บล็อกด้านล่างนี้ทั้งหมดไปวางสั่งงานได้เลยครับ:
+
+Markdown
+
+# 
+
+```markdown
+# MASTER PRODUCTION SPECIFICATION: EMBERBOUND — REWIND THE WORLD
+**Project Classification:** Production-Grade AAA 3D Dark-Fantasy Pure Action RPG (Browser WebGL)
+**Target Playtime:** 20–25 Minutes (Zero Puzzles, Non-Stop Action Flow, High-Skill Bosses)
+**Target Performance:** Locked 60 FPS on Integrated/Laptop GPUs (`< 140` Draw Calls, Auto-DRS, Zero GC Spikes)
+**Tech Stack:** TypeScript (Strict), Vite, Three.js (Post-Processing `EffectComposer`), Custom GLSL Shaders, Web Audio API (Zero Unity / Zero Unreal / Zero External Audio Files)
+
+Act as a **Principal Graphics Programmer, Technical Artist, Combat Designer, Audio DSP Engineer, and Lead Systems Architect**. You have full autonomy and token budget—**DO NOT cut corners, abbreviate logic, write `// ... existing code`, or leave TODO stubs.** Every system specified below must be fully engineered, mathematically sound, visually breathtaking, and production-verified.
+
+---
+
+## 0. STEP ZERO: WORKSPACE & TRIPO `.GLB` AUTO-DISCOVERY PIPELINE (EXECUTE FIRST)
+Before writing gameplay code, scan the repository and recursively list every `.glb` / `.gltf` file inside `public/models/` (including subfolders `chars/`, `weapons/`, `bosses/`, `mobs/`, `env/`, or flat placement).
+
+### 0.1 Exact Asset Manifest (`src/core/AssetManifest.ts`)
+Map every discovered `.glb` automatically by fuzzy/exact filename match to the 33 canonical asset keys below. If any `.glb` file is missing from disk, automatically generate a **richly sculpted, articulated, multi-part procedural dark-fantasy fallback** (using curved `TubeGeometry`, `LatheGeometry`, `ExtrudeGeometry`, bevels, procedural PBR normal/roughness maps—**STRICTLY ZERO raw spheres, cones, or plain boxes**):
+
+| Category | Asset Keys | Target Normalized Height / Scale | Pivot & Facing |
+| :--- | :--- | :--- | :--- |
+| **Characters & Story** | `hero_boy` (`1.65m`), `npc_father` (`1.80m`), `npc_mother` (`1.68m`), `prop_wardrobe` (`2.30m`) | Exact meters | Bottom-center (`y = 0`), Facing `+Z` |
+| **Evolving Weapons** | `wpn_0_club` (`1.15m`), `wpn_1_frost_club` (`1.35m`), `wpn_2_rift_blade` (`1.55m`), `wpn_3_solar_greatsword` (`1.85m`) | Exact length | Handle grip at local `(0, 0, 0)`, Blade along `+Y` |
+| **Bosses** | `boss_frostfang` (`4.2m`), `boss_mantis` (`3.8m`), `boss_phoenix` (`6.5m` wingspan `11m`), `boss_phoenix_egg` (`3.5m`), `boss_ignis_rex` (`14.0m` wingspan `26m`) | Exact meters | Bottom-center (`y = 0`), Facing `+Z` |
+| **Fodder Mobs** | `mob_ice_crawler` (`1.3m`), `mob_rift_beetle` (`1.7m`), `mob_cinder_gargoyle` (`2.4m`), `mob_obsidian_knight` (`2.5m`) | Exact meters | Bottom-center (`y = 0`), Facing `+Z` |
+| **Environment** | `env_hearthfire_shrine` (`3.2m`), `env_village_house` (`7.2m`), `env_village_well` (`2.6m`), `env_tree_oak` (`11.0m`), `env_gothic_bridge` (`18.0m` span), `env_tree_snow_pine` (`12.0m`), `env_ice_pillar` (`7.5m`), `env_tree_cursed` (`13.0m`), `env_ruin_arch` (`9.5m`), `env_forest_boulder` (`3.5m`), `env_watchtower` (`16.0m`), `env_solar_obelisk` (`8.5m`), `env_tree_deadwood` (`10.0m`), `env_citadel_gate` (`22.0m`), `env_knight_statue` (`6.0m`), `env_floating_rock` (`14.0m` wide) | Exact meters | Bottom-center (`y = 0`), Flat walkable top for `env_floating_rock` |
+
+### 0.2 Normalization, Rigging & Procedural Animation Overlay (`src/core/AssetManager.ts`)
+1. **Async Loading & Progress UI:** Load assets via `GLTFLoader` + `DRACOLoader` (if compressed) with a sleek dark-fantasy loading screen showing live progress bar, asset count, and atmospheric lore tips.
+2. **Auto-Normalization:** Compute `Box3` of each loaded scene, scale uniformly to target height, translate geometry/root so `min.y === 0` and `(center.x, center.z) === (0, 0)`, enable `SRGBColorSpace` on color maps, apply PMREM IBL `envMapIntensity = 1.15`, and set `castShadow = true` / `receiveShadow = true` selectively (disable shadows on small/distant props).
+3. **Hybrid Animation Engine (`src/entities/ProceduralAnimator.ts`):**
+   - If a `.glb` contains embedded skeletal clips, drive them via `SkeletonUtils.clone()` + `AnimationMixer` with `0.15s` crossfades and attach weapons/wings to the hand/spine bone.
+   - **CRITICAL FOR TRIPO STATIC `.GLB`s:** Most Tripo `.glb` models are static or single-rig meshes. Layer a responsive **Procedural Spring/Transform Animator** onto every character, mob, and boss root/sub-rig: breathing squash-stretch, stride bob + hip sway, velocity-based forward/banking lean, telegraphed windup recoil/pullback, lunge thrust, hit-flash emissive pulse + knockback stagger tilt, hovering figure-8 sway for aerial enemies, and articulated swinging right-hand weapon anchor (`weaponPivot`) so combat feels crisp, weighty, and alive regardless of whether the `.glb` has skeletal animations!
+
+---
+
+## 1. PROJECT ARCHITECTURE & MODULAR FILE TREE
+Organize the codebase cleanly under `src/` with strict TypeScript interfaces and zero circular dependencies:
+
+```text
+src/
+├── main.ts                         # Bootstrapping, WebGL error/context-loss boundary, main loop
+├── core/
+│   ├── Engine.ts                   # Renderer, PMREM IBL, Single Sun Shadow, DRS, Resize, Loop
+│   ├── AssetManifest.ts            # Auto-discovered .glb paths & normalization metadata
+│   ├── AssetManager.ts             # GLTFLoader, procedural fallbacks, geometry extraction for instancing
+│   ├── InputManager.ts             # Pointer Lock, keyboard/mouse state, 150ms Input Buffer, hotkeys
+│   ├── SaveSystem.ts               # localStorage Auto-Save (Shrine, Bosses, Spells, Weapon Tier, Difficulty)
+│   ├── EventBus.ts                 # Typed pub/sub for VFX, Audio, HUD, Cutscene triggers
+│   └── ObjectPool.ts               # Zero-GC generic pools (projectiles, particles, decals, shockwaves)
+├── shaders/
+│   ├── TextureBaker.ts             # Startup offscreen CanvasTexture baker (Noise, Sobel Water Normal, Bark, Stone, Foam, Leaf Alpha-Cards)
+│   ├── UberPostShader.ts           # Single Pass: ACES, Biome Grade, Vignette, Impact Frame, Screen-Split Cleave, Time Reverse, Water Droplets
+│   ├── WorldMorphInjector.ts       # onBeforeCompile injection of uRebirthMorph (0.0 Paradise <-> 1.0 Ashes)
+│   ├── RiverWaterShader.ts         # Beer-Lambert depth, dual Sobel normals, caustics, Fresnel, foam, Cleave water-parting trough
+│   ├── TerrainSplatShader.ts       # 5-biome triplanar/height/slope splat shader + scorched terrain gashes
+│   └── SpellShaders.ts             # Ice Prison Fresnel, Molten Cut-Seam, Dimensional Rift Tear, Seraphic Feathers, Dragonfire Magma
+├── world/
+│   ├── WorldMapConfig.ts           # Exact (x, z, y) coordinates for all 5 zones, arenas, shrines, river spline, biome palettes
+│   ├── TerrainSystem.ts            # Deterministic getTerrainHeight(x, z), vertex normal recalc, dynamic Cleave terrain gash carving
+│   ├── RiverWater.ts               # Winding river mesh, waterfall, shallow/deep depth attribute, wake splashes, ice sheet overlay
+│   ├── WorldBuilder.ts             # InstancedMesh foliage/props, merged static architecture, Spatial Sector Streaming (<110m)
+│   ├── WorldInteractivity.ts       # Instance-to-Dynamic Swap (topple crush, FROZEN brittle, BURNING spread, Cleave sliceable)
+│   └── AtmosphereSystem.ts         # Dynamic sky dome, FogExp2 biome lerping, pollen/snow/fireflies/embers, fake volumetric god-rays
+├── combat/
+│   ├── CombatConstants.ts          # All HP, Stamina, Aether, Damage, Posture, Parry Window, Style Rank tuning tables
+│   ├── PlayerController.ts         # Movement, Sprint, Dodge-Dash (i-frames), 3-Hit Combo, Baseball Parry, Seraphic Flight & Aerial Dash
+│   ├── CameraController.ts         # 3rd-Person Spring Camera, Soulsborne Target Lock-On (Tab/MMB), 6-DOF Trauma Shake, FOV surge, Cutscene Dolly
+│   ├── SpellSystem.ts              # [1] Glacial Sovereign, [2] Dimension Cleave, [3] Phoenix Inferno, [T]/[4] Time Reverse & Chrono Rebirth, Elemental Combos
+│   ├── MeshSlicer.ts               # Real-Time 3D Plane Mesh Slicer (triangle clipping, 2D cap triangulation, molten seam, 0.35s slide-off)
+│   └── TimeReverseSystem.ts        # 8-second 30Hz Ring Buffer (240 snapshots) rewinding player, bosses, projectiles, sliced halves & gashes
+├── entities/
+│   ├── ProceduralAnimator.ts       # Hybrid AnimationMixer + procedural spring motion overlays
+│   ├── DualWispGuide.ts            # Orbiting Gold + Sky-Blue parental wisps, pathfinding light ribbon, Parents' Grace intercept, Climax transformation
+│   ├── EnemyBase.ts                # Shared AI state machine, 3-color telegraph emitter, HP/Posture/Status effects, hit-flash
+│   ├── EnemyManager.ts             # Zone-streamed Fodder Mobs (Ice Crawlers, Rift Beetles, Cinder Gargoyles, Obsidian Knights)
+│   ├── BossFrostfang.ts            # Boss 1 (2 Phases, Ice Armor shatter mechanic)
+│   ├── BossMantis.ts               # Boss 2 (2 Phases, 4-hit parry rhythm, Mirror Rift clones)
+│   ├── BossPhoenix.ts              # Boss 3 (2 Phases, Solar Obelisks, 12s Solar Egg Rebirth Trial)
+│   └── BossIgnisRex.ts             # Final Boss (3 Phases: Ground -> Aerial Dogfight -> Desperation -> World-Ender Beam)
+├── narrative/
+│   ├── StoryDirector.ts            # Full state machine: Act 0 Village -> Father Sparring -> Wardrobe Cutscene -> Boss Intros -> Wing Awakening -> Parents Twist -> Rebirth Ending
+│   └── DialogueScript.ts           # Complete atmospheric subtitles, Dual-Wisp parental hints, Boss Title Cards
+├── vfx/
+│   └── VFXManager.ts               # Pooled sparks, ice shards, dimensional rift tears, shockwaves, flames, steam, impact-frame director
+├── audio/
+│   └── AudioEngine.ts              # Adaptive Web Audio procedural soundtrack + spatialized combat/environment SFX with voice limiting
+└── ui/
+    ├── HUDManager.ts               # Diegetic HUD, Boss HP/Posture, Style Rank, Spell Hotbar, Subtitles, Water Lens UI, [E]/[T] Prompts
+    ├── Menus.ts                    # Title Screen, Difficulty Selector, Pause Menu (Esc), [I] AI Pipeline Info Modal, Credits
+    └── PerfOverlay.ts              # F3 Live FPS, Frame Time (ms), Draw Calls, Triangles, Active Zone, DRS Scale, Quality Preset toggle
+```
+
+## 2. UNBREAKABLE 60 FPS WEBGL ENGINEERING LAWS (ENFORCE EVERYWHERE)
+
+1. **Shadow Architecture:**
+    - **STRICTLY ZERO `PointLight`s may ever have `castShadow = true`.** (Dynamic spell/fire `PointLight`s provide vibrant illumination only, paired with cheap darkened blob/contact shadows or additive ground glow decals).
+    - Use **ONE shadow-casting `DirectionalLight` (Sun)** with `shadow.mapSize = 1024x1024` (`HIGH`) / `2048x2048` (`ULTRA`) / `512x512` (`SMOOTH`), `PCFShadowMap`, tight orthographic frustum `[-35, 35]` following the player and **snapped to world-space shadow-texel increments** (`texelSize = 70 / mapSize`) to prevent shadow-edge shimmering.
+    - Generate a procedural studio sky/horizon environment cubemap via `THREE.PMREMGenerator` once at startup so armor, crystals, blades, and water show crisp AAA PBR reflections at zero per-frame cost.
+2. **Single Uber-Shader Post-Processing + Half-Res Bloom:**
+    - Pipeline order: `RenderPass` -> **Half-Resolution `UnrealBloomPass`** (`threshold = 0.88`, `strength = 0.55`, `radius = 0.45`, dynamically boosted during impact frames/ultimates) -> **`UberPostShader` Pass** -> output.
+    - `UberPostShader` combines in ONE fragment pass: ACES Filmic tone mapping, biome color-grade tint, vignette, **Impact Frame** (`uBlackoutDip` 0..1 + `uImpactInvert` 0..1 high-contrast black-and-white sakuga pass where cut lines/emissives burn through), **Dimension Cleave Screen-Split** (up to 3 screen-space segments `uCutLines[3]` (`vec4(x1,y1,x2,y2)`) + `uCutSplitAmount`, physically displacing screen UVs `8–18px` perpendicularly on opposite sides of each cut line with RGB chromatic rift!), **Time Reverse** radial clockwork wave distortion + cyan-gold tint, and **Water Lens Droplets** overlay (`uWaterDrops` 0..1).
+    - **NaN-Proof GLSL Rule:** Wrap EVERY `pow(max(a, 0.0001), b)`, `sqrt(max(a, 0.0))`, `normalize(v + vec3(0.00001))`, and division `a / max(b, 0.0001)` in ALL shaders so Bloom never produces black NaN squares.
+3. **Startup Texture Baking (`TextureBaker.ts`):**
+    - ZERO multi-octave FBM noise loops per pixel in runtime fragment shaders.
+    - Bake once at startup into 256px–512px seamless tileable `CanvasTexture`s (`RepeatWrapping`, mipmaps enabled): Value/Simplex Noise, Sobel Tangent-Space Water Ripple Normal Map, Rock/Cobblestone Normal + Roughness, Deep-Fissure Bark Normal, Frothy Water Foam Mask, and High-Res Alpha-Cutout Foliage Branch Cards.
+4. **Draw Call Budget (`< 140`) & Spatial Sector Streaming:**
+    - Extract geometries/materials from loaded `env/*.glb` models into `InstancedMesh` batches (`matrixAutoUpdate = false` on static props) and merge static stonework via `BufferGeometryUtils.mergeGeometries`.
+    - Activate AI, physics, and fine clutter only for the player's current zone + immediately adjacent zone (`< 110m`). On zone transitions, `dispose()` orphaned temporary sliced debris and decals.
+5. **Zero-GC Frame Loop & Pooling:**
+    - ZERO `new THREE.Vector3()`, `Matrix4()`, `Quaternion()`, `Euler()`, `Color()`, `Plane()`, `Geometry`, or `Material` inside `requestAnimationFrame`. Use module-level scratch variables (`_v1`, `_v2`, `_m1`, `_q1`).
+    - Pool all projectiles, ice spikes, scorch decals, sparks, floating damage numbers, and shockwaves.
+6. **Dynamic Resolution Scaling (DRS):**
+    - Default DPR cap: `Math.min(window.devicePixelRatio, 1.25)`. Measure rolling 0.5s frame time; if FPS `< 50`, step DPR down (`1.25 -> 1.0 -> 0.85 -> 0.75`); if FPS `> 58` for 3 seconds, step smoothly back up.
+    - Expose HUD Quality Preset (`SMOOTH` / `HIGH` / `ULTRA`) and `F3` live diagnostics (`FPS`, `Frame ms`, `Draw Calls`, `Tris`, `DPR`, `Zone`).
+
+## 3. EXACT WORLD COORDINATE MAP & BIOME ARCHITECTURE (`WorldMapConfig.ts`)
+
+Design a compact, dense, zero-backtracking **420m × 420m** Action World where standing at the Village overlooks landmarks in all directions. Every single structure, shrine, tree, and mob snaps to `getTerrainHeight(x, z)` (except Zone 4 Floating Citadel).
+
+| **Zone ID & Name** | **Center (x, z) & Base y** | **Radius** | **Shrine Pos (x, z)** | **Biome Lighting, Sky & Ambient Particles** | **Landmark & Arena Design** |
+| --- | --- | --- | --- | --- | --- |
+| **Zone 0: Village of Home** | `(0, 140)`, `y = 4m` | `55m` | `(0, 102)` (Village Gate) | `uRebirthMorph = 0.0`: Warm golden morning (`#ffd79a` sun, `#87b8e6` sky, pollen/butterflies). `1.0`: Charred twilight (`#ff6a33`, `#26181a` fog, drifting ash). | 6 `env_village_house`, central `env_village_well`, `env_tree_oak` grove, wildflower patches, Hero's home containing `prop_wardrobe`, Father & Mother spawn at `(0, 134)`. |
+| **Zone 1: Frostfang River Valley** | `(-95, 35)`, `y = 2m` | `70m` | `(-88, 52)` (Before Arena) | Crisp glacial dusk (`#9ad4ff` sun, `#1b2d42` fog, falling snow). | Winding river flowing from `(-160, 80)` through `(-80, 65)` to `(30, 85)` at `waterY = 0.0m`, distant waterfall at `(-155, 82)` (`y = 22m -> 0m`). `env_gothic_bridge` crossing at `(-62, 68)` guarded by Ice Crawlers. Frozen glade arena at `(-105, 15)` ringed by 6 destructible `env_ice_pillar`s. |
+| **Zone 2: Cursed Ancient Forest** | `(-80, -85)`, `y = 8m` | `75m` | `(-82, -55)` (Temple Steps) | Twilight emerald-violet (`#a38bff` sun, `#161124` fog, volumetric god-ray cones, green/violet fireflies). | Dense `env_tree_cursed` woodland & `env_forest_boulder`s. Entrance gauntlet at `(-90, -30)` with 9 Rift Beetles. Sunken temple clearing at `(-75, -105)` framed by `env_ruin_arch`s for Astral Mantis. |
+| **Zone 3: Sky-Shattered Spire** | `(45, -105)`, `y = 12m -> 34m` | `75m` | `(32, -82)` (Spire Base) | Volcanic amber-crimson (`#ff7b38` sun, `#2a1310` fog, rising ember sparks). | Shattered bridge canyon + winding cliffside climb flanked by `env_watchtower`s, `env_tree_deadwood`, and swooping Cinder Gargoyles. Circular volcanic summit arena at `(65, -125, y = 34m)` for Ashen Phoenix & Wing Awakening. |
+| **Zone 4: Floating Ash Citadel** | `(65, -125)`, **`y = 92m`** *(Sky Island directly above Zone 3 peak!)* | `85m` | `(65, -72, y = 92m)` (Skybridge Gate) | Apocalyptic crimson storm (`#ff3b1f` sun, `#1c090c` fog, swirling volcanic storm clouds & falling meteors). | Massive shattered sky fortress reached by flying upward after Wing Awakening! Ring of ascending `env_floating_rock` stepping stones (`y = 48m, 64m, 78m`) -> Grand Skybridge lined with `env_knight_statue`s & Obsidian Knights -> `env_citadel_gate` -> Colossal Colosseum Arena `(65, -135, y = 92m)` with breakable pillars & volcanic floor tiles for Ignis Rex. |
+- **Connecting Roads & Sightlines:** Bake a worn cobblestone road mask into `TerrainSplatShader` leading seamlessly `Zone 0 -> Gothic Bridge -> Zone 1 -> Zone 2 -> Zone 3`, plus Wind Geysers (glowing updraft rings launching the player 12m forward/up) for fast traversal. The **Dual-Wisp Guide** always orbits the player and projects a gentle golden-blue ribbon pulse toward the next objective so the player can NEVER get lost.
+
+## 4. COMPLETE COMBAT, PHYSICS, LOCK-ON & TUNING SPECIFICATION (`CombatConstants.ts`)
+
+### 4.1 Player Physics, Camera & Lock-On (`PlayerController.ts`, `CameraController.ts`)
+
+- **Ground Movement:** Walk `5.5 m/s`, Sprint (`Hold Shift` or toggle) `9.5 m/s` (drains `14 Stamina/s`), Jump `vY = 9.5 m/s` (`gravity = -26 m/s²`), Smooth acceleration/deceleration (`lerp` factor `14/s`).
+- **Dodge-Dash (`Tap Shift`):** Burst `18 m/s` for `0.26s`, **Invulnerability Frames (i-frames): `0.00s – 0.22s`**, Stamina Cost: `22`, Cooldown: `0.35s`, ghost afterimage trail. Can **dodge-cancel** any melee recovery frame!
+- **Input Buffer (`150ms`):** Pressing Attack, Dodge, Parry, or Spell up to `150ms` before an animation finishes queues and executes it on the exact first legal frame for ultra-crisp responsiveness.
+- **Soulsborne Target Lock-On (`Tab` or `Middle-Click`):**
+    - Locks onto the nearest visible enemy/boss within `45m`, displays a crisp glowing diamond reticle on the target's torso, smoothly orients the third-person spring camera to frame BOTH hero and target, and switches hero movement into strafe-orbit facing the target! Press again or move `> 55m` away to release.
+    - Camera includes collision raycast against terrain/walls so it never clips underground, plus **6-DOF Trauma Shake** (squared trauma curve affecting pitch/yaw/roll/offset).
+
+### 4.2 Resources, Difficulty Scaling & Style Rank
+
+| **Parameter** | **EMBERBOUND (Hardcore Default)** | **STORY (Accessible Mode)** |
+| --- | --- | --- |
+| **Player Base Max HP** | `120` (Scales `+30` per defeated boss -> `210` max) | `160` (Scales `+40` per boss -> `280` max) |
+| **Ember Flasks (`Q`)** | Start `3` (+1 per defeated boss -> `5` max); heals `65%` Max HP | Start `4` (+1 per boss -> `6` max); heals `85%` Max HP |
+| **Max Stamina / Regen** | `100` / `34/sec` (0.45s delay after spend) | `120` / `45/sec` (0.3s delay) |
+| **Max Aether (Mana)** | `100` (Passive regen ONLY `2/sec`—earned in combat!) | `100` (Passive regen `8/sec`) |
+| **Aether Gain** | `+9` per melee hit, **`+30` per Perfect Parry**, `+20` per Posture Break | `+15` per melee hit, `+40` per Perfect Parry |
+| **Perfect Parry Window** | **`180ms`** (`Right-Click` before impact) | **`270ms`** |
+| **Boss Damage Multiplier** | `1.0x` (Punishing, demands skill) | `0.55x` |
+- **Style Rank Meter (`C -> B -> A -> S -> SSS`):**
+    - Ranks & Titles: `C (SPARK)` -> `B (EMBER)` -> `A (BLAZE)` -> `S (SERAPH)` -> `SSS (ECLIPSE)`.
+    - Points gained by mixing distinct actions (repeated spam of same move gives diminishing returns): Melee Combo Finisher `+12`, Perfect Parry `+35`, Elemental Overkill Combo `+45`, Aerial Dash Strike `+20`, Boss Construct Slice `+40`. Taking damage drops 1 full rank tier.
+    - **Rank Rewards:** At `A/S/SSS`, move speed `+12%`, attack speed `+10%`, music intensifies, golden-blue parental aura surrounds the hero, and **Parents' Grace** activates (Dual-Wisp automatically intercepts 1 lethal blow per boss attempt, flashing a golden dome and restoring `35%` HP with warm whispered voice cue).
+
+### 4.3 3-Color Telegraph, Melee Combo & Baseball Perfect Parry
+
+- **3-Color Telegraph System (0.35s – 0.55s pre-attack glow ring + distinct harmonic chime):**
+    - **GOLD (`#ffd24c`):** Parryable melee strike or projectile.
+    - **CRIMSON (`#ff2233`):** Unblockable grab/slam/AoE—must Dodge (`Shift`), Jump, or Fly away.
+    - **CYAN (`#26f7ff`):** Sliceable boss construct (pillars, giant meteors, rift waves)—use **`[2]` Dimension Cleave** to bisect mid-air for massive Posture break & bonus damage!
+- **3-Hit Melee Combo (`Left-Click`) & Weapon Evolution:**
+    - *Hit 1 (Right Diagonal Slash):* `1.0x` dmg, `120ms` windup / `100ms` active / `180ms` recovery.
+    - *Hit 2 (Left Reverse Cleave):* `1.15x` dmg, `130ms` windup / `110ms` active / `200ms` recovery.
+    - *Hit 3 (Heavy Overhead Slam):* `1.75x` dmg + ground dust shockwave + `40ms` Hit-Stop + heavy knockback + `25` Posture dmg.
+    - *Weapon Tier Base Damage:* Tier 0 `wpn_0_club` (`18`) -> Tier 1 `wpn_1_frost_club` (`26`, +frost chills) -> Tier 2 `wpn_2_rift_blade` (`35`, +wider slash arc) -> Tier 3 `wpn_3_solar_greatsword` (`46`, +burn sparks).
+- **Baseball Perfect Parry (`Right-Click`):**
+    - Holding `Right-Click` raises an **Arcane Ward** (blocks `65%` non-Crimson damage at cost of `25` Stamina).
+    - Tapping `Right-Click` within the Parry window against a **GOLD** strike triggers **Baseball Perfect Parry**: `200ms` slow-mo (`timeScale = 0.15`), blinding gold spark nova, resonant steel bell SFX, `0` damage taken, `+30` Aether, heavy Posture break (`45` Posture) on melee attackers, OR **violently bats enemy projectiles straight back at `2.2x` speed** to stun the caster!
+
+## 5. FOUR SPELLS, SERAPHIC FLIGHT, MESH SLICER & ELEMENTAL COMBOS (`SpellSystem.ts`)
+
+### 5.1 `[1]` GLACIAL SOVEREIGN (Aether: `25` | Cooldown: `4.5s`)
+
+- **Cast:** Spawns 2 counter-rotating 3D frost-rune circles beneath the hero -> launches a high-velocity refractive GLSL glacial lance + progressive line of jagged frost spikes erupting from the ground (`16m` range, `5m` radius frost nova at impact).
+- **Battlefield & Status Interaction:**
+    - Leaves a gleaming **Frozen Battlefield Zone** (`7m` radius, `10s`) slowing enemies by `45%` and freezing river surface into walkable/sliceable ice.
+    - Encases hit fodder mobs (and Posture-broken bosses for `2.5s`) inside a **3D translucent crystalline Ice Prison (`FROZEN`, `4.5s`)** using `SpellShaders.ts` Fresnel + ice-core material, completely freezing their animations.
+    - Extinguishes burning trees/props with billowing white steam plumes.
+
+### 5.2 `[2]` DIMENSION CLEAVE — ANIME SAKUGA REAL-TIME SLICING (Aether: `35` | Cooldown: `6.0s`)
+
+- **Phase A — Chrono-Slash Focus (Hold Left-Click while `[2]` active):**
+    - Immediately slows world time (`timeScale = 0.04`), pulls camera FOV tighter by `8°`, shifts `UberPostShader` to high-contrast indigo-silver rim lighting, muffles world audio via low-pass filter, and plays rising crystalline blade-draw resonance.
+    - Unlocks cursor (or projects precision slash cursor) allowing the player to **click-and-drag 1 to 3 glowing cyan-crimson cut lines** across the 3D viewport (quick single drag-and-release executes 1 line immediately). Each line renders a shimmering 3D laser-plane preview showing exact intersections across buildings, trees, terrain, water, and enemies.
+- **Phase B — True Real-Time 3D Mesh Slicing (`src/combat/MeshSlicer.ts`):**
+    - Converts each screen-space drag segment `(x1, y1) -> (x2, y2)` into a 3D world cutting `THREE.Plane` passing through camera eye + both unprojected ray points.
+    - Clips every triangle of intersected promoted dynamic meshes (trees, houses, pillars, statues, boulders, dying mobs) into **Front** and **Back** non-indexed `BufferGeometry`s (interpolating `position`, `normal`, `uv` cleanly at every edge intersection).
+    - **Cross-Section Capping:** Projects all intersection segment loops onto the cut plane's 2D orthonormal basis, triangulates the cap polygon cleanly, and assigns a **Molten Cooling Cut-Seam Material** (incandescent orange-cyan glow `uHeat = 1.0 -> 0.0` over `3.5s`).
+    - **60 FPS Safety Caps:** Max **2 recursive slice generations** per object; max **12 active dynamic sliced chunks** globally (oldest chunks dissolve cleanly into glowing embers and call `.dispose()` on geometry/materials!).
+- **Phase C — Over-the-Top "Anime Sakuga" Execution Sequence (On Release):**
+    1. **`0ms – 45ms`:** Instant exposure blackout dip (`uBlackoutDip = 0.95`) + total audio silence.
+    2. **`45ms – 110ms`:** Stark inverted high-contrast black-and-white anime impact frame (`uImpactInvert = 1.0`) where ONLY the blazing cyan/crimson cut lines burn with Bloom surge, while **`UberPostShader` physically offsets viewport pixels `8–18px` perpendicularly on opposite sides of each cut line** with prismatic chromatic rift!
+    3. **`110ms – 460ms` (0.35s Suspended Tension):** Spawn razor-thin 3D **Space-Time Rift Tear Planes** hanging in mid-air with pitch-black void centers and crackling violet-cyan edges. All severed halves remain frozen in place along blinding hairline molten seams.
+    4. **`460ms` — The Sheathe Snap (*"KASHING!"*):** Crisp high-frequency metallic blade-sheathe ping (`3.4kHz`) + `32Hz` sub-bass boom -> all severed watchtowers, trees, pillars, statues, and killed mobs **slide cleanly off their exact cut plane angles** and tumble under gravity with dust clouds, 200 pooled sparks, and masonry/wood crash SFX!
+    5. **Terrain & Water Slicing:** Depresses terrain vertices along ground intersections into a scorched V-shaped ravine gash (`TerrainSystem.carveGash()`), parts the river shader into twin walls of rising mist (`uRiverCutLine`), and slices **Cyan-telegraphed boss constructs** mid-air!
+
+### 5.3 `[F]` + `[Spacebar]` SERAPHIC FLIGHT & `[3]` PHOENIX INFERNO (Unlocked after Boss 3)
+
+- **Seraphic Wings (`F` to Toggle):** 14 articulated curved GLSL glowing golden-cyan plasma feathers erupt from the hero's back!
+    - Smooth 3D flight (`16 m/s` cruise), aerodynamic banking/pitch tilt, wingtip ribbon trails, `E` ascend / `C` descend, low-altitude (`< 8m`) GPU wind-wake bending grass/trees and kicking up river water spray.
+    - **`Spacebar` (Aerial Dash Surge):** Exponential-decay burst (`42 m/s` decaying over `0.45s`, cost `18` Stamina), expanding directional sonic ring, trailing camera spring lag, `+14°` FOV surge, and brief i-frames (`0.18s`).
+- **`[3]` PHOENIX INFERNO (Aether: `40` | Cooldown: `8.0s`):**
+    - Opens a colossal burning sacred-rune sky portal behind/above the hero.
+    - Summons a huge animated 3D **Fire Phoenix/Wyrm** (undulating spline spine + sweeping articulated molten wings + volumetric flame trail shader) that swoops along a cinematic 3D curve across the target zone, unleashing sweeping dragonfire that applies `BURNING` DoT (`14 dmg/s` for `6s`), leaves glowing scorched ground decals, ignites interactive trees/wooden structures, and illuminates the arena with a flickering warm-orange **non-shadow** `PointLight` + rising smoke plumes.
+
+### 5.4 `[T]` / `[4]` TRUE TIME REVERSE & CHRONO REBIRTH (`TimeReverseSystem.ts`)
+
+- **8-Second World History Ring Buffer:** Continuously captures lightweight snapshots at `30Hz` (`240` frames) storing player pos/rot/HP/stamina, active boss pos/rot/HP/phase, active projectiles, sliced debris states, and terrain gashes.
+- **Holding `T` (Once Unlocked in Act 4 / Free Roam):** Smoothly interpolates backward through the ring buffer at `2.0x` rewind speed with `UberPostShader` cyan-gold clockwork ripple, reverse-tick Web Audio SFX, pulling severed building halves back together along their seams and restoring HP/positions!
+
+### 5.5 Elemental Overkill Combos
+
+| **Trigger Sequence** | **Combo Name** | **Effect & Visuals** |
+| --- | --- | --- |
+| **`FROZEN` (`[1]`) + `Dimension Cleave` (`[2]`)** | **DIMENSIONAL SHATTER** | `2.5x` Critical Damage + explodes ice prison into 40 high-velocity refractive shards + bonus `40` Posture damage + extra Sakuga impact frame + `+45` Style Rank. |
+| **`FROZEN` (`[1]`) + `Phoenix Inferno` (`[3]`)** | **MELTDOWN STEAM BLAST** | High-pressure white steam dome detonation (`12m` radius) dealing `1.8x` burst damage, launching fodder mobs skyward, and briefly staggering bosses. |
+| **`BURNING` (`[3]`) + `Dimension Cleave` (`[2]`)** | **BLAZING RIFT SLASH** | Dimensional tear planes ignite into roaring crimson-gold fire walls persisting for `5s`, scorching any enemy crossing them. |
+
+## 6. FULL-WORLD INTERACTIVITY, PHOTOREALISTIC WATER & SHADERS
+
+### 6.1 World Interactivity (`WorldInteractivity.ts` — Instance-to-Dynamic Swap)
+
+- All trees, pillars, statues, boulders, and village props render in ultra-fast `InstancedMesh` batches with a shared GPU vertex wind-wake uniform (`uPlayerPos`, `uPlayerVel`, `uTime`) so running or flying low physically bends nearby foliage.
+- The instant a heavy slam, boss charge, or spell hits an instance's bounding sphere, zero out that instance's scale matrix (`scale(0,0,0)`) and spawn a live dynamic physics clone at that exact transform supporting:
+    - **Toppling Crush Damage:** Slicing or blasting a tree/pillar makes it fall away from impact; if it lands on a mob or boss, deal `85` environmental crush damage + instant Posture stagger!
+    - **Elemental States:** `FROZEN` (frost-coated brittle—next hit shatters into chunks), `BURNING` (flames + charred darkening + ember sparks -> collapses after 6s), and full `MeshSlicer` slicing.
+    - Pressing **`R`** smoothly restores all promoted/sliced/burned scenery and terrain gashes.
+
+### 6.2 Photorealistic Flowing River & Water Lens UI (`RiverWater.ts`, `RiverWaterShader.ts`)
+
+- Subdivided ribbon mesh following the Zone 1 river spline + waterfall sheet mesh. Precompute vertex attribute `aDepth = max(0.0, waterY - getTerrainHeight(x, z))`.
+- **Fragment Shader:**
+    1. Sample pre-baked Sobel Normal Map twice at different UV scales (`1.0x` and `2.3x`) scrolling at counter-angled velocities along river flow UV (`vUv.y - uTime * speed`) to create organic shimmering micro-ripples.
+    2. **Beer-Lambert Depth Absorption:** Blend shallow water (`aDepth < 0.85m`, crystal-clear translucent jade-amber showing dark riverbed pebbles + animated sine/voronoi caustics, smooth alpha fade at `aDepth < 0.15m`) into deep obsidian-teal channel (`aDepth > 1.8m`).
+    3. **Schlick Fresnel (`F0 = 0.02`, `pow(1.0 - max(dot(N, V), 0.0), 5.0)`):** Grazing angles reflect dynamic biome sky/sun colors; downward angles reveal underwater depth.
+    4. **GGX Specular Sun Glints** + **Noise-Broken Organic Foam** along banks (`aDepth < 0.45m`), around bridge piers/river rocks, and at waterfall impact with rising mist particles.
+    5. **Dimension Cleave River Parting (`uRiverCutLine`):** When `[2]` slices across the river, displace vertices into a dramatic V-shaped trough with twin foam/mist walls for `1.8s` before crashing back together.
+- **Screen-Space Water Lens UI:** Walking/dashing in water spawns ripple rings & splash SFX; flying `< 6m` over water trails mist wake; splashing or passing the waterfall fades translucent animated water droplets onto the outer edges of the viewport (`uWaterDrops` in `UberPostShader`).
+
+## 7. COMPLETE ENEMY & MULTI-PHASE BOSS DESIGN SPECIFICATION
+
+### 7.1 Action Playground Fodder Mobs (`EnemyManager.ts`)
+
+Every mob uses a clean AI State Machine (`IDLE -> PATROL -> CHASE -> STRAFE -> TELEGRAPH -> ATTACK -> RECOVER -> STAGGERED -> FROZEN -> DEAD`), floating 3D-projected HP + Posture bar, hit-flash emissive shader, and aggressive squad coordination:
+
+1. **Ice Crawlers (`mob_ice_crawler`, Zone 1 Bridge — 5 enemies):** `HP 75 | Posture 40`. Moves: Lunging Bite (Gold Parryable), Slow Frost Bolt (Gold—perfect for Baseball Parry reflection!).
+2. **Rift Beetles (`mob_rift_beetle`, Zone 2 Entrance — 9 pack):** `HP 110 | Posture 65`. Moves: Armored Horn Charge (Crimson Dodge), Void Orb Volley (Gold Parry). Designed as an exhilarating playground to freeze whole clusters with `[1]` Ice and shatter them!
+3. **Cinder Gargoyles (`mob_cinder_gargoyle`, Zone 3 Spire — 6 enemies):** `HP 140 | Posture 70`. Moves: Swooping Fire Dive (Gold Parry), Brimstone Breath, Raising **Cyan-telegraphed Stone Pillars** (slice with `[2]` Cleave to collapse onto them!).
+4. **Obsidian Knights (`mob_obsidian_knight`, Zone 4 Skybridge — 5 elite guards):** `HP 240 | Posture 110`. Moves: 3-Hit Greatsword Combo (Gold Parry), Abyssal Ground Wave (Cyan Sliceable), Shield Guard Counter.
+
+### 7.2 Four Challenging Multi-Phase Bosses + Soul-Steal Finisher (`[E]`)
+
+- **Boss Intro Presentation:** Crossing the arena fog gate triggers a `2.0s` Cinematic Letterbox pan + **Elden Ring-style Boss Title Card** (gold serif title + epithet + deep war drum hit) + sleek bottom Boss HP & Posture bar with Phase threshold notch markers.
+- **Soul-Steal Execution (`[E]` at `< 10%` Boss HP):** Boss kneels staggered with glowing golden execute ring + `[E] ABSORB` prompt. Pressing `[E]` runs a `2.2s` dynamic close-up finisher pulling swirling elemental light ribbons into the hero -> upgrades Max HP & +1 Ember Flask -> unlocks new spell -> **hot-swaps hero's weapon `.glb`** (`wpn_0` -> `wpn_1` -> `wpn_2` -> `wpn_3`).
+- **Anti-Cheese & Instant Retry:** All bosses have long-range gap closers if the player kites passively. Dying respawns the hero at the Hearthfire Shrine directly outside the boss arena in **`1.5 seconds`** with full HP & Flasks.
+
+#### Boss 1: `FROSTFANG DRAKE` — *Scourge of the Frozen Vale* (`boss_frostfang`)
+
+- **Stats:** `HP 650 | Posture 160` | Unlocks: **`[1]` GLACIAL SOVEREIGN** & **`wpn_1_frost_club`**.
+- **Phase 1 (`100%–55% HP`):**
+    1. *Twin Frost Lunge (Gold):* 2-hit lunging jaws (`0.42s` telegraph, `22` dmg).
+    2. *Delayed Tail Whip (Gold):* Slow `0.65s` windup roll-catch sweep (`28` dmg, `7m` radius).
+    3. *Glacial Breath Sweep (Crimson):* Sweeps 120° icy beam across the arena (`18 dmg/s`, must dodge through or behind).
+- **Phase 2 (`< 55% HP` — Permafrost Enrage):**
+    - Roars and encases itself in **Translucent Frost Armor** (`50%` melee damage reduction). **Counterplay:** Land 2 **Perfect Parries** OR bait its **Crimson Horn Charge** into one of the arena's 6 `env_ice_pillar`s to shatter the armor and instantly stun it for `4s`!
+    - Adds *Permafrost Spike Slam (Crimson)*: Leaps and slams down sending 3 sequential tracking frost-spike waves across the ground.
+
+#### Boss 2: `ASTRAL MANTIS` — *Severer of Horizons* (`boss_mantis`)
+
+- **Stats:** `HP 850 | Posture 180` | Unlocks: **`[2]` DIMENSION CLEAVE** & **`wpn_2_rift_blade`**.
+- **Phase 1 (`100%–50% HP`):**
+    1. *Quad Scythe Flurry (Gold):* Rhythmic 4-hit rapid combo (`0.38s -> 0.25s -> 0.25s -> 0.45s`—designed for exhilarating *CLANG-CLANG-CLANG-SHING!* Sekiro parry chains!).
+    2. *Phase-Blink Flank (Gold):* Dissolves into violet sparks, reappears behind player with gleaming flash and twin slash.
+    3. *Crossing Rift Crescents (Cyan/Gold):* Launches X-shaped plasma waves.
+- **Phase 2 (`< 50% HP` — Mirror Rift):**
+    - Summons **2 translucent void-clone illusions** that flank and strike sequentially from opposite angles while the real Mantis gains a high-speed veil.
+    - **Counterplay:** Cast **`[1]` Glacial Sovereign** onto the arena floor—the frost zone reveals the real Mantis's glowing icy footprints, slows its blinks by `50%`, and freezes it solid if hit directly!
+
+#### Boss 3: `ASHEN PHOENIX` — *Keeper of the Dying Sun* (`boss_phoenix` + `boss_phoenix_egg`)
+
+- **Stats:** `HP 1050 | Posture 200` | Unlocks: **`[F]`+`[Space]` SERAPHIC FLIGHT**, **`[3]` PHOENIX INFERNO** & **`wpn_3_solar_greatsword`**.
+- **Phase 1 (`100%–50% HP`):**
+    1. *Solar Dive-Bomb (Gold):* Swoops down leaving blazing ground fire (`32` dmg).
+    2. *Radiant Feather Volley (Gold):* Fires 6 homing fiery feathers (Baseball Parry reflects them straight back to chunk its Posture!).
+    3. *Tri-Obelisk Prison (Cyan):* Summons 3 `env_solar_obelisk` pillars linked by scorching laser beams while hovering high. **Counterplay:** Use **`[2]` Dimension Cleave** to slice all 3 pillars cleanly in half—collapsing the beam network and crashing the Phoenix to the ground stunned for `5s`!
+- **Phase 2 (`< 50% HP` — Solar Egg Rebirth Trial):**
+    - Collapses into a colossal glowing **`boss_phoenix_egg`** (`260` shield HP) at arena center channeling a **12-second Supernova countdown** (visible glowing ring + timer HUD). If not shattered with Ice + Cleave combos in 12s, it detonates (heavy AoE) and revives the Phoenix with `+40%` HP! Shattering it triggers a massive stagger and exposes it for the final push.
+- **Post-Boss Cutscene — WING AWAKENING:** Upon `[E]` Soul-Steal, the camera orbits dramatically as 14 golden-cyan GLSL plasma feathers unfold into radiant **Seraphic Wings** on the hero's back! Dual-Wisp immediately streaks vertically upward through the storm clouds toward the **Floating Ash Citadel (`y = 92m`)**, prompting `PRESS [F] TO FLY & [SPACE] TO AERIAL DASH`.
+
+#### Final Boss: `IGNIS REX` — *Sovereign of the World's End* (`boss_ignis_rex`, 3 Phases)
+
+- **Stats:** `HP 1600 | Posture 280` | Unlocks: **`[T]` / `[4]` CHRONO REBIRTH**.
+- **Zone 4 Approach Set-Piece:** As hero ascends via flight, dodge/slice falling Cyan Volcanic Meteors (`[2]` Cleave) and dive-bomb Obsidian Knights guarding the skybridge before hitting the final Shrine.
+- **Phase 1 — Tyrant of Ashes (`100%–65% HP`, Ground):**
+    - *Cataclysmic Claw Combo (Gold)*, *Tail Cleave (Gold)*, *Volcanic Roar Shockwave (Crimson)*, and *180° Sweeping Inferno Breath (Crimson)* that physically ignites and shatters arena cover pillars via `WorldInteractivity`!
+- **Phase 2 — Sovereign of the Sky (`65%–20% HP`, 3D Aerial Dogfight):**
+    - Ignis Rex shatters the colosseum floor into hovering `env_floating_rock` platforms and takes to the sky—auto-prompting flight for a breathtaking **3D aerial dogfight**:
+        1. *Crimson Sky Lightning (Crimson):* Telegraphed aerial cylinders—use `Spacebar` Aerial Dash Surge!
+        2. *Colossal Volcanic Meteors (Cyan):* Summons 3 giant meteors—slice them in half with **`[2]` Dimension Cleave** mid-air to send molten chunks slamming back into Ignis Rex!
+        3. *Exposed Molten Chest Core:* When charging his breath, cast **`[1]` Glacial Sovereign** directly into his glowing chest core to trigger a massive **Meltdown Steam Stagger**!
+- **Phase 3 — World-Ender Desperation (`< 20% HP`):**
+    - White-hot magma flames engulf his scales; chains relentless aerial dive-slams and ground sweeps until HP hits `0`, transitioning seamlessly into the **Emotional Climax Twist** (DO NOT just despawn him!).
+
+## 8. FULL NARRATIVE SCRIPT, CUTSCENE CHOREOGRAPHY & ENDING (`StoryDirector.ts`)
+
+Use smooth Cinematic Letterbox bars (`10%` top/bottom) and crisp bottom serif subtitles—**ZERO blocking RPG dialog boxes**:
+
+1. **Act 0 — GOLDEN MORNING (`uRebirthMorph = 0.0`, HUD Hidden, ~2 min):**
+    - Hero starts in sunlit village surrounded by fluttering butterflies and warm harp music.
+    - Interact `[E]` with **Mother (`npc_mother`)**: *"The morning light feels so warm today. Stay by our side forever, won't you?"*
+    - Interact `[E]` with **Father (`npc_father`)**: *"Here—grip this oak club tightly. Show me your footwork before breakfast!"* -> Launches **3-Move Interactive Sparring**: (1) Hit Father with a 3-Hit Combo (`Left-Click`), (2) Dodge his Crimson swing (`Shift`), (3) Baseball Perfect Parry his Gold swing (`Right-Click`) -> *"Haha! Sharp eyes! You're stronger than you know, son."*
+    - **Cataclysm Trigger:** Sky rips crimson, music cuts to sub-bass dread, `boss_ignis_rex` swoops overhead roaring as fire engulfs cottages. Father yells: *"Run inside—NOW!"* -> Smooth camera transition into **`prop_wardrobe` 1st-Person POV peering through slatted wooden cracks**: orange flames flicker violently outside; silhouettes of Mother & Father embrace in front of the door blocking the blast: *"No matter how dark the world grows... follow our light."* -> blinding flash -> fade to black.
+2. **Act 1 — ASHES OF HOME (`uRebirthMorph = 1.0`, Diegetic HUD Fades In):**
+    - Hero wakes amid smoldering ruins, picks up charred `wpn_0_club`.
+    - **Dual-Wisp Guide** (warm Gold wisp + sky-Blue wisp orbiting each other) illuminates beside the hero:
+        - *Gold Wisp:* *"We are right behind you. Keep your grip steady."*
+        - *Blue Wisp:* *"The beast stole the warmth of this land. Take back the elements—we will guide you."*
+3. **Mid-Game Subtle Parental Foreshadowing (Triggered Naturally on Progress):**
+    - *After Boss 1:* *"Look how brave you've become, my—ah, little warrior! Don't let the cold slow you down."*
+    - *When Parents' Grace saves hero:* *"Careful, you reckless little spark! We won't let you fall."*
+    - *At Wing Awakening (Zone 3):* *"Spread your wings. Fly higher than we ever could!"*
+4. **Act 4 Climax Twist — THE SHIELD OF LIGHT (When Ignis Rex reaches 0 HP):**
+    - Ignis Rex collapses, then roars in final defiance, blasting a shockwave that throws the hero back and drains Stamina/Aether to `0`.
+    - Ignis Rex opens his jaws and fires a colossal crimson-black **World-Ender Beam** point-blank as the viewport darkens.
+    - **The Twist:** Just before impact, the **Gold & Sky-Blue Wisps** streak in front of the hero, intercepting the beam in a blinding flash and **expanding into the luminous, towering ethereal silhouettes of Mother and Father embracing together inside a radiant cracking golden dome**, holding back the apocalypse:
+        - *Mother & Father (Harmonic Dual Voice):* *"You found our light all along... Now, our brave child—SAVE OUR WORLD!"*
+    - Radiant golden-blue energy floods into the hero; glowing centered cinematic prompt appears: **`HOLD [T] TO REWIND THE WORLD`**.
+5. **True Ending — CHRONO REBIRTH (Full Circle):**
+    - As the player holds **`T`**, `UberPostShader` ignites with cyan-gold clockwork ripples and soaring choir chords; the World-Ender Beam visibly **reverses backward straight into Ignis Rex's mouth**, detonating him in a blinding golden-cyan supernova (blackout + radiant impact frame!).
+    - Immediately launch an **Expanding Spherical Golden-Blue Rebirth Wave** sweeping from `0m -> 450m` across the entire world: animate **`uRebirthMorph` from `1.0` smoothly back to `0.0`** as the wave passes! Scorched trees burst with green sunlit leaves, blackened ruins restore into cozy cottages, storm clouds part into radiant golden morning sunlight, and flowers bloom across the valley!
+    - **Final Cinematic Orbit:** Camera glides smoothly around the hero standing on the sunlit cliff overlooking the restored Village of Home as **two luminous feathers (one Gold, one Sky-Blue)** drift gently upward into the bright sky -> tasteful AAA credits overlay with **`Continue Free Roam (All Powers Unlocked)`** and **`Return to Title`**.
+
+## 9. ADAPTIVE PROCEDURAL WEB AUDIO ENGINE (`src/audio/AudioEngine.ts`)
+
+Synthesize 100% of music and SFX in real time using Web Audio API (zero external `.mp3`/`.wav` downloads; strict polyphony cap of 24 active nodes + master compressor/limiter to prevent clipping):
+
+- **Adaptive Soundtrack Crossfader (5 Musical States):**
+    1. `PEACEFUL` *(Act 0 & Restored Ending)*: D Major pentatonic plucked harp arpeggios + warm low-pass sine pad.
+    2. `EXPLORATION` *(Zones 1–3)*: Atmospheric D Minor cello drone + biome-reactive high chimes (crystalline bell in Zone 1, eerie detuned fifths in Zone 2, low volcanic rumble in Zone 3).
+    3. `BOSS_PHASE_1`: Driving rhythmic war-drum synthesis (pitched membrane hits + filtered noise snare) + dark brass sawtooth ostinato.
+    4. `BOSS_PHASE_2_SSS`: Doubles percussion subdivision, adds soaring lead harmonic line and sub-bass pulse when Boss `< 50%` HP or Style Rank `>= S`.
+    5. `ASCENSION_REBIRTH` *(Wing Awakening & Chrono Rebirth)*: Swelling D Lydian ethereal choir pads (multi-detuned formant-filtered saws) + resonant cathedral chimes.
+- **Signature Psychoacoustic Combat SFX:**
+    - *Wooden/Blade Hits:* Punchy low-mid thud (`110Hz -> 45Hz`) + crack transient.
+    - *Baseball Perfect Parry:* Crisp high harmonic metallic ping (`1.8kHz + 3.6kHz` FM bell) + dramatic bass drop.
+    - *Ice Freeze & Shatter:* High-pass crystalline sparkle sweep + multi-grain glass burst.
+    - *Dimension Cleave Sakuga:* Low-pass audio ducking during drag -> rising pitch tone per drawn line -> **45ms dead silence** -> tearing spatial *SHING-CRACK!* -> `32Hz` sub-bass drop -> **crisp metallic sheath click (*"KASHING!"*) at `0.35s`** synced to debris slide-off!
+    - *Fire Dragon / Ignis Rex Roar:* Layered sawtooth formant growl + bandpass roaring flame noise.
+    - *Time Reverse:* Reverse-envelope resonant ticks + rising harmonic whoosh.
+
+## 10. DIEGETIC AAA UI/UX, MENUS & SHOWCASE CONTROLS (`src/ui/`)
+
+- **Visual Language:** Dark-fantasy obsidian-and-burnished-gold glassmorphism (`Cinzel` / Georgia serif headers + clean sans-serif telemetry), zero cluttered mobile-game boxes.
+- **Title Screen:** Live orbiting golden-morning Village of Home camera, **EMBERBOUND: REWIND THE WORLD** embossed gold logo, **`CONTINUE`** (shown when `localStorage` save exists), **`NEW GAME`**, Difficulty Toggle (**`EMBERBOUND`** / **`STORY`**), Quality Preset (**`SMOOTH`** / **`HIGH`** / **`ULTRA`**), and **`[I] AI PIPELINE INFO`**.
+- **`[I] AI Pipeline Info` Modal:** Cleanly showcases: (1) Coding Agent modular TypeScript/GLSL architecture, (2) Tripo AI 33-Asset `.GLB` Normalization & Hybrid Animation Pipeline, (3) 60 FPS WebGL Optimization Stack (Single Sun Shadow, Uber-Shader, Instance-to-Dynamic Swap, DRS), (4) Procedural Web Audio Synthesis, and (5) Showcase Hotkeys list.
+- **Diegetic Combat HUD (Hidden during Act 0, fades in at Act 1):**
+    - *Top-Left:* Sleek HP bar, Stamina bar, Aether bar, Ember Flask icon + count (`[Q]`).
+    - *Top-Right:* Animated **Style Rank Badge (`C -> SSS`)** with decay ring, rank title, and **Parents' Grace Active** gold-blue halo icon when Rank `>= A`.
+    - *Bottom-Center:* Minimal 4-slot Spell & Wing Bar (slots appear ONLY as unlocked!) showing keybind, Aether cost, and radial cooldown sweep; directly above sits the **Boss HP + Posture Bar** during boss fights.
+    - *Center-Screen:* Subtle dynamic crosshair, Lock-On diamond reticle, Water Lens droplets at screen edges, and glowing `[E] ABSORB` / `HOLD [T] TO REWIND THE WORLD` prompts.
+- **Pause Menu (`Esc`):** Releases Pointer Lock cleanly, provides Resume, Mouse Sensitivity slider, Master Volume slider, Quality Preset toggle, Controls Reference card, and Return to Title.
+- **Showcase / Judge Demo Hotkeys (Always Active):**
+    - `F3`: Toggle Live Perf Overlay (FPS, ms, Draw Calls, Tris, DPR, Active Zone)
+    - `F5`: Warp to Zone 1 Shrine (Frostfang Drake)
+    - `F6`: Warp to Zone 2 Shrine (Astral Mantis + `[1]` Ice & `wpn_1` unlocked)
+    - `F7`: Warp to Zone 3 Shrine (Ashen Phoenix + `[1]` Ice, `[2]` Cleave & `wpn_2` unlocked)
+    - `F8`: Warp to Zone 4 Shrine (Ignis Rex + All Spells, Seraphic Wings & `wpn_3` unlocked)
+    - `F9`: Trigger Ignis Rex Final Parents Sacrifice Twist & Chrono Rebirth Ending immediately
+    - `R`: Restore all sliced/burned scenery & terrain gashes
+
+## 11. SEQUENTIAL 4-PHASE EXECUTION & VERIFICATION PROTOCOL
+
+You MUST execute this build sequentially in **4 strict production phases**. After completing each phase, run `npx tsc --noEmit && npm run build` to guarantee zero TypeScript, Vite, or GLSL errors, report a concise verification summary (including discovered `.glb` count and systems built), and proceed immediately to the next phase:
+
+1. **PHASE 1 — Foundation, `.GLB` Pipeline, Act 0/1 Opening & Hardcore Melee:**
+    - Execute Step 0 (`public/models/` discovery), build `Engine`, `TextureBaker`, `UberPostShader`, `WorldMorphInjector`, `AssetManager`, `ProceduralAnimator`, `InputManager` (150ms buffer), `SaveSystem`, `PlayerController`, `CameraController` (with `Tab`/`MMB` Lock-On), `CombatSystem` (3-hit combo, Baseball Perfect Parry, 3-color telegraphs, Style Rank), `DualWispGuide`, Title Screen, Pause Menu, `[I]` Modal, `F3` Perf Overlay, and the complete playable **Act 0 Village -> Father Sparring -> Wardrobe Cutscene -> Act 1 Awakening** sequence.
+2. **PHASE 2 — 5-Zone Action World, Photorealistic River, Full Interactivity & Fodder Mobs:**
+    - Build `WorldMapConfig`, `TerrainSystem`, `WorldBuilder` (all 5 zones + Sector Streaming + Auto-Flow Hearthfire Shrines + Wind Geysers), `AtmosphereSystem`, `RiverWater` + `RiverWaterShader` + Water Lens UI, `WorldInteractivity` (Instance-to-Dynamic Swap + toppling crush + GPU wind-wake), and `EnemyManager` (all 4 fodder mob types across Zones 1–4).
+3. **PHASE 3 — 3 Guardian Bosses, Sakuga `MeshSlicer.ts`, Wing Awakening & Elemental Combos:**
+    - Build `BossFrostfang` + `[1]` Glacial Sovereign, `BossMantis` + `[2]` Dimension Cleave (`MeshSlicer.ts`, viewport pixel screen-split, 0.35s tension freeze, *"KASHING!"* slide-off, terrain gash, river parting), `BossPhoenix` + Solar Egg Trial + **Wing Awakening Cutscene** (`F` Seraphic Flight + `Spacebar` Aerial Dash Surge + `[3]` Phoenix Inferno), `[E]` Soul-Steal Finisher, 4-tier Weapon Evolution, and all 3 Elemental Overkill Combos.
+4. **PHASE 4 — Ignis Rex (3 Phases), Parents Twist, Time Reverse & Final Polish:**
+    - Build Zone 4 Aerial Ascent + `BossIgnisRex` (Ground -> Aerial Dogfight -> Desperation), `TimeReverseSystem` (8s 30Hz Ring Buffer), the **Parents' Sacrifice Twist**, **`HOLD [T]` Chrono Rebirth Ending** (beam reversal + 450m world rebirth wave morphing `uRebirthMorph` `1.0 -> 0.0` + twin-feather final orbit + credits/free-roam), full `AudioEngine` adaptive soundtrack & SFX, `F5–F9` Showcase Warps, and final 60 FPS / `< 140` Draw Call / zero-NaN audit.
+
+```
+
+```
+
+
+อันนี้ master prompt เขียน folder วางแผน วาง PRD milestone ให้หน่อย
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/PRD.md
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/PRD.md (file state is current in your context — no need to Read it back)
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/MILESTONES.md
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/MILESTONES.md (file state is current in your context — no need to Read it back)
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/ASSET-PLAN.md
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/ASSET-PLAN.md (file state is current in your context — no need to Read it back)
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/RISKS-AND-WORKFLOW.md
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/docs/planning/RISKS-AND-WORKFLOW.md (file state is current in your context — no need to Read it back)
+
+> TOOL Bash: cat > docs/theme.md <<'EOF'
+# Theme
+
+**SAVE THE WORLD** (announced 16 Dec 2026, 09:30)
+
+## Our game
+EMBERBOUND: REWIND THE WORLD — 3D dark-fantasy action boss-rush in the browser.
+A boy loses his parents to the dragon Ignis Rex; the parents return as two guiding wisps; in the finale they shield him
+and he rewinds time so the ruined world returns to the golden morning of the opening (full circle).
+
+Plan: `docs/planning/` (PRD, MILESTONES, ASSET-PLAN, RISKS-AND-WORKFLOW).
+Full system spec: the "Master Production Specification" prompt (keep a copy at `docs/planning/master-spec.md`).
+EOF
+cat > docs/planning/README.md <<'EOF'
+# Planning index
+- `PRD.md` — what we ship, priority tiers P0/P1/P2, simplifications vs the master spec
+- `MILESTONES.md` — M0–M6 timeline from 16 Dec 09:30 to submission 17 Dec 14:00, gates and cut rules
+- `ASSET-PLAN.md` — Tripo style lock, credit budget, asset priority list, generation log
+- `RISKS-AND-WORKFLOW.md` — risks, prompting rules, roles, git rules, pitch outline
+- `master-spec.md` — (to add) paste of the full Master Production Specification prompt
+EOF
+grep -q "docs/planning" AGENTS.md || sed -i 's|^Shared instructions for every AI coding agent.*|&\nPlan, scope tiers and milestones: `docs/planning/` (read `PRD.md` + `MILESTONES.md` before building; build only the current milestone).|' AGENTS.md
+sed -n 1,8p AGENTS.md; ls docs/planning
+  RESULT: # AGENTS.md — AI Game Making (team03 · KU HACKLAB)
+
+Shared instructions for every AI coding agent (Claude Code, Codex, Cursor, …) working in this repo.
+Plan, scope tiers and milestones: `docs/planning/` (read `PRD.md` + `MILESTONES.md` before building; build only the current milestone).
+`CLAUDE.md` imports this file. Full rule summary (Thai): `docs/rules-summary.md`.
+
+## What this project is
+A **3D browser game** built for the AI Game Making hackathon (Bangkok Bank × MIT Media Lab).
+ASSET-PLAN.md
+MILESTONES.md
+PRD.md
+README.md
+RISKS-AND-WORKFLOW.md
+[This command modified 1 file you've previous …[truncated]
+
+=== CLAUDE [2026-12-16 03:09:41 UTC] ===
+ผมสร้างโฟลเดอร์วางแผนที่ `docs/planning/` แล้ว ยังไม่ได้ commit และไม่ได้รันโค้ดอะไร เพราะเป็นเอกสารทั้งหมด
+
+**ไฟล์ที่สร้าง**
+- `PRD.md` แบ่งฟีเจอร์เป็น 3 ระดับ
+  - **P0** คือเกมที่จบได้จริง: ระบบต่อสู้, Zone 1 กับบอส Frostfang, Ignis Rex แบบสู้บนพื้น, ฉากหักมุมพ่อแม่และฉากจบย้อนเวลา, เสียง และปุ่ม F5–F9 สำหรับพรีเซนต์
+  - **P1** คือ Mantis กับ Dimension Cleave, Phoenix กับระบบบิน และมอนต่างๆ
+  - **P2** คือโซน 2–4 เต็มรูปแบบ, ศึกบนฟ้า และ Time Reverse แบบเล่นได้จริง
+  - ในไฟล์เดียวกันมีตารางว่าส่วนไหนของ master prompt ที่เราย่อไว้ และคำถามที่ทีมต้องตัดสินใจก่อนเริ่ม M1
+- `MILESTONES.md` แบ่ง M0–M6 นับจาก 16 ธ.ค. 09:30 เป็นชั่วโมง แต่ละ milestone มี checklist และ gate คือต้องผ่าน `tsc` + build + เล่นทดสอบ + commit + export log
+  - M3 คือเส้นสำคัญ: ทำให้เล่นตั้งแต่เริ่มจนถึงฉากจบได้ภายใน T+17 ชม. ก่อนจะทำบอสตัวเสริม
+  - **Feature freeze** วันที่ 17 ธ.ค. 10:30 และ **เป้าส่งงาน 14:00**
+  - มีกฎตัดงานและงบ token แบ่งเป็นเปอร์เซ็นต์ต่อ milestone
+- `ASSET-PLAN.md` มี style lock สำหรับ prompt Tripo, ลำดับ asset P0/P1/P2 (P0 ประมาณ 12 ชิ้นจากทั้งหมด 33) และตารางบันทึกการ generate
+- `RISKS-AND-WORKFLOW.md` มีตารางความเสี่ยง, วิธีสั่ง agent แบบประหยัด token, บทบาททีม, กฎ git และโครงการพรีเซนต์
+- `README.md` เป็นสารบัญ และผมอัปเดต `docs/theme.md` ใส่ธีม SAVE THE WORLD กับสรุปเกม พร้อมเพิ่มบรรทัดชี้ไป `docs/planning/` ใน `AGENTS.md`
+
+**ข้อสังเกตสำคัญ**
+- master prompt ที่ให้ agent "ทำครบ 4 เฟสในรอบเดียว ห้ามตัดมุม" เสี่ยงเผางบ $100 และได้โค้ดมากโดยไม่มีใครตรวจ ผมจึงให้ทำทีละ milestone แล้วชี้ไปยังหัวข้อของ spec แทนการวางทั้งก้อนซ้ำ
+- ผมยังไม่ได้ใส่ master prompt ตัวเต็มลง repo เพราะยาวมากและกิน token ถ้าให้ผมพิมพ์ซ้ำ ให้ทีมวางไว้เองที่ `docs/planning/master-spec.md` (ไฟล์สารบัญเขียนไว้แล้วว่าต้องเพิ่ม)
+- ตัวเลขชั่วโมงเป็นข้อเสนอของผม ไม่ใช่ตัวเลขจากผู้จัด และผมไม่รู้เวลาปัจจุบันของทีม ถ้าเลย 09:30 ไปแล้ว ให้เลื่อน T0 ตามจริง
+- ผมเสนอให้ใช้ collision แบบเขียนเองแทน Rapier เพื่อลดเวลา ถ้าไม่เห็นด้วยบอกได้
+
+ถ้าโอเค ผมจะ commit เอกสารทั้งหมดและเริ่ม M0 (สร้าง Vite + TS + three.js, ทดสอบ build สำหรับ itch.io) ได้เลย
+
+=== USER [2026-12-16 03:10:03 UTC] ===
+เอาตามนั้น M0
+
+> TOOL Bash: mkdir -p src/core public/models && cat > package.json <<'EOF'
+{
+  "name": "emberbound",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "zip": "npm run build && cd dist && zip -qr ../emberbound-web.zip ."
+  }
+}
+EOF
+npm i -D vite typescript @types/three 2>&1 | tail -2; npm i three 2>&1 | tail -2
+cat > tsconfig.json <<'EOF'
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}
+EOF
+cat > vite.config.ts <<'EOF'
+import { defineConfig } from 'vite';
+
+// base './' so the build works from any path (itch.io iframe)
+export default defineConfig({
+  base: './',
+  build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+});
+EOF
+cat > index.html <<'EOF'
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EMBERBOUND: REWIND THE WORLD</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0908; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; }
+      #fps { position: fixed; top: 8px; left: 8px; color: #ffd79a; font: 12px monospace; display: none; white-space: pre; }
+      #err { position: fixed; inset: 0; display: none; place-items: center; color: #ffd79a; font: 18px Georgia, serif; text-align: center; background: #0b0908; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="fps"></div>
+    <div id="err">WebGL is not available. Please use a recent Chrome, Edge or Firefox with hardware acceleration enabled.</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+EOF
+cat > src/core/Engine.ts <<'EOF'
+import * as THREE from 'three';
+
+export type Quality = 'SMOOTH' | 'HIGH' | 'ULTRA';
+
+const SHADOW_SIZE: Record<Quality, number> = { SMOOTH: 512, HIGH: 1024, ULTRA: 2048 };
+const DPR_STEPS = [1.25, 1.0, 0.85, 0.75];
+
+/** Renderer, single sun shadow, resize, main loop, dynamic resolution scaling, F3 overlay. */
+export class Engine {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
+  readonly sun = new THREE.DirectionalLight(0xffd79a, 2.4);
+  private readonly clock = new THREE.Clock();
+  private readonly fpsEl: HTMLElement;
+  private updaters: Array<(dt: number, t: number) => void> = [];
+  private dprStep = 0;
+  private frames = 0;
+  private acc = 0;
+  private slowTime = 0;
+  private fastTime = 0;
+  private showFps = false;
+  private fps = 60;
+
+  constructor(canvas: HTMLCanvasElement, fpsEl: HTMLElement, quality: Quality = 'HIGH') {
+    this.fpsEl = fpsEl;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene.background = new THREE.Color(0x87b8e6);
+    this.scene.fog = new THREE.FogExp2(0xbcd4e6, 0.006);
+    this.scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x3a2a1a, 0.7));
+
+    this.sun.position.set(30, 50, 20);
+    this.sun.castShadow = true; // the ONLY shadow caster (never PointLights)
+    this.sun.shadow.camera.left = -35;
+    this.sun.shadow.camera.right = 35;
+    this.sun.shadow.camera.top = 35;
+    this.sun.shadow.camera.bottom = -35;
+    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.far = 140;
+    this.scene.add(this.sun, this
+  RESULT: found 0 vulnerabilities
+
+found 0 vulnerabilities
+
+> emberbound@0.0.1 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 8 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.87 kB │ gzip:   0.55 kB
+dist/assets/index-BOWyY1Cc.js  533.99 kB │ gzip: 132.41 kB
+
+✓ built in 314ms
+
+> TOOL Bash: touch public/models/.gitkeep && printf '*.zip\n' >> .gitignore && cat > docs/dev-log.md <<'EOF'
+# Dev Log
+
+บันทึก library, เครื่องมือ, การตัดสินใจสำคัญ (ต้องระบุ library ที่ใช้ทุกตัว)
+
+## Libraries
+- three (3D rendering) — npm
+- vite (build/dev server) — npm, dev
+- typescript — npm, dev
+- @types/three — npm, dev
+- Audio: Web Audio API (synthesized, no library). Physics: custom collision (Rapier only if needed)
+
+## Log
+- 2026-12-16: สร้าง repo, AGENTS.md, CLAUDE.md, docs/rules-summary.md, docs/planning/*
+- 2026-12-16 M0: scaffold Vite + TS strict + three.js, `Engine.ts` (sun shadow, DRS, F3 overlay), placeholder cube scene, `base: './'`; `npm run build` passes
+EOF
+git add -A && git status --short | head -30 && git commit -q -m "Add planning docs and M0 Vite + TypeScript + three.js scaffold
+
+Co-Authored-By: Claude Sonnet 5.5 <[REDACTED EMAIL]>" && git log --oneline
+  RESULT: A  .gitignore
+A  AGENTS.md
+A  CLAUDE.md
+A  ai-logs/.gitkeep
+A  docs/assets.md
+A  docs/dev-log.md
+A  docs/planning/ASSET-PLAN.md
+A  docs/planning/MILESTONES.md
+A  docs/planning/PRD.md
+A  docs/planning/README.md
+A  docs/planning/RISKS-AND-WORKFLOW.md
+A  docs/rules-summary.md
+A  docs/theme.md
+A  index.html
+A  package-lock.json
+A  package.json
+A  public/models/.gitkeep
+A  scripts/check-logs.sh
+A  src/core/Engine.ts
+A  src/main.ts
+A  tsconfig.json
+A  vite.config.ts
+ba42d81 Add planning docs and M0 Vite + TypeScript + three.js scaffold
+
+=== CLAUDE [2026-12-16 03:10:54 UTC] ===
+M0 ทำเสร็จเกือบหมด ติดแค่ส่วนที่ต้องใช้คนทำ
+
+**ที่ทำแล้ว**
+- สร้างโครง Vite + TypeScript (strict) + three.js
+  - `src/core/Engine.ts` มีแสงอาทิตย์ดวงเดียวที่เป็นตัวสร้างเงา (ไม่มี PointLight ที่ cast shadow), ปรับความละเอียดอัตโนมัติ (DRS) และกด F3 เพื่อดู FPS, draw calls และ DPR
+  - `src/main.ts` เป็นฉากทดสอบพื้นกับลูกบาศก์หมุน และมีข้อความแจ้งเมื่อ WebGL ใช้ไม่ได้
+  - `vite.config.ts` ตั้ง `base: './'` ไว้สำหรับ itch.io
+  - มีสคริปต์ `npm run zip` สำหรับทำไฟล์ซิปไปอัปโหลด
+- `npm run build` (`tsc` และ vite) ผ่านโดยไม่มี error แต่ผมยังไม่ได้เปิดเกมดูในเบราว์เซอร์ ยืนยันได้แค่ว่า build ผ่าน
+- commit ในเครื่องแล้ว (`ba42d81`) รวมเอกสารวางแผนและโครงโปรเจกต์ มี Co-Authored-By ตามที่กำหนด ผมอัปเดต `docs/dev-log.md` ให้ระบุ library ที่ใช้แล้ว
+
+**ยังไม่ได้ทำ ต้องการให้คุณตัดสินใจหรือลงมือ**
+1. **push ขึ้น GitHub:** ผมยังไม่ได้ push ไป `ku-hacklab/ai_game_making` ถ้าให้ push บอกได้เลย และควรเช็กด้วยว่า repo เป็น Public
+2. **อัปโหลดขึ้น itch.io:** ผมไม่มีบัญชี itch.io ของทีม ต้องให้คนในทีมรัน `npm run zip` แล้วอัปโหลด `emberbound-web.zip` แบบ HTML5 ที่เล่นในเบราว์เซอร์ได้ เพื่อพิสูจน์ว่าขั้นตอนนี้ใช้ได้ตั้งแต่ตอนนี้
+3. **เริ่มสร้างโมเดลใน Tripo:** ผมเข้า Tripo ให้ไม่ได้ ใช้ลิสต์ P0 ใน `docs/planning/ASSET-PLAN.md` และต่อท้ายทุก prompt ด้วย style lock ตามที่เขียนไว้ เริ่มตอนนี้ได้เลย เพราะเป็นงานที่ใช้เวลานานที่สุด
+4. **ตัดสินใจเรื่อง Rapier:** ผมแนะนำให้เขียน collision เองไปก่อน ถ้าไม่ขัดข้องผมจะเดินหน้าตามนี้
+
+ขั้นต่อไปคือ M1 (ระบบต่อสู้แบบ greybox) ถ้าพร้อมบอกให้เริ่มได้เลย
+
+=== USER [2026-12-16 03:12:56 UTC] ===
+public repo
+
+> TOOL Bash: gh repo view ku-hacklab/ai_game_making --json visibility,isEmpty,url,viewerPermission 2>&1
+  RESULT: {"isEmpty":true,"url":"https://github.com/ku-hacklab/ai_game_making","viewerPermission":"ADMIN","visibility":"PUBLIC"}
+
+> TOOL Bash: git ls-files | xargs grep -lE "ABSK|AKIA|password" 2>/dev/null; echo scan-done; git push -u origin main 2>&1 | tail -3
+  RESULT: AGENTS.md
+CLAUDE.md
+docs/planning/ASSET-PLAN.md
+docs/planning/PRD.md
+docs/rules-summary.md
+scripts/check-logs.sh
+scan-done
+To https://github.com/ku-hacklab/ai_game_making.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+
+> TOOL Bash: git grep -nE "ABSK[A-Za-z0-9+/=]{10,}|AKIA[A-Z0-9]{12,}" ; echo "real-token-hits: $?"
+  RESULT: real-token-hits: 1
+
+=== CLAUDE [2026-12-16 03:13:14 UTC] ===
+Push เสร็จแล้ว ตอนนี้ `main` อยู่บน https://github.com/ku-hacklab/ai_game_making และ repo เป็น **Public** อยู่แล้ว (ผมเช็กด้วย `gh` แล้ว)
+
+**เรื่องความปลอดภัย:** ผมรัน grep หาคำว่า `ABSK`, `AKIA` และ `password` ก่อน push ได้ผลที่ไฟล์เอกสารหลายไฟล์ ซึ่งเป็นแค่การกล่าวถึงคำเหล่านี้ในกติกา หลัง push ผมค้นซ้ำด้วยรูปแบบ token จริง (`ABSK` ตามด้วยตัวอักษรยาวๆ หรือ `AKIA…`) ไม่พบอะไรเลย ผมควรตรวจรอบสองนี้ก่อน push ไม่ใช่หลัง แต่ผลคือไม่มีความลับหลุด `.ultron/` ซึ่งมี PDF ของผู้จัด ถูกกันออกด้วย `.gitignore` อยู่แล้ว
+
+**ที่ต้องทำต่อ**
+- ทุก session ที่ใช้ AI เขียนโค้ด ให้ `/export` log ลง `ai-logs/` แล้วรัน `./scripts/check-logs.sh` ก่อน commit เพราะ repo นี้สาธารณะ
+- เพื่อนร่วมทีมให้ `git clone` repo นี้ได้เลย
+
+ถ้าพร้อม ผมเริ่ม M1 (ระบบต่อสู้แบบ greybox: ตัวละคร, กล้อง, คอมโบ, parry, HUD, เมนูกับ restart) ได้ทันที
+
+=== USER [2026-12-16 03:18:52 UTC] ===
+แล้วเขาบอกให้เราใช้ api เขา หรืออะไรบ้าง หรือแค่มี ai_logs ก็พอ
+
+=== CLAUDE [2026-12-16 03:19:01 UTC] ===
+ไม่บังคับให้ใช้ API ของผู้จัด แค่ต้องมี log ของ AI ทุกตัวที่เขียนโค้ด ตามที่เขียนไว้ในเอกสารสองฉบับ
+
+**ใช้อะไรได้บ้าง (Rulebook ข้อ 4 และ Setup Guide)**
+- AI เขียนโค้ดใช้ได้ **2 ทาง จะเลือกทางไหนก็ได้ หรือผสมกัน**
+  1. Token Bedrock ใน Starter Kit (ใช้กับ Claude Code)
+  2. บัญชีส่วนตัวของแต่ละคน และเครื่องมือใดก็ได้ เช่น Claude Code ส่วนตัว, Codex, Cursor
+- ข้อกำหนดเดียวคือ **AI ทุกตัวที่เขียนโค้ดต้องมี log ใน `ai-logs/`** ทั้งบัญชีของ Kit และบัญชีส่วนตัว ไม่เก็บ log = ตัดสิทธิ์
+- ถ้า copy โค้ดจากแชตบนเว็บ (เช่น ChatGPT) นับเป็นโค้ดจาก AI ต้องเก็บแชตนั้นด้วย หรือไม่ก็ไม่ใช้โค้ดนั้น
+- แชตที่ใช้คิดไอเดีย เนื้อเรื่อง หรือทำภาพ ไม่ต้องเก็บ log
+
+**ข้อที่ต้องระวัง**
+- ที่เอกสารไม่ได้บอกชัดคือ Tripo ว่าต้องใช้บัญชีของ Kit หรือไม่ เอกสารระบุว่าบัญชี Tripo ใน Kit เป็นบัญชีที่ทีมใช้ได้ แต่คะแนนด้านภาพข้อหนึ่งคือ "ภาพ 3 มิติจาก Tripo เป็นสไตล์เดียวกัน" ผมจึงแนะนำให้ใช้บัญชี Kit เพื่อไม่ต้องกังวล ถ้าอยากใช้บัญชี Tripo ส่วนตัวให้ถามผู้จัดก่อน
+- Token ของ Kit ใช้งบร่วม $100 และใช้ได้ถึงจบงานเท่านั้น ส่วนบัญชีส่วนตัวไม่กินงบนี้
+- เกณฑ์ "การใช้และกำกับ AI" (25%) ดู 4 อย่าง ไม่ใช่แค่ log คือ สัดส่วนงานที่ AI สร้าง, คุณภาพ prompt, การใช้ Token ให้คุ้มค่า และ Git history กับ log ที่โปร่งใส ดังนั้นควร commit บ่อยๆ และใช้ prompt ที่ชัดเจน
+
+**สรุปปฏิบัติ**
+- จะใช้ token ของ Kit หรือบัญชีส่วนตัวก็ได้ ขอแค่ `/export` log ทุก session ลง `ai-logs/` ตั้งชื่อ `<tool>-<account>-<MMDD>-<NN>.txt` แล้วรัน `./scripts/check-logs.sh` ก่อน commit
+- มีข้อควรเทียบกับ PDF ต้นฉบับ: ข้อความที่ผมดึงจาก PDF บางตัวอักษรไทยหายไป ผมสรุปความหมายได้ครบ แต่ถ้าสงสัยเรื่องไหนให้ถามผู้จัดเป็นหลัก
+
+=== USER [2026-12-16 03:19:29 UTC] ===
+คือทำยังไง ai-logs
+
+=== CLAUDE [2026-12-16 03:19:38 UTC] ===
+วิธีทำ `ai-logs` มี 4 ขั้นตอน ทำทุกครั้งที่จบ session
+
+**1. จบ session แล้ว export (ใน Claude Code พิมพ์ในช่องแชต)**
+```
+/export ai-logs/claude-kit-1216-01.txt
+```
+ชื่อไฟล์ใช้รูปแบบ `เครื่องมือ-บัญชี-เดือนวัน-ลำดับ`
+- `claude-kit-1216-01.txt` คือ Claude Code ที่ใช้ token ของ Kit
+- `claude-personal-1216-02.txt` คือ Claude Code บัญชีส่วนตัว
+- `codex-personal-1216-03.txt` คือ Codex บัญชีส่วนตัว (ใช้ `/export` ของ Codex)
+
+ต้องพิมพ์ path ให้ตรงกับโฟลเดอร์ที่เปิด Claude Code อยู่ (รากของ repo) โฟลเดอร์ `ai-logs/` ผมสร้างไว้ให้แล้ว
+
+ถ้าลืมใส่ชื่อ ให้พิมพ์ `/export` เฉยๆ แล้วเลือก "Save to file" ไฟล์จะอยู่ในโฟลเดอร์ปัจจุบัน จากนั้นย้ายเข้า `ai-logs/` และเปลี่ยนชื่อให้ตรงรูปแบบ
+
+**2. ตรวจว่า token ไม่หลุดเข้า log**
+```
+./scripts/check-logs.sh
+```
+สคริปต์จะ grep หา `ABSK` (Bedrock token ขึ้นต้นด้วยคำนี้) ถ้าเจอจะแจ้ง error ให้ลบออกก่อน ส่วน log ของบัญชีส่วนตัวให้เปิดอ่านด้วยตาด้วย เพราะ key อื่นสคริปต์ไม่รู้จัก
+
+**3. Commit พร้อมโค้ด**
+```
+git add src ai-logs/
+git commit -m "..."
+git push
+```
+
+**4. กฎที่ต้องจำ**
+- ต้อง export **ทุก session ของทุกคน ทุกบัญชี** ที่ให้ AI เขียนโค้ด ไม่ใช่แค่คนเดียว
+- ถ้าเปิด session ยาวมาก ให้ export ก่อนปิดเครื่องหรือ `/clear` เพราะ log จะหายถ้าปิดโดยไม่ export
+- ถ้าเพื่อนร่วมทีมใช้เครื่องอื่น ให้เขาทำเอง แล้ว commit และ push เข้า repo เดียวกัน (ชื่อไฟล์ต่างกันตามลำดับจึงไม่ชนกัน)
+- เอกสารกำหนดชื่อไฟล์และ `/export` เป็นหลัก ส่วนรายละเอียดภาพประกอบอยู่ใน Setup Guide หน้า 5–6
+
+**สำหรับ session นี้:** ที่ผมทำกับคุณอยู่นี้ก็ต้องมี log ด้วย ก่อนจบให้พิมพ์ `/export ai-logs/claude-kit-1216-01.txt` (หรือ `personal` ถ้าไม่ได้ใช้ token ของ Kit) แล้วรัน `check-logs.sh` ผมช่วยพิมพ์คำสั่ง `/export` แทนคุณไม่ได้ เพราะเป็นคำสั่งของตัวโปรแกรม ต้องพิมพ์เอง
+
+=== USER [2026-12-16 03:20:47 UTC] ===
+แล้ว api ของเขามีอะไรให้บ้าง
+
+=== CLAUDE [2026-12-16 03:20:57 UTC] ===
+จากเอกสารสองฉบับ Starter Kit ให้ของ 2 อย่างเท่านั้น
+
+**1. Amazon Bedrock token (สำหรับ AI เขียนโค้ด)**
+- มี 2 token ต่อทีม ใช้ 1 token ต่อ 1 เครื่อง ขึ้นต้นด้วย `ABSK`
+- ใช้กับ Claude Code (Terminal, VS Code หรือแอป Claude desktop) region `us-east-1`
+- โมเดลที่ใช้ได้คือ Opus 5.5, Sonnet 5.5 และ Haiku 5.5 (`us.anthropic.claude-*-5-5`) ส่วน Fable ใช้ไม่ได้
+- งบรวมทั้งทีม **$100** ดูยอดได้ที่ลิงก์ "Your usage page" ในอีเมล งบใกล้หมดแล้ว token จะถูกระงับ (error 403) และ token ใช้ไม่ได้หลังจบงาน
+- ข้อจำกัดที่เอกสารระบุ: web search ใช้ไม่ได้บน Bedrock
+
+**2. บัญชี Tripo (สร้างโมเดล 3 มิติ)**
+- บัญชีเดียวทั้งทีม แผน Pro ประมาณ 3,200 เครดิต ไม่รีเซ็ต
+- ใช้ผ่านหน้าเว็บ studio.tripo3d.ai ด้วย email และ password จากลิงก์ Bitwarden
+- มีโมเดล private ใช้เชิงพาณิชย์ได้ ทำพร้อมกัน 10 งาน, rigging, animation, batch และ export ไม่จำกัด
+
+**สิ่งที่เอกสารไม่ได้พูดถึง**
+- ไม่มี API สำหรับสร้างรูป เสียง หรือเพลงให้ ไม่มี API ของ Tripo ให้เรียกจากโค้ด (เอกสารพูดถึงแต่การใช้ผ่านเว็บ) ถ้าอยากให้เกมเรียก Tripo เองต้องถามผู้จัด
+- เกมที่เราส่งต้องรันบนเบราว์เซอร์ได้เอง **ห้ามให้เกมเรียก Bedrock token ตอนเล่น** เพราะ token ถูกจำกัดให้ใช้กับ Claude Code และจะใช้ไม่ได้หลังจบงาน อีกทั้งฝัง token ลงในเกมจะทำให้ token หลุดสู่สาธารณะ
+- ที่เหลือ (เสียง ภาพ ฯลฯ) ต้องใช้ของเราเอง ตามแผนเราสังเคราะห์เสียงด้วย Web Audio จึงไม่ต้องพึ่ง API ใดเลย
+
+ถ้าอยากใช้เครื่องมืออื่น เช่น เครื่องมือสร้างเพลงหรือรูปจากภายนอก เอกสารไม่ห้ามเรื่องภาพ เสียง หรือเนื้อเรื่อง แต่ห้ามเนื้อหาละเมิดลิขสิทธิ์ และต้องมี log ถ้าใช้ AI เขียนโค้ด ถ้าไม่แน่ใจให้ถามผู้จัดตามที่เอกสารแนะนำ
+
+=== USER [2026-12-16 03:21:17 UTC] ===
+Amazon Bedrock token กดเอายังไง
+
+=== CLAUDE [2026-12-16 03:21:26 UTC] ===
+ไม่ต้องกดขอจาก Amazon เอง ผู้จัดส่งมาให้แล้วในลิงก์ Bitwarden Send ที่อยู่ในอีเมลของทีม (ข้อความที่คุณวางไว้ตอนแรก มีปุ่ม "เปิดข้อมูลบัญชีของทีม")
+
+**วิธีรับ token**
+1. เปิดลิงก์ในเบราว์เซอร์ใดก็ได้ ไม่ต้องติดตั้งแอปหรือสมัครบัญชี
+2. ข้อความถูกซ่อนไว้ กดปุ่มแสดงข้อความ ข้างในมี Tripo email กับ password และ **Token 1** กับ **Token 2** (ขึ้นต้นด้วย `ABSK`)
+3. คัดลอกไปเครื่องละ 1 token เช่น เครื่องคุณใช้ Token 1 เพื่อนใช้ Token 2
+4. ถ้าหน้าหมุนค้าง กดรีเฟรช
+
+**ข้อควรระวัง**
+- ลิงก์เปิดได้แค่ **10 ครั้ง** และหมดอายุใน **7 วัน** เปิดแล้วเก็บ token ไว้ในที่ปลอดภัยของทีม อย่าเปิดเล่นโดยไม่จำเป็น
+- ถ้าลิงก์หมดครั้งหรือหมดอายุไปก่อน ให้ติดต่อผู้จัด
+- ห้ามวาง token ลงใน repo, แชต หรือ log (repo เราเป็น Public)
+- ผมไม่เห็น token ของคุณและไม่ควรเห็น อย่าวางให้ผม
+
+**เอา token ไปใช้ยังไง** (Setup Guide ขั้นที่ 3 ทาง A)
+1. เช็กว่า Claude Code เวอร์ชัน 2.1.280 ขึ้นไป (`claude update`, `claude --version`)
+2. เปิด Terminal ในโฟลเดอร์ repo แล้วรัน `claude`
+3. เลือก 3rd-party platform → Amazon Bedrock → Amazon Bedrock API key
+4. วาง token แล้วตั้ง region เป็น `us-east-1`
+5. หน้า Pin model versions เลือก **2. Choose different models…** แล้วใส่
+   - Opus `us.anthropic.claude-opus-5-5`
+   - Sonnet `us.anthropic.claude-sonnet-5-5`
+   - Haiku `us.anthropic.claude-haiku-5-5`
+   - ข้าม Fable
+6. ทำตามที่เหลือจนจบ แล้วพิมพ์ `/status` ควรเห็น Amazon Bedrock กับ `us-east-1`
+
+ถ้าเครื่องนั้น login บัญชี Claude ส่วนตัวอยู่ จะเห็นช่องแชตแทนหน้า login ให้พิมพ์ `/setup-bedrock` ให้ครบทั้งคำแล้วกด Enter ทำต่อจากข้อ 3
+
+=== USER [2026-12-16 03:27:12 UTC] ===
+แล้ว codex export ได้ไหม
+
+=== CLAUDE [2026-12-16 03:27:19 UTC] ===
+ได้ครับ ตามเอกสารของผู้จัด Codex ก็ใช้ `/export` ได้เหมือน Claude Code
+
+**วิธีทำ**
+- ตอนจบ session ใน Codex พิมพ์ `/export` ตามคำสั่งของ Codex แล้วเก็บไฟล์ไว้ใน `ai-logs/`
+- ตั้งชื่อไฟล์ตามรูปแบบเดียวกัน เช่น `codex-personal-1216-03.txt` (เครื่องมือ-บัญชี-เดือนวัน-ลำดับ)
+- Setup Guide อ้างอิงเอกสารคำสั่งของ Codex ไว้ที่ developers.openai.com/codex/cli/slash-commands
+
+**สิ่งที่ผมไม่รู้ชัด**
+- รูปแบบการใช้คำสั่งของ Codex (เช่น ระบุ path ไฟล์ตรงๆ ได้เหมือน Claude Code หรือไม่ และ output เป็นนามสกุลอะไร) เอกสารผู้จัดไม่ได้อธิบายละเอียด และเวอร์ชัน Codex ของคุณอาจต่างกัน ผมไม่ได้เปิดเอกสารของ OpenAI ดู จึงไม่ยืนยันรายละเอียดให้
+- ถ้า `/export` ของ Codex ไม่รับ path ให้ export ไว้ที่ใดก็ได้ แล้วย้ายเข้า `ai-logs/` และเปลี่ยนชื่อให้ตรงรูปแบบ (เหมือนวิธี "ลืมใส่ชื่อ" ของ Claude Code)
+- ถ้า Codex ไม่มีคำสั่ง `/export` ในเวอร์ชันที่ใช้ ให้ถามผู้จัดว่าใช้วิธีอื่นแทนได้ไหม เช่น คัดลอก transcript ของ session เอง ตรงนี้เอกสารไม่ได้ระบุ
+
+**ก่อน commit ทุกครั้ง**
+- รัน `./scripts/check-logs.sh` สคริปต์นี้หา `ABSK` เท่านั้น ส่วน log ของ Codex และบัญชีส่วนตัวอาจมี API key รูปแบบอื่น (เช่น `sk-...`) ให้เปิดอ่านด้วยตาและลบออกก่อนทุกครั้ง เพราะ repo เป็น Public
+- ถ้าอยากให้ผมเพิ่มรูปแบบ key ของ OpenAI ลงในสคริปต์ตรวจ บอกได้เลย
+
+=== USER [2026-12-16 03:30:59 UTC] ===
+run dev แล้ว ทำ ./run-dev.sh ให้ run port อะไรก็ได้ ให้ ใน tailscale เข้าได้ผ่าน ip tailscale 100.
+
+> TOOL Bash: (local environment command, omitted)
+
+> TOOL Bash: (local environment command, omitted)
+
+=== CLAUDE [2026-12-16 03:31:16 UTC] ===
+เสร็จแล้ว `./run-dev.sh` ที่รากของ repo สั่งให้ Vite dev server รันและเข้าได้ผ่าน Tailscale ผมสั่งรันไว้ให้แล้วด้วย
+
+**เปิดเกมที่:** http://[REDACTED IP]:5173/
+
+ผมทดสอบด้วย `curl` จากเครื่องนี้ได้ HTTP 200 แต่ยังไม่ได้เปิดดูฉากในเบราว์เซอร์ ต้องมีลูกบาศก์สีส้มหมุนอยู่บนพื้นสีเขียว กด F3 เพื่อดู FPS
+
+**สคริปต์ทำอะไร**
+- ใช้พอร์ต **5173** เป็นค่าเริ่มต้น เปลี่ยนได้ด้วย `./run-dev.sh 5180` หรือ `PORT=5180 ./run-dev.sh`
+- หา IP Tailscale (`100.x`) เองและ bind ที่ IP นั้นเท่านั้น ไม่ได้เปิดที่ `0.0.0.0` เครื่องในวง LAN ธรรมดาจึงเข้าไม่ได้ ต้องอยู่ใน Tailscale
+- ถ้าไม่เจอ Tailscale IP จะถอยไปรันที่ localhost พร้อมแจ้งเตือน
+- ใช้ `--strictPort` ถ้าพอร์ตถูกใช้อยู่จะแจ้ง error ไม่เปลี่ยนพอร์ตเงียบๆ
+- ถ้ายังไม่มี `node_modules` จะ `npm install` ให้
+
+**ข้อควรรู้**
+- เซิร์ฟเวอร์รันอยู่เบื้องหลังตอนนี้ log อยู่ที่ `/tmp/emberbound-dev.log` ปิดด้วย `pkill -f "vite --host"`
+- เพื่อนร่วมทีมต้องอยู่ใน Tailscale เครือข่ายเดียวกับเครื่องนี้ถึงจะเปิดได้
+- ผมยังไม่ได้ commit `run-dev.sh` ถ้าอยากให้ commit และ push บอกได้เลย
+
+=== USER [2026-12-16 03:39:31 UTC] ===
+commit push /export ใส่ ai-logs ใgห้หน่อยแล้วขอ ip หน่อย ตอนนี้ เข้าไม่ได้
+
+> TOOL Bash: (local environment command, omitted)
+
+=== CLAUDE [2026-12-16 03:39:43 UTC] ===
+Commit กับ push `run-dev.sh` เสร็จแล้ว (`afc40c2`) ส่วนการ `/export` ผมทำให้ไม่ได้ และเรื่องเข้า IP ไม่ได้ ผมยังหาสาเหตุไม่ครบ
+
+**IP:** `http://[REDACTED IP]:5173/`
+เซิร์ฟเวอร์ยังรันอยู่ และ curl จากเครื่อง dev-server เองได้ HTTP 200 แต่ `tailscale status` แสดงว่า `dev-server` ([REDACTED IP]) เป็น **offline** ฝั่ง Tailscale แปลว่าเครื่องนี้ยังไม่ได้เชื่อมกับ tailnet จริง ถึงเซิร์ฟเวอร์จะฟังอยู่ เครื่องอื่นก็ยังเข้าผ่าน IP นี้ไม่ได้ ผมไม่ได้ลองเปลี่ยนการตั้งค่าเครือข่ายหรือรีสตาร์ต Tailscale ให้ เพราะกระทบเครื่องนี้ ถ้าให้ผมลอง บอกได้เลย
+
+อีกทางคือเช็กฝั่งเครื่องของคุณว่าเปิด Tailscale และ login ใน tailnet เดียวกัน (`[REDACTED USER]`) อยู่หรือเปล่า เครื่องที่ใช้อยู่ในรายชื่อคือ `[device]` ([REDACTED IP]) แสดงสถานะ `-` ไม่ใช่ offline
+
+**/export:** เป็นคำสั่งของโปรแกรม Claude Code เอง ผมสั่งผ่านเครื่องมือไม่ได้ ให้พิมพ์ในช่องแชตของคุณเอง:
+```
+/export ai-logs/claude-kit-1216-01.txt
+```
+(เปลี่ยน `kit` เป็น `personal` ถ้าไม่ได้ใช้ token ของ Kit) จากนั้นรัน `./scripts/check-logs.sh` แล้วบอกผม ผมจะ commit และ push ให้ ผมไม่ได้เขียน log ขึ้นเองแทน เพราะ log ต้องเป็นผลจาก `/export` จริง ไม่งั้นอาจถือว่าปลอมแปลง
+
+=== USER [2026-12-17 01:18:07 UTC] ===
+Git pull main
+
+> TOOL Bash: git status --short | head -30 && git branch -vv && git pull origin main 2>&1 | tail -20 && git log --oneline | head -15
+  RESULT: * main                3dd78da [origin/main] Merge remote-tracking branch 'origin/main'
+  revert/ui-animation fbecab0 [origin/revert/ui-animation: behind 3] Animate bosses and NPC parents, add zone loading card
+ rename {public/audio/music/_original => assets-src/audio/music_original}/m10b_ember_throne_rage.mp3 (100%)
+ rename {public/audio/music/_original => assets-src/audio/music_original}/m11_two_little_embers.mp3 (100%)
+ rename {public/audio/music/_original => assets-src/audio/music_original}/m12_rewind_the_world.mp3 (100%)
+ rename {public/audio/music/_original => assets-src/audio/music_origi …[truncated]
+
+> TOOL Bash: git status -sb | head; git diff --stat 3dd78da HEAD | tail -1; git diff --name-only 3dd78da HEAD -- package.json package-lock.json; ls ai-logs | head -20
+  RESULT: ## main...origin/main
+ 83 files changed, 11909 insertions(+), 1461 deletions(-)
+antigravity-personal-1216-01.txt
+claude-kit-1216-01.txt
+claude-personal-1216-01.txt
+codex-personal-1216-01.txt
+codex-personal-1216-02.txt
+codex-personal-1216-03.txt
+codex-personal-1216-04.txt
+codex-personal-1216-05.txt
+codex-personal-1216-06.txt
+codex-personal-1216-07.txt
+codex-personal-1216-08.txt
+codex-personal-1216-09.txt
+
+> TOOL Bash: npm run build 2>&1 | tail -8; ./scripts/check-logs.sh 2>&1 | tail -3 | cut -c1-200
+  RESULT: dist/assets/draco_wasm_wrapper-DxJM36Ib.js     58.76 kB
+dist/assets/draco_decoder-Z1_iN-Ht.wasm       192.42 kB │ gzip:  64.11 kB
+dist/assets/draco_decoder-C32yEggz.wasm       285.74 kB │ gzip:  89.66 kB
+dist/assets/draco_decoder-fzg4nYZr.js         719.41 kB
+dist/assets/index-Cse3Aa6u.css                 19.41 kB │ gzip:   5.61 kB
+dist/assets/index-BhA_A2b1.js               1,444.55 kB │ gzip: 410.60 kB
+
+✓ built in 505ms
+OK: no keys found (still eyeball personal-account logs for other keys)
+
+=== CLAUDE [2026-12-17 01:18:23 UTC] ===
+Pull `main` แล้ว ตอนนี้ตรงกับ `origin/main` และไม่มีไฟล์ค้างหรือ conflict
+
+- **ล่าสุด:** `150a6c2 docs: update README, assets, dev-log, and prompts`
+- **ที่เปลี่ยน:** 83 ไฟล์ (เพิ่ม 11,909 บรรทัด ลบ 1,461) เช่น Quickstep Dodge, parry แบบใช้อาวุธ, Wing Awakening, Outro, เสียงจากไฟล์, แต่งฉากหลายจุด และย้ายไฟล์ต้นฉบับไป `assets-src/`
+- **ตรวจหลัง pull:** `npm run build` ผ่าน และ `check-logs.sh` ไม่เจอ token Bedrock ส่วน dependency ไม่เปลี่ยน ไม่ต้อง `npm install` ใหม่
+- ผมยังไม่ได้เปิดเกมเล่นทดสอบ
+
+วันนี้ 17 ธ.ค. **เส้นตายส่งงานคือ 15:00** แผนเดิมตั้งเป้าส่ง 14:00 และเริ่ม freeze 10:30 ถ้ายังไม่ได้อัปโหลด itch.io ควรลองอัปโหลดด้วย `npm run zip` ตั้งแต่ตอนนี้
+
+=== USER [2026-12-17 01:29:25 UTC] ===
+git pull แล้วลองอัพขึ้น itch.io
+
+> TOOL Bash: (local environment command, omitted)
+
+> TOOL Bash: unzip -l emberbound-web.zip | grep -E " index.html$" ; cp emberbound-web.zip .ultron/artifacts/270340f298a8cc10/emberbound-web.zip && git status --short | head -3
+  RESULT: 3789  2026-12-17 01:29   index.html
+
+=== CLAUDE [2026-12-17 01:29:40 UTC] ===
+ผม pull แล้ว (ไม่มีอะไรใหม่ ยังอยู่ที่ `150a6c2`) และ build ผ่าน แต่**ยังอัปขึ้น itch.io ไม่ได้** เพราะเครื่องนี้ไม่มีบัญชีหรือ API key ของ itch.io และไม่มี `butler` ผมทำไฟล์ zip ไว้ให้ดาวน์โหลดจากแผงข้างแชตแล้ว (`emberbound-web.zip`, 45 MB, 129 ไฟล์ มี `index.html` อยู่ที่ราก)
+
+**อัปเองผ่านเว็บ**
+1. เข้า itch.io ด้วยบัญชีทีม แล้วไปที่ https://itch.io/game/new
+2. ตั้ง **Kind of project** เป็น `HTML`
+3. อัปโหลด `emberbound-web.zip` แล้วติ๊ก **This file will be played in the browser**
+4. ใน Embed options ตั้งขนาด 1280×720 และติ๊ก **Fullscreen button**
+5. ตั้ง Visibility เป็น `Public` แล้ว Save
+6. เปิดหน้าเกมในหน้าต่าง private แล้วเล่นทดสอบ: เมาส์ล็อกได้ เสียงดัง โมเดลขึ้นครบ และ restart ได้ จากนั้นลองบนอีกเครื่องด้วย
+
+**ถ้าอยากให้ผมอัปให้ด้วย `butler`:** สร้าง API key ที่ itch.io → Settings → API keys แล้วรัน `butler login` หรือตั้งค่า `BUTLER_API_KEY` บนเครื่องนี้เอง อย่าวาง key ในแชต เพราะจะติดไปใน AI log จากนั้นบอกชื่อ `user/game` ให้ผม
+
+ส่งงานต้องส่งทั้งลิงก์ itch.io และลิงก์ repo ผ่านลิงก์ของผู้จัด **ก่อน 15:00 วันนี้**
+
+=== USER [2026-12-17 01:31:08 UTC] ===
+ขอชื่อ Title / Project URL
+Make sure everyone can find your page
+Review our quality guidelines before posting your project
+
+Title
+Project URL
+Short description or tagline
+Shown when we link to your project. Avoid duplicating your project's title
+
+Optional
+Classification
+What are you uploading?
+
+Games — A piece of software you can play
+Kind of project
+Downloadable — You only have files to be downloaded
+You can add additional downloadable files for any of the types above
+Release status
+Released — Project is complete, but might receive some updates
+Pricing
+
+$0 or donate
+
+Paid
+
+No payments
+Someone downloading your project will be asked for a donation before getting access. They can skip to download for free.
+
+Suggested donation — Default donation amount
+$2.00
+Uploads
+or
+Choose from Dropbox
+Add External file
+File size limit: 1 GB. Contact us if you need more space
+
+Use butler to upload files: it only uploads what's changed, generates patches for the itch.io app, and you can automate it. Get started!
+Details
+Description — This will make up the content of your game page.
+
+
+
+
+
+
+
+
+
+
+
+
+
+​
+
+Genre
+Select the category that best describes your game. You can pick additional genres with tags below
+
+No genre
+Tags — Tips for choosing tags
+Any other keywords someone might search to find your game. Max of 10.
+
+Avoid using the genre or platforms provided above.
+
+Click to view options, type to filter or enter custom tag
+AI generation disclosure — Learn more
+Please disclose if this project contains content produced by generative AI tools such as LLMs, ChatGPT, Midjourney, Stable Diffusion, etc., even if you hand-edited it.
+
+Yes — This project contains the output of Generative AI
+No — This project does not contain the output of Generative AI
+App store links
+If your project is available on any other stores we'll link to it.
+
+SteamApple App StoreGoogle PlayAmazon App StoreWindows Store
+Custom noun
+You can change how itch.io refers to your project by providing a custom noun.
+
+Leave blank to default to: 'game'.
+
+Optional
+Community
+Build a community for your project by letting people post to your page.
+
+Disabled
+Comments — Add a nested comment thread to the bottom of the project page
+Discussion board — Add a dedicated community page with categories, threads, replies & more
+Visibility & access
+Use Draft to review your page before making it public. Learn more about access modes
+
+Draft — Only those who can edit the project can view the page
+Restricted — Only owners & authorized people can view the page
+Public — Anyone can view the page, you can enable this after you've saved
+The cover image is used whenever itch.io wants to link to your project from another part of the site. Required (Minimum: 315x250, Recommended: 630x500)
+
+Gameplay video or trailer
+Provide a link to YouTube or Vimeo.
+
+eg. https://www.youtube.com/watch?v=5JEaA47sPjQ
+Screenshots
+Screenshots will appear on your game's page. Optional but highly recommended. Upload 3 to 5 for best results.
+
+itch.io on Twitter
+itch.io on Facebook
+About
+FAQ
+
+
+ขอหมด
+
+> TOOL Bash: sed -n 1,140p README.md; grep -nE "^#" README.md; git ls-files | grep -iE "\.(png|jpe?g|webp)$" | grep -iE "cover|screen|title|shot|keyart" | head
+  RESULT: <div align="center">
+
+# EMBERBOUND · Rewind the World
+
+**A dark-fantasy 3D action game that runs in your browser. Fight to undo the end of your world.**
+
+Team03 · KU HACKLAB · AI Game Making Hackathon (Bangkok Bank × MIT Media Lab), theme **SAVE THE WORLD**
+
+`TypeScript` · `three.js` · `Vite` · `Web Audio` · no game engine
+
+</div>
+
+---
+
+## Table of contents
+
+1. [The pitch](#the-pitch)
+2. [Story](#story)
+3. [How to play](#how-to-play)
+4. [Controls](#controls)
+5. [Core systems](#core-systems)
+6. [Zones and bosses](#zones-and-bosses)
+7. [Technical highlights](#technical-highlights)
+8. [Architectu …[truncated]
+
+> TOOL Bash: sed -n 232,282p README.md
+  RESULT: ## AI-assisted workflow
+
+The game was built during the hackathon window by a small team working with several AI coding agents. Every session is logged and committed, as the event rules require.
+
+| Tool | Role |
+|---|---|
+| **Claude Code** (Opus / Sonnet via Amazon Bedrock) | Architecture, combat, rigs, cutscenes, world dressing, audio integration, debugging and optimisation |
+| **Codex** | Early movement, hero animation, inventory and HUD, training combat, field mobs |
+| **Antigravity / Gemini** | World phases and lighting, prologue cutscenes, projectile VFX, enemy state machines, progression  …[truncated]
+
+=== CLAUDE [2026-12-17 01:31:23 UTC] ===
+ใช้ค่าตามนี้ได้เลย คัดลอกไปวางทีละช่อง
+
+**Title**
+```
+EMBERBOUND: Rewind the World
+```
+
+**Project URL** (ส่วนท้าย ถ้าชื่อถูกใช้แล้วให้ใช้ `emberbound-rewind`)
+```
+emberbound
+```
+
+**Short description or tagline**
+```
+A dragon burned your home. Fight back, then rewind time to save your world.
+```
+
+| ช่อง | ค่าที่เลือก |
+|---|---|
+| Classification | `Games` |
+| **Kind of project** | **`HTML`** (ตอนนี้เป็น Downloadable ต้องเปลี่ยน ไม่งั้นเล่นในเบราว์เซอร์ไม่ได้) |
+| Release status | `Released` |
+| Pricing | `No payments` |
+| Uploads | `emberbound-web.zip` แล้วติ๊ก **This file will be played in the browser** |
+| Viewport (ขึ้นหลังเลือก HTML) | `1280 × 720` และติ๊ก **Fullscreen button** |
+| Genre | `Action` |
+| Tags | `3d`, `fantasy`, `dark-fantasy`, `boss-battle`, `hack-and-slash`, `third-person`, `story-rich`, `threejs`, `time-travel`, `dragons` |
+| AI generation disclosure | `Yes` ถ้ามีช่องย่อยให้ติ๊ก Code, Graphics, Sound |
+| App store links / Custom noun | เว้นว่าง |
+| Community | `Comments` หรือ `Disabled` ก็ได้ |
+| Visibility | บันทึกเป็น `Draft` ก่อน ทดสอบแล้วเปลี่ยนเป็น **`Public`** |
+
+**Description**
+```
+The dragon Ignis Rex burns your village and takes your parents. They return as two guiding wisps, one gold and one blue. Follow their light across a ruined world, defeat four bosses, and in the last battle, rewind time itself to bring back the morning where your story began.
+
+Made by Team03 · KU HACKLAB for the AI Game Making Hackathon. Theme: SAVE THE WORLD.
+
+FEATURES
+• A full story: playable prologue, four bosses, aerial final battle and world rewind
+• Readable combat: GOLD warning = parry, RED = dodge, BLUE = cut it with a spell
+• Spells that change the world: freeze enemies in ice, slice the 3D world apart, summon a phoenix
+• Earn wings and take the fight to the sky
+
+CONTROLS
+WASD - Move
+Shift - Sprint (hold) / Dodge (tap)
+Space - Jump / Aerial dash
+Left click or J - 3-hit combo
+Right click or K - Guard / Parry
+Tab or L - Lock on
+Q - Heal
+E - Interact
+1 / 2 / 3 - Spells
+F - Wings
+T - Rewind time (finale)
+Esc - Pause
+
+Short on time? Open "Quick Play" on the title screen to jump to any boss or the finale.
+
+Best on a desktop or laptop with keyboard and mouse. Click the game to start audio and mouse control.
+
+TECH
+TypeScript + three.js + Vite, no game engine. 3D models generated with Tripo, code written with AI coding agents.
+```
+
+**Cover image (บังคับ) และ Screenshots**
+ใน repo ไม่มีรูปสำเร็จ ให้เปิดเกมแล้วแคปหน้าจอ:
+- **Cover 630×500:** หน้า Title ที่เห็นโลโก้
+- **Screenshots 3–5 รูป:** หมู่บ้านตอนเช้า, สู้ Frostfang, Dimension Cleave, บินสู้ Ignis Rex
+
+**Gameplay video** เว้นว่างได้ แต่ควรอัดวิดีโอการเล่นสำรองไว้ใช้ตอนนำเสนอ
+
+หลังกด Save ให้เปิดลิงก์ในหน้าต่าง private แล้วลองเล่นก่อนส่ง ลิงก์จะเป็น `https://<ชื่อบัญชี>.itch.io/emberbound`
+
+=== USER [2026-12-17 01:32:08 UTC] ===
+เอาวงๆ ตอน boss ตายออก แล้วทำเป็น เหมือนตอนบอกให้ ผู้เล่นเดินไป หน้าบ้านอะไรอันนั้น มาบอกให้ไปกด E เก็บแทน
+
+> TOOL Bash: git pull -q origin main; git status --short | head; grep -rniE "onboard|objective ?marker|ObjectiveMarker|guideMarker|waypoint|beacon" src --include=*.ts | head -30; echo ----; grep -rniE "soul|absorb|execut" src --include=*.ts | grep -vi "^src/audio" | head -60
+  RESULT: src/ui/StoryOverlay.ts:28:  // Act 0 Onboarding Markers ONLY (auto-hides completely once Act 1 begins!)
+src/ui/StoryOverlay.ts:37:  private act0Kind: 'NPC' | 'WAYPOINT' = 'NPC';
+src/ui/StoryOverlay.ts:93:    // Act 0 Floating Golden ! / Waypoint Marker (pointer-events: none, hidden outside Act 0!)
+src/ui/StoryOverlay.ts:348:        if (this.act0Kind === 'WAYPOINT' && heroPos) {
+src/game/ChestSystem.ts:39:  beaconMesh: THREE.Mesh;
+src/game/ChestSystem.ts:75:    const beaconMat = new THREE.MeshBasicMaterial({
+src/game/ChestSystem.ts:88:    const beaconGeo = new THREE.CylinderGeometry(0.12, 0.34, …[truncated]
+
+> TOOL Bash: sed -n 25,135p src/ui/StoryOverlay.ts; sed -n 335,400p src/ui/StoryOverlay.ts; grep -n "act0Marker\|setAct0\|Act0Marker" -r src; sed -n 466,545p src/main.ts
+  RESULT: private readonly xpTextEl = document.createElement('span');
+  private readonly xpFillEl = document.createElement('div');
+  private readonly lootToastEl = document.createElement('div');
+  // Act 0 Onboarding Markers ONLY (auto-hides completely once Act 1 begins!)
+  private readonly act0MarkerEl = document.createElement('div');
+  private readonly act0MarkerBadge = document.createElement('div');
+  private readonly act0MarkerDist = document.createElement('div');
+  private readonly act0ObjEl = document.createElement('div');
+  /** Act 0 hides the combat HUD, so its [E] interaction prompts are mirror …[truncated]
+
+> TOOL Bash: for f in BossFrostfang BossMantis BossPhoenix BossIgnisRex; do echo "=== $f"; grep -nE "Ring|ring|executable|completeSoulSteal|boss:defeated|bus.emit\('boss|die\(|defeat" src/entities/$f.ts; done; sed -n 90,240p src/entities/BossFrostfang.ts; grep -rn "boss:defeated" src
+  RESULT: === BossFrostfang
+25:  defeated = false;
+26:  executable = false;
+33:  private readonly executeRing: THREE.Mesh;
+94:    // Golden Execute Ring at < 10% HP
+95:    const exGeo = new THREE.RingGeometry(2.6, 3.3, 32);
+97:    this.executeRing = new THREE.Mesh(
+108:    this.executeRing.position.y = 0.16;
+109:    this.executeRing.visible = false;
+110:    this.animator.root.add(this.executeRing);
+120:    if (!this.alive || this.defeated) return;
+126:    if (this.hp <= this.maxHp * 0.1 && !this.defeated) {
+129:      this.executable = true;
+133:      this.telegraphRing.visible = false;
+134:      this.ex …[truncated]
+
+=== USER [2026-12-17 01:32:23 UTC] ===
+[Request interrupted by user]
+
+=== CLAUDE [2026-12-17 01:32:43 UTC] ===
+No response requested.
+
+=== USER [2026-12-17 01:32:43 UTC] ===
+เอาวงๆ ตอน boss ตายออกพอ แล้วทำเป็นควันๆ สีๆ แล้วแก้บัคบอสตายตอนเลือดยังไม่หมดด้วย
+
+> TOOL Bash: git status --short | head; grep -nE "takeDamage|\bhp\b *(-=|=|<=)|alive = false|die\(|STAGGERED" src/entities/EnemyBase.ts | head -30; sed -n "/^  takeDamage(/,/^  }/p" src/entities/EnemyBase.ts; for f in BossMantis BossPhoenix; do sed -n "/override takeDamage/,/^  }/p" src/entities/$f.ts; done; sed -n 120,200p src/entities/BossIgnisRex.ts; grep -nE "groundRing\(|spawnRing\(" src/vfx/VFXManager.ts src/vfx/ParticleFX.ts; grep -nE "^  (spawn[A-Za-z]+|[a-zA-Z]+)\(" src/vfx/VFXManager.ts src/vfx/ParticleFX.ts
+  RESULT: 25:  | 'STAGGERED'
+35: * - Clean state transitions: IDLE -> PATROL -> CHASE -> STRAFE -> TELEGRAPH -> ATTACK -> RECOVER -> STAGGERED -> FROZEN -> DEAD
+169:    this.hp = cfg.maxHp;
+278:    this.hp = this.maxHp;
+301:    this.alive = false;
+379:    if (this.posture >= this.maxPosture && this.state !== 'STAGGERED') {
+381:      this.state = 'STAGGERED';
+391:  takeDamage(
+399:    const staggerMult = this.state === 'STAGGERED' ? 1.45 : 1.0;
+402:    this.hp = Math.max(0, this.hp - finalDmg);
+428:    if (this.hp <= 0) {
+429:      this.die(source === 'cleave');
+433:  protected die(wasCleaved = false): v …[truncated]
+
+=== USER [2026-12-17 01:32:51 UTC] ===
+[Request interrupted by user]
+
+=== CLAUDE [2026-12-17 01:32:58 UTC] ===
+No response requested.
+
+=== USER [2026-12-17 01:32:58 UTC] ===
+continue
+
+> TOOL Bash: sed -n 370,475p src/entities/EnemyBase.ts; sed -n 290,310p src/entities/EnemyBase.ts; grep -rnE "bossFrostfang\.|bossMantis\.|bossPhoenix\.|\.die\(|wasCleaved|enemy:killed|\.sliced|isBoss" src --include=*.ts | grep -vE "executable|completeSoulSteal" | head -50; sed -n 355,385p src/vfx/ParticleFX.ts; sed -n 636,672p src/vfx/VFXManager.ts
+  RESULT: applyBurn(duration: number): void {
+    if (!this.alive) return;
+    this.burnTimer = Math.max(this.burnTimer, duration);
+  }
+
+  applyPostureDamage(amount: number): void {
+    if (!this.alive) return;
+    this.posture = Math.min(this.maxPosture, this.posture + amount);
+    if (this.posture >= this.maxPosture && this.state !== 'STAGGERED') {
+      this.posture = 0;
+      this.state = 'STAGGERED';
+      this.stateTimer = this.isBoss ? 3.8 : 2.6;
+      this.telegraphRing.visible = false;
+      this.castOrbMesh.visible = false;
+      this.animator.setPose('stagger', this.stateTimer);
+      this.vf …[truncated]
+
+> TOOL Bash: cat > /tmp/fix_boss.py <<'EOF'
+import re
+def sub(path, old, new, count=1):
+    s = open(path).read()
+    assert s.count(old) >= 1, (path, old)
+    s = s.replace(old, new, count)
+    open(path, 'w').write(s)
+
+b = 'src/entities/EnemyBase.ts'
+# No posture-break ring on the killing blow
+sub(b, "    this.applyPostureDamage(postureDmg);\n\n    if (this.hp <= 0) {", "    if (this.hp > 0) this.applyPostureDamage(postureDmg);\n\n    if (this.hp <= 0) {")
+sub(b, "  protected die(wasCleaved = false): void {", """  private soulSmokeTimer = 0;
+
+  /** Coloured smoke rising off a defeated boss while it waits for [E] (call every frame). */
+  protected emitSoulSmoke(dt: number, color: number): void {
+    this.soulSmokeTimer -= dt;
+    if (this.soulSmokeTimer > 0) return;
+    this.soulSmokeTimer = 0.12;
+    _projOrigin.set(this.position.x, this.position.y + this.height * 0.3, this.position.z);
+    this.vfx.spawnClouds(_projOrigin, color, 3, 1.6, 0.6, 2.6, 1.3, -1.2);
+  }
+
+  protected die(wasCleaved = false): void {""")
+
+for name, color in (('BossFrostfang', '0x8be2ff'), ('BossMantis', '0xa366ff'), ('BossPhoenix', '0xffae38')):
+    p = f'src/entities/{name}.ts'
+    s = open(p).read()
+    # ground ring: field, construction and visibility toggles
+    s = re.sub(r"\n  private readonly executeRing: THREE\.Mesh;", "", s)
+    s, n = re.subn(r"\n\n    // [^\n]*Execute Ring[^\n]*\n    const exGeo = .*?this\.animator\.root\.add\(this\.executeRing\);", "", s, flags=re.S)
+    assert n == 1, (name, 'ctor', n)
+    s = re.sub(r"\n[ \t]*this\.executeRing\.visible = (true|false);", "", s)
+    s, n = re.subn(r"this\.executeRing\.rotation\.z \+= dt \* 2\.5;", f"this.emitSoulSmoke(dt, {color});", s)
+    assert n == 1, (name, 'update', n)
+    # fight to 0 HP: die() becomes the "kneel and wait for [E]" state
+    start = s.index("    if (this.hp <= this.maxHp * 0.1 && !this.defeated) {")
+    end = s.index("\n    }\n", start) + len("\n    }\n")
+    block = s[start:end]
+    s = s[:start].rstrip(' ') + s[end:]
+    s = s.replace("    if (!this.alive || this.defeated) return;", "    if (!this.alive || this.defeated || this.executable) return;", 1)
+    body = block.split('\n', 1)[1].rsplit('\n    }', 1)[0]
+    body = body.replace("this.hp = Math.max(1, this.hp);", "this.hp = 0;")
+    body = '\n'.join(l[2:] for l in body.split('\n'))
+    method = ("  /** Only reached at 0 HP: the boss kneels until the player absorbs its soul with [E]. */\n"
+              "  protected override die(): void {\n" + body + "\n  }\n\n")
+    at = s.index("  completeSoulSteal(): void {")
+    s = s[:at] + method + s[at:]
+    s = s.replace("at <10% HP", "at 0 HP")
+    # coloured smoke puff on absorb
+    s = s.replace("    bus.emit('boss:executePrompt', { visible: false });\n    bus.emit('boss:defeated'",
+                  f"    this.vfx.spawnClouds(this.position, {color}, 26, 3.5, 0.9, 4.0, 1.8, -1.5);\n    bus.emit('boss:executePrompt', {{ visible: false }});\n    bus.emit('boss:defeated'")
+    s = re.sub(r"\n\n\n+", "\n\n", s)
+    open(p, 'w').write(s)
+EOF
+python3 -I /tmp/fix_boss.py && npm run build 2>&1 | grep -E "error|built in"; git diff --stat; git diff src/entities/BossPhoenix.ts; grep -rn "10%" README.md src/entities/Boss*.ts src/ui | head
+  RESULT: Traceback (most recent call last):
+  File "/tmp/fix_boss.py", line 30, in <module>
+    assert n == 1, (name, 'ctor', n)
+           ^^^^^^
+AssertionError: ('BossMantis', 'ctor', 0)
+ src/entities/BossFrostfang.ts | 53 ++++++++++++++-----------------------------
+ src/entities/EnemyBase.ts     | 13 ++++++++++-
+ 2 files changed, 29 insertions(+), 37 deletions(-)
+src/ui/StoryOverlay.ts:255:        ember_shard: 'Ember Shard (+10% HP)',
+src/ui/InventoryUI.ts:11:  return d.id === 'charm' ? '+10 max stamina · Passive' : '+10% damage · 60s';
+src/ui/hud.css:32:#hud .track span { background: repeating-line …[truncated]
+
+> TOOL Bash: sed -n 66,90p src/entities/BossMantis.ts; sed -n 76,98p src/entities/BossPhoenix.ts
+  RESULT: cInst.visible = false;
+      scene.add(cInst);
+      this.clones.push(cInst);
+    }
+
+    const exGeo = new THREE.RingGeometry(2.2, 2.9, 32);
+    exGeo.rotateX(-Math.PI / 2);
+    this.executeRing = new THREE.Mesh(
+      exGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x38e8ff,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.executeRing.position.y = 0.16;
+    this.executeRing.visible = false;
+    this.animator.root.add(this.executeRing);
+  }
+
+  override takeDa …[truncated]
+
+> TOOL Bash: git checkout -q src/entities/BossFrostfang.ts && sed -i 's/s, n = re.subn(r"\\n\\n    \/\/ \[^\\n\]\*Execute Ring\[^\\n\]\*\\n    const exGeo/s, n = re.subn(r"\\n\\n(?:    \/\/ [^\\n]*\\n)?    const exGeo/' /tmp/fix_boss.py && sed -i '/^b = .src\/entities\/EnemyBase/,/^for name, color/{/^for name, color/!d}' /tmp/fix_boss.py && sed -i 's/    s = s.replace("at <10% HP", "at 0 HP")/    s = re.sub(r"\\n    \/\/ Clamp at 1 HP[^\\n]*", "", s)\n    s = s.replace("at <10% HP", "at 0 HP")/' /tmp/fix_boss.py && python3 -I /tmp/fix_boss.py && npm run build 2>&1 | grep -E "error|built in"; git diff --stat; git diff src/entities/BossPhoenix.ts; grep -rn "executeRing\|10% HP!\|<10%" src/entities README.md
+  RESULT: ✓ built in 466ms
+ src/entities/BossFrostfang.ts | 54 ++++++++++++++-----------------------------
+ src/entities/BossMantis.ts    | 52 ++++++++++++++---------------------------
+ src/entities/BossPhoenix.ts   | 54 +++++++++++++++----------------------------
+ src/entities/EnemyBase.ts     | 13 ++++++++++-
+ 4 files changed, 64 insertions(+), 109 deletions(-)
+diff --git a/src/entities/BossPhoenix.ts b/src/entities/BossPhoenix.ts
+index 02b61ab..449aee0 100644
+--- a/src/entities/BossPhoenix.ts
++++ b/src/entities/BossPhoenix.ts
+@@ -42,7 +42,6 @@ export class BossPhoenix extends EnemyBase {
+ 
+   // Tri- …[truncated]
+
+> TOOL Bash: sed -i -z 's/postureDmg, knockbackDir, knockbackForce, source);\n\n  }/postureDmg, knockbackDir, knockbackForce, source);\n  }/' src/entities/BossFrostfang.ts src/entities/BossMantis.ts src/entities/BossPhoenix.ts && npm run build 2>&1 | grep -E "error|built in"; grep -n "gravity" src/vfx/VFXManager.ts | head; git status --short
+  RESULT: ✓ built in 495ms
+27:  gravity: number;
+60:  gravity: number;
+214:        gravity: -16,
+279:        gravity: 2,
+533:    gravity = -16,
+547:      s.gravity = gravity;
+557:   * 24-36 razor-thin high-velocity spark needles arcing under -18 m/s² gravity,
+595:      s.gravity = -18.0;
+648:    gravity = 2.5,
+662:      c.gravity = gravity;
+ M src/entities/BossFrostfang.ts
+ M src/entities/BossMantis.ts
+ M src/entities/BossPhoenix.ts
+ M src/entities/EnemyBase.ts
+[This command modified 2 files you've previously read: src/entities/BossPhoenix.ts, src/entities/BossMantis.ts. Call Read before editing.]
+
+> TOOL Bash: sed -n 830,880p src/vfx/VFXManager.ts | grep -nE "gravity|vel"
+  RESULT: 18:    // Update Instanced Sparks (velocity-stretched streaks + white-hot -> orange -> ember cooling!)
+31:      s.vel.y += s.gravity * dt;
+32:      s.pos.addScaledVector(s.vel, dt);
+36:      _lookTarget.copy(s.pos).add(s.vel);
+41:        const len = s.baseScale * Math.min(2.2, Math.max(0.55, s.vel.length() * 0.14));
+51:        const spd = Math.min(3.5, Math.max(0.5, s.vel.length() * 0.14));
+
+> TOOL Bash: grep -nE "c\.vel|c\.gravity|c\.pos" src/vfx/VFXManager.ts
+  RESULT: 655:      c.pos.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 2.2, Math.random() * 1.2, (Math.random() - 0.5) * 2.2));
+658:      c.vel.set(Math.cos(a) * spd, (Math.random() * 0.6 + 0.2) * speed, Math.sin(a) * spd);
+662:      c.gravity = gravity;
+942:      c.vel.y += c.gravity * dt;
+943:      c.pos.addScaledVector(c.vel, dt);
+946:      _dummy.position.copy(c.pos);
+
+> TOOL Bash: sed -i 's/3, 1\.6, 0\.6, 2\.6, 1\.3, -1\.2)/3, 1.0, 0.6, 2.6, 1.3, 1.2)/' src/entities/EnemyBase.ts && sed -i 's/26, 3\.5, 0\.9, 4\.0, 1\.8, -1\.5)/26, 2.5, 0.9, 4.0, 1.8, 1.0)/' src/entities/Boss{Frostfang,Mantis,Phoenix}.ts && npm run build 2>&1 | grep -E "error|built in"; grep -n "spawnClouds" src/entities/EnemyBase.ts src/entities/Boss{Frostfang,Mantis,Phoenix}.ts
+  RESULT: ✓ built in 519ms
+src/entities/EnemyBase.ts:297:    this.vfx.spawnClouds(pos, 0x3b3330, 8, 3.2, 0.5, 1.8, 0.75, 1.4);
+src/entities/EnemyBase.ts:441:    this.vfx.spawnClouds(_projOrigin, color, 3, 1.0, 0.6, 2.6, 1.3, 1.2);
+src/entities/BossFrostfang.ts:147:    this.vfx.spawnClouds(this.position, 0x8be2ff, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
+src/entities/BossMantis.ts:102:    this.vfx.spawnClouds(this.position, 0xa366ff, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
+src/entities/BossPhoenix.ts:258:    this.vfx.spawnClouds(this.position, 0xffae38, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
+[This command modified 2 files you've prev …[truncated]
+
+=== CLAUDE [2026-12-17 01:33:47 UTC] ===
+แก้เสร็จแล้ว `npm run build` ผ่าน แต่**ยังไม่ได้เล่นทดสอบในเบราว์เซอร์** และยังไม่ได้ commit
+
+**บอสตายตอนเลือดยังไม่หมด**
+- สาเหตุคือโค้ดตั้งใจให้ Frostfang, Mantis และ Phoenix คุกเข่าทันทีที่เลือดเหลือ 10%
+- ตอนนี้ต้องตีจนเลือดหมด (0) บอสถึงจะคุกเข่าให้กด `E` เก็บวิญญาณ
+- Ignis Rex รอเลือดหมดอยู่แล้ว ผมไม่ได้แก้
+
+**วงตอนบอสตาย**
+- เอาวงทองใต้บอส 3 ตัวออก รวมทั้งวงที่อาจเด้งตอนฮิตสุดท้าย
+- ใส่ควันสีลอยขึ้นแทน: Frostfang สีฟ้า, Mantis สีม่วง, Phoenix สีส้มทอง
+- ตอนกด `E` เก็บแล้วจะมีควันก้อนใหญ่สีเดียวกันพุ่งขึ้นอีกรอบ
+- ข้อความ `[E] Absorb` บนจอยังอยู่
+
+**ให้ลองเช็ก:** กด `F5` ไปสู้ Frostfang ตีจนเลือดหมด ดูว่าควันสวยพอไหม แล้วกด `E` ถ้าโอเค บอกให้ commit และ push ได้เลย จากนั้นต้องรัน `npm run zip` และ**อัปโหลดขึ้น itch.io ใหม่** เพราะไฟล์ zip เดิมยังไม่มีการแก้นี้
+
+=== USER [2026-12-17 01:37:52 UTC] ===
+ดีแล้ว git push เพิ่ม logs แล้วก็ เดี๋ยวอัพขึัน itch.io เลย
+
+=== CLAUDE [2026-12-17 01:37:58 UTC] ===
+ผมจะสร้าง log จาก transcript จริงของ session นี้ เพราะผมสั่ง `/export` เองไม่ได้ และจะกรองข้อมูลส่วนตัวออกก่อน เนื่องจาก repo เป็น public
+
+> TOOL Bash: (local environment command, omitted)

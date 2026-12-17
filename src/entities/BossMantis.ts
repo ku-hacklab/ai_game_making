@@ -15,7 +15,7 @@ import { bus } from '../core/EventBus';
  *   Phase-Blink Flank (Gold), Crossing Rift Crescents (Cyan/Gold)
  * - Phase 2 (<50% — Mirror Rift): Summons 2 translucent void-clone illusions flanking sequentially!
  *   Counterplay: Cast [1] Glacial Sovereign on the floor to slow blinks 50% and freeze the real Mantis solid!
- * - [E] Soul-Steal Execution at <10% HP
+ * - [E] Soul-Steal Execution at 0 HP
  */
 export class BossMantis extends EnemyBase {
   engaged = false;
@@ -24,7 +24,6 @@ export class BossMantis extends EnemyBase {
   phase = 1;
 
   private readonly clones: THREE.Group[] = [];
-  private readonly executeRing: THREE.Mesh;
 
   private moveKind: 'QUAD_FLURRY' | 'BLINK_FLANK' | 'RIFT_CRESCENTS' | 'MIRROR_ASSAULT' = 'QUAD_FLURRY';
   private movePhase: 'IDLE' | 'WINDUP' | 'ACTIVE' | 'RECOVER' = 'IDLE';
@@ -67,23 +66,6 @@ export class BossMantis extends EnemyBase {
       scene.add(cInst);
       this.clones.push(cInst);
     }
-
-    const exGeo = new THREE.RingGeometry(2.2, 2.9, 32);
-    exGeo.rotateX(-Math.PI / 2);
-    this.executeRing = new THREE.Mesh(
-      exGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0x38e8ff,
-        transparent: true,
-        opacity: 0.9,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.executeRing.position.y = 0.16;
-    this.executeRing.visible = false;
-    this.animator.root.add(this.executeRing);
   }
 
   override takeDamage(
@@ -93,30 +75,31 @@ export class BossMantis extends EnemyBase {
     knockbackForce: number,
     source: 'melee' | 'ice' | 'cleave' | 'phoenix' | 'parry_reflect' | 'crush',
   ): void {
-    if (!this.alive || this.defeated) return;
+    if (!this.alive || this.defeated || this.executable) return;
     super.takeDamage(dmg, postureDmg, knockbackDir, knockbackForce, source);
-    if (this.hp <= this.maxHp * 0.1 && !this.defeated) {
-      this.hp = Math.max(1, this.hp);
-      this.alive = true;
-      this.executable = true;
-      this.state = 'STAGGERED';
-      this.movePhase = 'IDLE';
-      this.telegraphRing.visible = false;
-      this.executeRing.visible = true;
-      this.clones.forEach((c) => (c.visible = false));
-      this.animator.setPose('kneel', 10);
-      bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB ASTRAL MANTIS SOUL' });
-    }
+  }
+
+  /** Only reached at 0 HP: the boss kneels until the player absorbs its soul with [E]. */
+  protected override die(): void {
+    this.hp = 0;
+    this.alive = true;
+    this.executable = true;
+    this.state = 'STAGGERED';
+    this.movePhase = 'IDLE';
+    this.telegraphRing.visible = false;
+    this.clones.forEach((c) => (c.visible = false));
+    this.animator.setPose('kneel', 10);
+    bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB ASTRAL MANTIS SOUL' });
   }
 
   completeSoulSteal(): void {
     this.defeated = true;
     this.alive = false;
     this.executable = false;
-    this.executeRing.visible = false;
     this.clones.forEach((c) => (c.visible = false));
     this.animator.root.visible = false;
     this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0x38e8ff, 50, 15, 0.9, 1.0, 2);
+    this.vfx.spawnClouds(this.position, 0xa366ff, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
     bus.emit('boss:executePrompt', { visible: false });
     bus.emit('boss:defeated', { id: 'boss_mantis' });
     bus.emit('audio:sfx', { name: 'soul_absorb' });
@@ -129,7 +112,6 @@ export class BossMantis extends EnemyBase {
     this.phase = 1;
     this.movePhase = 'IDLE';
     this.clones.forEach((c) => (c.visible = false));
-    this.executeRing.visible = false;
     this.respawn();
   }
 
@@ -166,7 +148,7 @@ export class BossMantis extends EnemyBase {
     });
 
     if (this.executable) {
-      this.executeRing.rotation.z += dt * 2.5;
+      this.emitSoulSmoke(dt, 0xa366ff);
       this.animator.update(dt, 0, 0);
       return;
     }

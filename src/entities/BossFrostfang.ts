@@ -18,7 +18,7 @@ import { bus } from '../core/EventBus';
  * - Phase 1 (100%-55%): Twin Frost Lunge (Gold), Delayed Tail Whip (Gold), Glacial Breath Sweep (Crimson 120 deg)
  * - Phase 2 (<55%): Translucent Frost Armor (50% DR) shattered by 2 Perfect Parries OR baiting Crimson Horn Charge
  *   into arena env_ice_pillars (4s instant stun!) + Permafrost Spike Slam (Crimson tracking waves)
- * - [E] Soul-Steal Execution at <10% HP
+ * - [E] Soul-Steal Execution at 0 HP
  */
 export class BossFrostfang extends EnemyBase {
   engaged = false;
@@ -30,7 +30,6 @@ export class BossFrostfang extends EnemyBase {
   private armorParryHits = 0;
   private readonly armorMesh: THREE.Mesh;
   private readonly breathCone: THREE.Mesh;
-  private readonly executeRing: THREE.Mesh;
 
   private moveKind: 'LUNGE' | 'TAIL' | 'BREATH' | 'CHARGE' | 'SPIKE_SLAM' = 'LUNGE';
   private movePhase: 'IDLE' | 'WINDUP' | 'ACTIVE' | 'RECOVER' = 'IDLE';
@@ -90,24 +89,6 @@ export class BossFrostfang extends EnemyBase {
     );
     this.breathCone.visible = false;
     this.animator.root.add(this.breathCone);
-
-    // Golden Execute Ring at < 10% HP
-    const exGeo = new THREE.RingGeometry(2.6, 3.3, 32);
-    exGeo.rotateX(-Math.PI / 2);
-    this.executeRing = new THREE.Mesh(
-      exGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffd24c,
-        transparent: true,
-        opacity: 0.9,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.executeRing.position.y = 0.16;
-    this.executeRing.visible = false;
-    this.animator.root.add(this.executeRing);
   }
 
   override takeDamage(
@@ -117,24 +98,10 @@ export class BossFrostfang extends EnemyBase {
     knockbackForce: number,
     source: 'melee' | 'ice' | 'cleave' | 'phoenix' | 'parry_reflect' | 'crush',
   ): void {
-    if (!this.alive || this.defeated) return;
+    if (!this.alive || this.defeated || this.executable) return;
     const mult = this.frostArmorActive && source === 'melee' ? 0.5 : 1.0;
     const finalDmg = Math.max(1, Math.round(dmg * mult));
     super.takeDamage(finalDmg, postureDmg, knockbackDir, knockbackForce, source);
-
-    // Clamp at 1 HP for [E] Soul-Steal Finisher once below 10% HP!
-    if (this.hp <= this.maxHp * 0.1 && !this.defeated) {
-      this.hp = Math.max(1, this.hp);
-      this.alive = true;
-      this.executable = true;
-      this.state = 'STAGGERED';
-      this.movePhase = 'IDLE';
-      this.breathCone.visible = false;
-      this.telegraphRing.visible = false;
-      this.executeRing.visible = true;
-      this.animator.setPose('kneel', 10);
-      bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB FROSTFANG SOUL' });
-    }
   }
 
   shatterFrostArmor(): void {
@@ -156,15 +123,28 @@ export class BossFrostfang extends EnemyBase {
     });
   }
 
+  /** Only reached at 0 HP: the boss kneels until the player absorbs its soul with [E]. */
+  protected override die(): void {
+    this.hp = 0;
+    this.alive = true;
+    this.executable = true;
+    this.state = 'STAGGERED';
+    this.movePhase = 'IDLE';
+    this.breathCone.visible = false;
+    this.telegraphRing.visible = false;
+    this.animator.setPose('kneel', 10);
+    bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB FROSTFANG SOUL' });
+  }
+
   completeSoulSteal(): void {
     this.defeated = true;
     this.alive = false;
     this.executable = false;
-    this.executeRing.visible = false;
     this.armorMesh.visible = false;
     this.breathCone.visible = false;
     this.animator.root.visible = false;
     this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 0x8be2ff, 50, 14, 0.9, 1.0, 2);
+    this.vfx.spawnClouds(this.position, 0x8be2ff, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
     bus.emit('boss:executePrompt', { visible: false });
     bus.emit('boss:defeated', { id: 'boss_frostfang' });
     bus.emit('audio:sfx', { name: 'soul_absorb' });
@@ -179,7 +159,6 @@ export class BossFrostfang extends EnemyBase {
     this.armorParryHits = 0;
     this.armorMesh.visible = false;
     this.breathCone.visible = false;
-    this.executeRing.visible = false;
     this.movePhase = 'IDLE';
     this.respawn();
   }
@@ -223,7 +202,7 @@ export class BossFrostfang extends EnemyBase {
     });
 
     if (this.executable) {
-      this.executeRing.rotation.z += dt * 2.5;
+      this.emitSoulSmoke(dt, 0x8be2ff);
       this.animator.update(dt, 0, 0);
       return;
     }

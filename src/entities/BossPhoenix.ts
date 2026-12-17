@@ -42,7 +42,6 @@ export class BossPhoenix extends EnemyBase {
 
   // Tri-Obelisk Prison (Cyan sliceable constructs)
   private readonly obelisks: SolarObeliskConstruct[] = [];
-  private readonly executeRing: THREE.Mesh;
   private readonly assets: AssetManager;
 
   private moveKind: 'DIVE' | 'FEATHERS' | 'OBELISKS' = 'DIVE';
@@ -75,23 +74,6 @@ export class BossPhoenix extends EnemyBase {
     this.eggMesh.position.set(center.x, y, center.z);
     this.eggMesh.visible = false;
     scene.add(this.eggMesh);
-
-    const exGeo = new THREE.RingGeometry(3.0, 3.8, 32);
-    exGeo.rotateX(-Math.PI / 2);
-    this.executeRing = new THREE.Mesh(
-      exGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffb438,
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.executeRing.position.y = 0.2;
-    this.executeRing.visible = false;
-    this.animator.root.add(this.executeRing);
   }
 
   override takeDamage(
@@ -101,7 +83,7 @@ export class BossPhoenix extends EnemyBase {
     knockbackForce: number,
     source: 'melee' | 'ice' | 'cleave' | 'phoenix' | 'parry_reflect' | 'crush',
   ): void {
-    if (!this.alive || this.defeated) return;
+    if (!this.alive || this.defeated || this.executable) return;
 
     // During Solar Egg Rebirth Trial, damage chunks the Egg Shield!
     if (this.eggActive) {
@@ -115,21 +97,6 @@ export class BossPhoenix extends EnemyBase {
     }
 
     super.takeDamage(dmg, postureDmg, knockbackDir, knockbackForce, source);
-
-    if (this.hp <= this.maxHp * 0.1 && !this.defeated) {
-      this.hp = Math.max(1, this.hp);
-      this.alive = true;
-      this.executable = true;
-      this.state = 'STAGGERED';
-      this.movePhase = 'IDLE';
-      this.clearObelisks();
-      const arena = ZONES[3].arenaCenter!;
-      this.position.set(arena.x, arena.y, arena.z);
-      this.animator.root.position.copy(this.position);
-      this.executeRing.visible = true;
-      this.animator.setPose('kneel', 10);
-      bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB ASHEN PHOENIX SOUL' });
-    }
   }
 
   private shatterObelisk(ob: SolarObeliskConstruct): void {
@@ -264,16 +231,31 @@ export class BossPhoenix extends EnemyBase {
     this.obelisks.length = 0;
   }
 
+  /** Only reached at 0 HP: the boss kneels until the player absorbs its soul with [E]. */
+  protected override die(): void {
+    this.hp = 0;
+    this.alive = true;
+    this.executable = true;
+    this.state = 'STAGGERED';
+    this.movePhase = 'IDLE';
+    this.clearObelisks();
+    const arena = ZONES[3].arenaCenter!;
+    this.position.set(arena.x, arena.y, arena.z);
+    this.animator.root.position.copy(this.position);
+    this.animator.setPose('kneel', 10);
+    bus.emit('boss:executePrompt', { visible: true, label: 'ABSORB ASHEN PHOENIX SOUL' });
+  }
+
   completeSoulSteal(): void {
     this.defeated = true;
     this.alive = false;
     this.executable = false;
     this.eggActive = false;
     this.eggMesh.visible = false;
-    this.executeRing.visible = false;
     this.clearObelisks();
     this.animator.root.visible = false;
     this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 3, 0)), 0xffae38, 60, 16, 1.0, 1.1, 3);
+    this.vfx.spawnClouds(this.position, 0xffae38, 26, 2.5, 0.9, 4.0, 1.8, 1.0);
     bus.emit('boss:executePrompt', { visible: false });
     bus.emit('boss:defeated', { id: 'boss_phoenix' });
     bus.emit('audio:sfx', { name: 'soul_absorb' });
@@ -288,7 +270,6 @@ export class BossPhoenix extends EnemyBase {
     this.eggAttempted = false;
     this.eggMesh.visible = false;
     this.clearObelisks();
-    this.executeRing.visible = false;
     this.movePhase = 'IDLE';
     this.respawn();
   }
@@ -332,7 +313,7 @@ export class BossPhoenix extends EnemyBase {
     });
 
     if (this.executable) {
-      this.executeRing.rotation.z += dt * 2.5;
+      this.emitSoulSmoke(dt, 0xffae38);
       this.animator.update(dt, 0, 0);
       return;
     }

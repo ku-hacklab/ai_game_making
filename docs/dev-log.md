@@ -162,3 +162,4 @@
   - Checked in a live browser preview with screenshots: ice prison look and thaw, credits roll and final card.
   - Rounds not yet checked in a browser playthrough: cleave-line clear, ice aim, Ignis VFX, relic music.
 
+- 2026-12-17 (Claude Code): bosses 1–3 now fight to 0 HP before [E] (was 10%); execute ground rings replaced by coloured smoke. `npm run build` passes; playtested by team.

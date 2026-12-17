@@ -423,11 +423,22 @@ export class EnemyBase implements CombatTarget {
       this.velocity.z += knockbackDir.z * knockbackForce;
     }
 
-    this.applyPostureDamage(postureDmg);
+    if (this.hp > 0) this.applyPostureDamage(postureDmg);
 
     if (this.hp <= 0) {
       this.die(source === 'cleave');
     }
+  }
+
+  private soulSmokeTimer = 0;
+
+  /** Coloured smoke rising off a defeated boss while it waits for [E] (call every frame). */
+  protected emitSoulSmoke(dt: number, color: number): void {
+    this.soulSmokeTimer -= dt;
+    if (this.soulSmokeTimer > 0) return;
+    this.soulSmokeTimer = 0.12;
+    _projOrigin.set(this.position.x, this.position.y + this.height * 0.3, this.position.z);
+    this.vfx.spawnClouds(_projOrigin, color, 3, 1.0, 0.6, 2.6, 1.3, 1.2);
   }
 
   protected die(wasCleaved = false): void {
