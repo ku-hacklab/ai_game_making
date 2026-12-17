@@ -227,3 +227,89 @@ Instruments: Deep orchestral drum, low brass, strings, church bell.
 
 No melody after the first 8 seconds.
 ```
+
+## Teaser (17 Dec)
+
+Used in `docs/teaser.md`. Files are in `media/teaser/` (not in the build).
+
+### Narration — Gemini TTS (Google AI Studio), Single-speaker
+
+**Mother** (voice Sulafat), one file `mother.wav` → cut by `scripts/cut_teaser_vo.py`
+
+```
+Speak as a warm, loving mother telling her child an old legend. Natural, clear and calm, with gentle emotion. Slightly slower than normal. Do not whisper.
+Leave three seconds of silence after every line.
+```
+```
+Long ago... before the sky turned to ash... there was a stone that remembered time.
+They called it the Ember Stone. Whoever held its light... could bring back the morning.
+For a hundred years, our little village kept it safe.
+Every morning, the sun came through our window... and we were happy. We were home.
+I used to think... nothing could ever take that away.
+But one night... the sky turned red.
+Run! Don't look back!
+Fire took everything we loved... but it could not take you.
+Now the land lies broken... and four beasts guard what is left of it.
+Ice... shadow... flame... and the one who burned our sky.
+We are still with you... we always were.
+Be brave, my little ember... and rewind the world.
+```
+
+**Father** (voice Algieba), one file `father.wav`
+
+```
+Speak as a deep, calm, steady father. Natural and grounded, with quiet strength. Slightly slower than normal.
+Leave three seconds of silence after every line.
+```
+```
+Stay behind me. Whatever happens... protect the boy.
+Hold on, son... the fire remembers your name.
+Steady your feet. Read the strike. Then answer it.
+Our light was always inside you. Now... let it burn.
+```
+
+### Music — Gemini (Create music)
+
+**teaser_legend**
+```
+Create a 36-second instrumental track for a dark fantasy action game trailer. Instrumental only, no vocals, no lyrics.
+Mood: D major, 72 BPM. Warm, tender, nostalgic, like an old legend told at bedtime.
+Instruments: Celtic harp, wooden flute, lute, soft light strings.
+[0:00 - 0:12] Celtic harp alone plays a slow, simple, lullaby-like melody with long gaps.
+[0:12 - 0:28] Wooden flute takes the same melody, lute and light strings add warm morning light.
+[0:28 - 0:36] Everything thins out, the flute holds one long note, then a slow fade to silence.
+Acoustic medieval instruments only, no drums, no synths.
+```
+
+**teaser_ashes**
+```
+Create a 10-second instrumental track for a dark fantasy action game trailer. Instrumental only, no vocals, no lyrics.
+Mood: D minor, 56 BPM. Empty, grieving, lost.
+Instruments: Solo cello, detuned music box, low string drone.
+[0:00 - 0:10] A broken music box plays a few hesitant notes of a lullaby, then a solo cello answers with one fragile mourning phrase over a cold drone, and it ends unresolved.
+No drums, no percussion, no synths.
+```
+
+**teaser_battle**
+```
+Create a 44-second instrumental track for a dark fantasy action game trailer. Instrumental only, no vocals, no lyrics.
+Mood: D minor, 132 BPM. Relentless, heroic, dangerous.
+Instruments: Large war drums, taiko, low horns, driving low strings, solo cello carrying the main melody.
+[0:00 - 0:08] War drums alone build a heavy pulse, low strings join with a driving ostinato.
+[0:08 - 0:36] Solo cello plays a heroic, urgent version of a simple memorable melody over the drums, horns hit on every accent, the intensity rises without stopping.
+[0:36 - 0:44] Full orchestra hits one huge chord together, then a hard stop into silence.
+Real orchestral instruments only, no synths, no modern drum kit.
+```
+
+**teaser_rebirth**
+```
+Create a 20-second instrumental track for a dark fantasy action game trailer. Instrumental only, no vocals, no lyrics.
+Mood: D major, 70 BPM. Bittersweet, then triumphant and full of hope.
+Instruments: Celtic harp, solo cello, warm strings, soft low horns, one large slow war drum.
+[0:00 - 0:08] Harp and solo cello play a soft, tender melody, very quiet.
+[0:08 - 0:16] Warm strings and horns rise with the same melody, the war drum marks each bar, growing bright and golden.
+[0:16 - 0:20] One big final major chord, then a long natural fade.
+Real orchestral instruments only, no synths.
+```
+
+Gemini returned longer tracks than requested (61–108 s); the cut ranges used are in `docs/teaser.md`.

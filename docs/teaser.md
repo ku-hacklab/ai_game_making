@@ -1,0 +1,127 @@
+# Teaser: EMBERBOUND (~2:15)
+
+Mother tells the legend of the **Ember Stone** over real in-game footage. Every shot uses the game's own sounds (music, ambience, roars, combat SFX), with the narration on top. **Each boss fight uses that boss's own theme.**
+
+Files live in `media/teaser/` (outside `public/`, so they are not in the itch.io build).
+
+```
+media/teaser/
+  voice/   vo_teaser_m01–m12, m10a–m10d (Mother) · vo_teaser_f01–f04 (Father)   24 kHz mono WAV
+  music/   original teaser tracks from Gemini (teaser_legend / ashes / battle / rebirth)
+  cues/    music already cut to each shot's length, ready to drop into the edit
+```
+
+## Shot list (final timing)
+
+| # | Time | Shot | Camera | Music | SFX / ambience (in-game) | Voice |
+|---|---|---|---|---|---|---|
+| **Part 1: The legend** |||||||
+| 1 | 0:00–0:08 | Black → embers floating up | Fade in from black, slow tilt up following the embers | `cue_t1_legend` (whole Part 1) | wind (X1) | m01 |
+| 2 | 0:08–0:16 | Golden village from the air | Low drone shot over the rooftops, sun flaring behind the trees | ↑ | `amb_village` | m02 |
+| 3 | 0:16–0:24 | Ember Stone, runes glowing | Slow 180° orbit at low height | ↑ | stone hum (X2) | m03 |
+| 4 | 0:24–0:31 | Family at the table, morning light | Dolly-in through the window to the table | ↑ | `amb_town` | m04 |
+| 5 | 0:31–0:36 | Mother at the window | Slow push-in on her face | ↑ fades out | heartbeat (X3) | m05 |
+| **Part 2: The disaster** |||||||
+| 6 | 0:36–0:40 | The window turns red | Static shot | **silence** | `amb_cataclysm` fades in | m06 |
+| 7 | 0:40–0:46 | Dragon crosses the sky | Ground-level shot looking up as the dragon fills the frame | – | `ignis_roar` (in the gap after f01) | f01 |
+| 8 | 0:46–0:50 | House explodes | Fast push-in + shake, white flash | – | `explosion` + `rumble` | m07 |
+| 9 | 0:50–1:00 | The boy alone in the burning ruins | Slow pull-back rising into a wide shot | `cue_t2_ashes` | fire crackle (X4) + `amb_ashes` | m08 → f02 |
+| **Part 3: Title card** |||||||
+| 10 | 1:00–1:04 | Embers drawn into one point | Static, embers in the centre | – | reverse riser (X5) | – |
+| 11 | 1:04–1:10 | **"EMBERBOUND" slams in** with a flash and fire | Static, tiny shake on the hit | – | title boom (X6) + braam (X7), then silence | – |
+| **Part 4: Gameplay** |||||||
+| 12 | 1:10–1:18 | Fast sweep over the 4 zones, zone names on the beat | High aerial sweep | `cue_t3_battle_intro` (shots 12–13) | – | m09 |
+| 13 | 1:18–1:26 | Real combat: combo, dodge, perfect parry | Over-the-shoulder, cut on the hits | ↑ | `hit_1-3` `parry` `dodge` | f03 |
+| 14 | 1:26–1:32 | **Frostfang** | Low-angle reveal circling the boss + ice skill | **`cue_boss1_frostfang`** | `frost_roar` on the cut + ice | m10a "Ice…" |
+| 15 | 1:32–1:38 | **Astral Mantis** | Boss splits in two + cleave skill | **`cue_boss2_mantis`** | `mantis_cry` + cleave | m10b "…shadow…" |
+| 16 | 1:38–1:44 | **Phoenix** | Wings open, camera flies alongside | **`cue_boss3_phoenix`** | `phoenix_cry` + `wings_open` | m10c "…flame…" |
+| 17 | 1:44–1:54 | **Ignis Rex** → black | Close-up on the roaring face, hard cut to black | **`cue_boss4_ignis`** (hard stop) | `ignis_roar` | m10d "…and the one who burned our sky." |
+| **Part 5: Ending** |||||||
+| 18 | 1:54–2:03 | The parents shield the boy | Slow push-in on the light | `cue_t4a_rebirth_soft` | `grace` | f04 → m11 |
+| 19 | 2:03–2:09 | Rewind wave, the world turns gold | Camera rising fast | `cue_t4b_rebirth_finale` (to the end) | `time_rewind` + `rebirth_wave` + clock (X8) | – |
+| 20 | 2:09–2:15 | Golden morning + "REWIND THE WORLD" | Wide shot, title fades in | ↑ final chord | title hit (X9) | m12 |
+
+## Boss themes in the boss shots
+
+Instead of one battle track all the way through, the music changes on every boss shot, so each boss keeps its own identity like in the game:
+
+- `teaser_battle` only runs under the map sweep and combat (shots 12–13). Its drums build into the first boss.
+- **The cut to each boss lands on that theme's strongest drum or horn hit**, with the boss's roar laid on the same moment. The roar covers the music change, so the hard cuts don't jar.
+- **After each boss, the music cuts out for 0.1–0.2 s** before the next one. These are the beats where Mother says "Ice… / shadow… / flame…".
+- **Ignis Rex gets 10 s** (the others get 6), and ends on a hard cut to total silence before the ending.
+
+| Cue | Source (the boss's in-game music) | Range used | Why |
+|---|---|---|---|
+| `cue_boss1_frostfang` | `m06_maw_of_winter` | 15.00–21.00 s | loudest stretch, opens on a hit |
+| `cue_boss2_mantis` | `m07_four_cuts_to_silence` | 30.75–36.75 s | starts on the track's strongest hit |
+| `cue_boss3_phoenix` | `m08_pyre_of_rebirth` | 25.50–31.50 s | most intense stretch, ends on a hit at 31.5 |
+| `cue_boss4_ignis` | `m10a_ember_throne` | 21.25–31.25 s | starts on a hit; heaviest stretch |
+
+The ranges were chosen by measuring loudness and hit strength every 0.25 s. If a better phrase turns up by ear, change only the start time and re-cut with ffmpeg: `-ss <start> -t <length>`.
+
+Other cues:
+
+| Cue | Source | Range |
+|---|---|---|
+| `cue_t1_legend` | `teaser_legend` | 0–36 s, fading out over the last 4 s into the red-window silence |
+| `cue_t2_ashes` | `teaser_ashes` | 0–10 s (the quiet opening) |
+| `cue_t3_battle_intro` | `teaser_battle` | 0–16 s (the drum build) |
+| `cue_t4a_rebirth_soft` | `teaser_rebirth` | 0–9.5 s (the soft opening) |
+| `cue_t4b_rebirth_finale` | `teaser_rebirth` | 96–108.3 s (the climb to the final chord and its natural fade) |
+
+## Voice lines (cut and ready)
+
+Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as in the game). Loudness matches the in-game lines (about −18 LUFS).
+
+| File | Length | Line | Shot |
+|---|---|---|---|
+| `vo_teaser_m01` | 6.6 s | Long ago... before the sky turned to ash... there was a stone that remembered time. | 1 |
+| `vo_teaser_m02` | 5.9 s | They called it the Ember Stone. Whoever held its light... could bring back the morning. | 2 |
+| `vo_teaser_m03` | 3.7 s | For a hundred years, our little village kept it safe. | 3 |
+| `vo_teaser_m04` | 5.8 s | Every morning, the sun came through our window... and we were happy. We were home. | 4 |
+| `vo_teaser_m05` | 3.1 s | I used to think... nothing could ever take that away. | 5 |
+| `vo_teaser_m06` | 3.0 s | But one night... the sky turned red. | 6 |
+| `vo_teaser_m07` | 2.0 s | Run! Don't look back! | 8 |
+| `vo_teaser_m08` | 4.5 s | Fire took everything we loved... but it could not take you. | 9 |
+| `vo_teaser_m09` | 5.2 s | Now the land lies broken... and four beasts guard what is left of it. | 12 |
+| `vo_teaser_m10` | 5.4 s | Ice... shadow... flame... and the one who burned our sky. (all of it) | spare |
+| `vo_teaser_m10a` | 0.9 s | Ice... | 14 |
+| `vo_teaser_m10b` | 1.0 s | ...shadow... | 15 |
+| `vo_teaser_m10c` | 1.0 s | ...flame... | 16 |
+| `vo_teaser_m10d` | 2.0 s | ...and the one who burned our sky. | 17 |
+| `vo_teaser_m11` | 2.8 s | We are still with you... we always were. | 18 |
+| `vo_teaser_m12` | 3.4 s | Be brave, my little ember... and rewind the world. | 20 |
+| `vo_teaser_f01` | 4.9 s | Stay behind me. Whatever happens... protect the boy. | 7 |
+| `vo_teaser_f02` | 4.1 s | Hold on, son... the fire remembers your name. | 9 |
+| `vo_teaser_f03` | 4.7 s | Steady your feet. Read the strike. Then answer it. | 13 |
+| `vo_teaser_f04` | 6.3 s | Our light was always inside you. Now... let it burn. | 18 |
+
+If a new line doesn't work, use an in-game line from `public/audio/voice/` instead: shot 4 `vo_mother_flower` · 7 `vo_father_light` · 8 `vo_mother_hide` · 9 `vo_father_club` · 13 `vo_father_train` · 15 `vo_mother_mantis` · 16 `vo_father_wings` · 17 `vo_father_ignis` · 18 `vo_father_shield` / `vo_mother_shield` · 19 `vo_father_rewind` · 20 `vo_mother_home`
+
+### Check by ear
+
+- **m12 may be clipped at the end.** The generated `mother.wav` still has sound in its last 0.1 s, so "world" may be cut short. If it is, regenerate that line on its own and send it in.
+- **The m04/m05 boundary** was set from the pause pattern because the file has no long silence there. If m04 ends on "We were home" or m05 starts in the wrong place, move the boundary in `scripts/cut_teaser_vo.py` (m04 ends at 23.38 s, m05 starts at 24.42 s in `mother.wav`).
+- The other lines line up with the pauses in the text (12 lines, 25 phrases), so they should be right.
+
+## Still to make
+
+| # | Sound | Who | Status |
+|---|---|---|---|
+| X1 | night wind | Claude (Python synthesis) | not made |
+| X2 | Ember Stone hum | Claude | not made |
+| X3 | soft heartbeat, 2–3 beats | Claude | not made |
+| X4 | house fire crackle | Claude | not made |
+| X5 | reverse riser before the title, 3–4 s | Claude | not made |
+| X6 | title boom: deep hit + echo | Claude | not made |
+| X7 | braam chord layered with X6 | Claude | not made |
+| X8 | clock ticking backwards | Claude | not made |
+| X9 | soft final title hit | Claude | not made |
+
+Work still needed in the game before recording:
+1. **Ember Stone** (shot 3): a stone with glowing runes in the village. It doesn't exist yet.
+2. **Climax scene** (shot 18): the parents don't appear yet, and the white glare covers the screen.
+3. **Teaser mode**: one key plays the cinematic shots in order with the HUD hidden and letterbox bars.
+4. **Recording**: cinematic shots from teaser mode; combat and bosses (13–17) from real play, then edited together with title cards and subtitles.
+
+The prompts for every voice and music file are in `docs/audio-prompts.md` (Teaser section).
