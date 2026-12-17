@@ -8,13 +8,17 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "zip": "npm run build && cd dist && zip -qr ../emberbound-web.zip ."
+    "zip": "npm run build && cd dist && zip -qr ../emberbound-web.zip .",
+    "test": "vitest run",
+    "check:world": "node scripts/worldcheck.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "three": "^0.187.0"

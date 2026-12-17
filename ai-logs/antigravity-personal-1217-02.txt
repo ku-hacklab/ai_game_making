@@ -3740,7 +3740,7 @@ Comparing our branch against `origin/main` to make sure no upstream commits or e
     
     Command output:
     commit e415f001841314acb8eaeeb316a19b720566288a
-    Author: Tanawat599 <jettotanawatwork@gmail.com>
+    Author: Tanawat599 <<email-redacted>>
     Date:   Wed Dec 16 16:33:42 2026 +0700
     
         feat: add Lv1-10 progression, loot drops, 10 chests, roamers, respawn, and plan bug fixes
@@ -5076,7 +5076,7 @@ imator.ts), [PlayerController.ts](file:///c:/Users/pmthe/OneDrive/Documents/Work
     
     Command output:
     commit d1abde56abedd62f548c8a9a0a39a79e3c4b758e
-    Author: MyNameIsBBB <peeratus0912@gmail.com>
+    Author: MyNameIsBBB <<email-redacted>>
     Date:   Wed Dec 16 16:21:34 2026 +0700
     
         Re-encode model textures to 1024px WebP (208 MB -> 40 MB)

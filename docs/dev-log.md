@@ -3,11 +3,17 @@
 บันทึก library, เครื่องมือ, การตัดสินใจสำคัญ (ต้องระบุ library ที่ใช้ทุกตัว)
 
 ## Libraries
-- three (3D rendering) — npm
-- vite (build/dev server) — npm, dev
-- typescript — npm, dev
-- @types/three — npm, dev
-- Audio: Web Audio API (synthesized, no library). Physics: custom collision (Rapier only if needed)
+Runtime (shipped in the browser build)
+- **three** (3D rendering, includes GLTFLoader, DRACOLoader, MeshoptSimplifier, post-processing) — npm
+- Audio: Web Audio API (no library). Music, ambience and most SFX are pre-rendered files in `public/audio/`; some cues are synthesized at runtime (`AudioEngine`). Physics: custom collision (no physics library)
+
+Dev-only (never shipped; all npm, all in `package.json`)
+- **vite** (build/dev server), **typescript** (strict), **@types/three**
+- **vitest** — unit tests for pure logic (`npm test`, `tests/`)
+- **playwright-core** — browser smoke test `scripts/worldcheck.mjs` (`npm run check:world`, needs a local Chrome)
+- **@gltf-transform/cli** — offline GLB simplify / resize / WebP re-encode
+
+Offline tooling (not game code, not shipped): `scripts/teaser_audio.py` and `scripts/cut_teaser_vo.py` (Python, NumPy/SciPy/ffmpeg) cut the pitch-teaser audio; the SFX/ambience sources were synthesized with Python by Claude (see `EMBERBOUND_AUDIO_GUIDE.md`). The game itself is 100% TypeScript.
 
 ## AI tooling overview
 
@@ -189,3 +195,5 @@
   - **Bugfix (Final Boss Ignis Rex invisible)**: Fixed `story.dragonAshed` staying `true` after Finale/Ending when warping to Zone 4 (`StoryDirector.enterJourneyAtZone`), `BossRig` shader `uDissolve` staying at `1.0` across resets/replays (`BossRig.reset()` called from `BossIgnisRex.resetFight()` & `positionForClimax()`), `animator.root` position/rotation not syncing on reset/pre-engage, and `BossRig.attach()` running before `ProceduralAnimator` + `skin.updateWorldMatrix(true, true)` before `skin.bind()`. Also kept Ignis Rex visible during the Zone 4 aerial climb (`player.position.y > 40`).
 
 - 2026-12-17 (Claude Code): parent gait/sit/club-strike animations, ground-locked NPC walk (merged with teammate hug + 9-bone dragon rig), tilted dragon flyover, harder EMBERBOUND difficulty, tutorial card, fairy pathfinder trail, procedural stone bridge (replaces env_gothic_bridge.glb in the world). No new libraries. `npm run build` passes; checked with isolated renders, not a full playthrough.
+
+- 2026-12-17 (Claude Code): pre-judging self-review. Added `vitest` + `playwright-core` as dev dependencies, `tests/` (SaveSystem + progression/difficulty tables, 11 tests), `npm test` and `npm run check:world`. Split `three` into its own Vite chunk (entry 1.47 MB -> 0.72 MB, three 0.75 MB). Redacted personal e-mail addresses from two Antigravity logs, replaced the banner-only `claude-kit-1216-01.txt` with an honest session note. README gained a "Known limitations" section.

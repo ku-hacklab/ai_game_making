@@ -1091,7 +1091,7 @@
      
      Command output:
      commit 1c5dd8ba88049f9038d8558178243dcf4daee398 (origin/main, origin/HEAD)
-     Author: zawedut <kittipoomsuttilert@gmail.com>
+     Author: zawedut <<email-redacted>>
      Date:   Wed Dec 16 15:11:47 2026 +0700
      
          Add open world and content plans
