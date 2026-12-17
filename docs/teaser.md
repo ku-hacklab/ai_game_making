@@ -141,3 +141,13 @@ Work still needed in the game before recording:
 4. **Recording**: cinematic shots from teaser mode; combat and bosses (13–17) from real play, then edited together with title cards and subtitles.
 
 The prompts for every voice and music file are in `docs/audio-prompts.md` (Teaser section).
+
+## Rendering the video
+
+The teaser is rendered from the real game, frame by frame at 30 fps (1920×1080), so it never stutters:
+
+1. `npm run dev`, open the game, and keep the browser window visible (a hidden tab renders very slowly).
+2. In the console: `await teaser.record('s04_prologue')` for one shot, or `teaser.list()` for all of them. Set `teaser.preview = true` first for a quick low-resolution check.
+3. `python3 scripts/teaser_video.py` joins the frames from `recordings/teaser/` with the teaser audio and the game sound effects logged in each gameplay shot → `media/teaser/emberbound_teaser.mp4` (not in git; about 230 MB).
+
+Shots, camera paths, slow motion, title cards and embers are all in `src/dev/TeaserShots.ts` (DEV only, not in the build). The engine gained `manualStep` / `step()` / `fixedSize` / `beforeRender` for this; normal play is unchanged.

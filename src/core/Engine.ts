@@ -333,17 +333,17 @@ export class Engine {
     this.updaters.push(fn);
   }
 
-  private applyDpr(): void {
+  applyDpr(): void {
     const cap = this.quality === 'ULTRA' ? 1.5 : DPR_STEPS[this.dprStep];
-    const dpr = Math.min(window.devicePixelRatio || 1, cap);
+    const dpr = this.fixedSize ? 1 : Math.min(window.devicePixelRatio || 1, cap);
     this.renderer.setPixelRatio(dpr);
     this.stats.dpr = dpr;
     this.resize();
   }
 
   resize(): void {
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
+    const w = Math.max(1, this.fixedSize?.[0] ?? window.innerWidth);
+    const h = Math.max(1, this.fixedSize?.[1] ?? window.innerHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -424,6 +424,13 @@ export class Engine {
     }
   }
 
+  /** DEV teaser recorder: when true the rAF loop stops advancing and step() drives every frame. */
+  manualStep = false;
+  /** DEV teaser recorder: runs after the updaters, right before the frame is rendered (camera overrides). */
+  beforeRender: (() => void) | null = null;
+  /** DEV teaser recorder: render at this exact size instead of the window size. */
+  fixedSize: [number, number] | null = null;
+
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -433,22 +440,34 @@ export class Engine {
       const now = performance.now();
       const rawDt = Math.min((now - this.lastFrameMs) * 0.001, 0.05);
       this.lastFrameMs = now;
-      const unscaledDt = this.paused ? 0 : rawDt;
-      const dt = unscaledDt * this.timeScale;
-      this.elapsed += dt;
-      WorldMorphUniforms.uTime.value = this.elapsed;
-
-      for (let i = 0; i < this.updaters.length; i++) {
-        this.updaters[i](dt, unscaledDt, this.elapsed);
-      }
-      this.updatePostFx(rawDt);
-
-      this.renderer.info.reset();
-      this.lights.beforeRender();
-      this.composer.render();
+      if (this.manualStep) return;
+      this.frame(rawDt);
       this.measure(rawDt);
     };
     loop();
+  }
+
+  /** Advance and render exactly one frame of rawDt seconds (used by the DEV teaser recorder). */
+  step(rawDt: number, render = true): void {
+    this.frame(rawDt, render);
+  }
+
+  private frame(rawDt: number, render = true): void {
+    const unscaledDt = this.paused ? 0 : rawDt;
+    const dt = unscaledDt * this.timeScale;
+    this.elapsed += dt;
+    WorldMorphUniforms.uTime.value = this.elapsed;
+
+    for (let i = 0; i < this.updaters.length; i++) {
+      this.updaters[i](dt, unscaledDt, this.elapsed);
+    }
+    this.updatePostFx(rawDt);
+    if (!render) return;
+    this.beforeRender?.();
+
+    this.renderer.info.reset();
+    this.lights.beforeRender();
+    this.composer.render();
   }
 
   private measure(dt: number): void {

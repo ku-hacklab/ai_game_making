@@ -6,3 +6,6 @@ dist/
 *.local
 .DS_Store
 *.zip
+recordings/
+media/teaser/teaser_audio_preview.mp3
+media/teaser/emberbound_teaser.mp4

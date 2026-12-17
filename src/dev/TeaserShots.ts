@@ -1,0 +1,697 @@
+/**
+ * DEV ONLY: the teaser's shots (docs/teaser.md). start/end are teaser seconds and
+ * line up with media/teaser/teaser_audio_preview.mp3; update() gets the time since
+ * the shot started. c.w is window (the DEV globals: story, player, allBosses ...).
+ */
+import * as THREE from 'three';
+
+export interface ShotCtx {
+  camPos: THREE.Vector3;
+  camLook: THREE.Vector3;
+  sunAt: THREE.Vector3;
+  fov: number;
+  roll: number;
+  /** game-time multiplier for the next frame (slow motion < 1) */
+  speed: number;
+  /** false: the game's own camera (cutscene or gameplay) is used, optionally nudged by camMod */
+  camOverride: boolean;
+  camMod: ((cam: THREE.PerspectiveCamera) => void) | null;
+  /** game seconds to advance invisibly before the next frame (a cut) */
+  skip: number;
+  skipUntil: (() => boolean) | null;
+  /** > 0: override the post-process exposure (the game default is 1.08) */
+  exposure: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  w: any;
+}
+
+export interface Shot {
+  name: string;
+  start: number;
+  end: number;
+  warm?: number;
+  setup(c: ShotCtx): void | Promise<void>;
+  update(c: ShotCtx, t: number, dt: number): void;
+  teardown?(c: ShotCtx): void;
+  fade?(t: number): number;
+  fadeColor?(t: number): string;
+  overlay?(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number): void;
+  overlayTop?(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number): void;
+}
+
+export function createCtx(): ShotCtx {
+  return {
+    camPos: new THREE.Vector3(),
+    camLook: new THREE.Vector3(),
+    sunAt: new THREE.Vector3(),
+    fov: 50,
+    roll: 0,
+    speed: 1,
+    camOverride: true,
+    camMod: null,
+    skip: 0,
+    skipUntil: null,
+    exposure: 0,
+    w: window,
+  };
+}
+
+// ───────────────────────── helpers ─────────────────────────
+
+type V3 = readonly [number, number, number];
+const _d = new THREE.Vector3();
+const _m = new THREE.Vector3();
+
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const smooth = (x: number): number => {
+  const k = clamp01(x);
+  return k * k * (3 - 2 * k);
+};
+const easeInOut = (x: number): number => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(x));
+const easeOut = (x: number): number => 1 - (1 - clamp01(x)) ** 3;
+/** 0 → 1 over [a, b] */
+const ramp = (t: number, a: number, b: number): number => clamp01((t - a) / (b - a));
+/** in over [a, a+i], out over [b-o, b] */
+const window01 = (t: number, a: number, b: number, i: number, o: number): number =>
+  Math.min(ramp(t, a, a + i), 1 - ramp(t, b - o, b));
+const at = (t: number, x: number): boolean => Math.abs(t - x) < 1 / 60;
+
+function path(c: ShotCtx, k: number, p0: V3, p1: V3, l0: V3, l1: V3, f0: number, f1: number): void {
+  c.camPos.set(p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k);
+  c.camLook.set(l0[0] + (l1[0] - l0[0]) * k, l0[1] + (l1[1] - l0[1]) * k, l0[2] + (l1[2] - l0[2]) * k);
+  c.fov = f0 + (f1 - f0) * k;
+}
+
+function shake(v: THREE.Vector3, t: number, amp: number): void {
+  v.x += (Math.sin(t * 41.3) + Math.sin(t * 23.7 + 1.3)) * 0.5 * amp;
+  v.y += (Math.sin(t * 37.1 + 0.7) + Math.sin(t * 19.3 + 2.1)) * 0.5 * amp;
+  v.z += (Math.sin(t * 29.9 + 2.9) + Math.sin(t * 17.1 + 0.4)) * 0.5 * amp;
+}
+
+/** deterministic 0..1 noise */
+const rnd = (i: number, k: number): number => {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+interface EmberOpts {
+  count: number;
+  alpha: number;
+  /** 0: free rising embers, 1: all gathered at the centre */
+  gather?: number;
+  /** > 0: burst outward from the centre, seconds since the burst */
+  burst?: number;
+  seed?: number;
+  size?: number;
+}
+
+function embers(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number, o: EmberOpts): void {
+  if (o.alpha <= 0.001) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const cx = W / 2;
+  const cy = H / 2;
+  const span = H * 1.3;
+  for (let i = 0; i < o.count; i++) {
+    const seed = (o.seed ?? 0) * 1000 + i;
+    const v = (26 + rnd(seed, 1) * 70) * s;
+    let x = rnd(seed, 2) * W + Math.sin(t * (0.4 + rnd(seed, 3) * 0.6) + rnd(seed, 4) * 6.28) * 34 * s;
+    let y = H + 30 * s - ((rnd(seed, 5) * span + v * t) % span);
+    const gk = o.gather ?? 0;
+    if (gk > 0) {
+      const delay = rnd(seed, 6) * 0.35;
+      const k = easeInOut(clamp01((gk - delay) / (1 - delay)));
+      const sw = (1 - k) * 0.9;
+      const ang = Math.atan2(y - cy, x - cx) + sw * 1.6;
+      const r = Math.hypot(x - cx, y - cy) * (1 - k);
+      x = cx + Math.cos(ang) * r;
+      y = cy + Math.sin(ang) * r;
+    }
+    if ((o.burst ?? 0) > 0) {
+      const b = o.burst ?? 0;
+      const ang = rnd(seed, 7) * Math.PI * 2;
+      const sp = (220 + rnd(seed, 8) * 900) * s;
+      const d = (sp * (1 - Math.exp(-b * 1.8))) / 1.8;
+      x = cx + Math.cos(ang) * d * 1.6;
+      y = cy + Math.sin(ang) * d * 0.8 - b * 40 * s;
+    }
+    const flick = 0.55 + 0.45 * Math.sin(t * (5 + rnd(seed, 9) * 7) + seed);
+    const r = (1.2 + rnd(seed, 10) * 3.2) * s * (o.size ?? 1);
+    const a = o.alpha * flick * (0.5 + rnd(seed, 11) * 0.5);
+    const grd = g.createRadialGradient(x, y, 0, x, y, r * 4);
+    const hot = rnd(seed, 12) > 0.7;
+    grd.addColorStop(0, hot ? `rgba(255,236,190,${a})` : `rgba(255,190,110,${a})`);
+    grd.addColorStop(0.25, `rgba(255,120,40,${a * 0.55})`);
+    grd.addColorStop(1, 'rgba(255,60,10,0)');
+    g.fillStyle = grd;
+    g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+  }
+  g.restore();
+}
+
+function glow(g: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, rgb = '255,170,80'): void {
+  if (a <= 0.001) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const grd = g.createRadialGradient(x, y, 0, x, y, r);
+  grd.addColorStop(0, `rgba(${rgb},${a})`);
+  grd.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = grd;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+  g.restore();
+}
+
+function text(
+  g: CanvasRenderingContext2D,
+  str: string,
+  x: number,
+  y: number,
+  px: number,
+  alpha: number,
+  opts: { spacing?: string; color?: string; glow?: number; weight?: number } = {},
+): void {
+  if (alpha <= 0.001) return;
+  g.save();
+  g.globalAlpha = clamp01(alpha);
+  g.font = `${opts.weight ?? 400} ${px}px Cinzel, Georgia, serif`;
+  (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = opts.spacing ?? '0.2em';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(255,170,70,0.75)';
+  g.shadowBlur = opts.glow ?? 0;
+  g.fillStyle = opts.color ?? '#ffe2a4';
+  g.fillText(str, x, y);
+  g.restore();
+}
+
+function line(g: CanvasRenderingContext2D, cx: number, y: number, half: number, alpha: number, s: number): void {
+  if (alpha <= 0.001) return;
+  g.save();
+  const grd = g.createLinearGradient(cx - half, 0, cx + half, 0);
+  grd.addColorStop(0, 'rgba(230,190,120,0)');
+  grd.addColorStop(0.5, `rgba(230,190,120,${alpha * 0.9})`);
+  grd.addColorStop(1, 'rgba(230,190,120,0)');
+  g.fillStyle = grd;
+  g.fillRect(cx - half, y, half * 2, Math.max(1, 1.5 * s));
+  g.restore();
+}
+
+/** Boss name card in the lower third */
+function bossCard(
+  g: CanvasRenderingContext2D,
+  t: number,
+  W: number,
+  H: number,
+  s: number,
+  name: string,
+  epithet: string,
+  a: number,
+  b: number,
+): void {
+  const k = window01(t, a, b, 0.5, 0.6);
+  if (k <= 0) return;
+  const y = H * 0.71;
+  text(g, epithet.toUpperCase(), W / 2, y - 44 * s, 20 * s, k * 0.85, { spacing: '0.45em', color: '#d9c39a' });
+  line(g, W / 2, y - 22 * s, 360 * s, k, s);
+  text(g, name, W / 2, y + 16 * s, 58 * s, k, { spacing: '0.22em', glow: 18 * s, color: '#ffe7b6' });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const story = (c: ShotCtx): any => c.w.story;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const player = (c: ShotCtx): any => c.w.player;
+
+function godMode(c: ShotCtx): void {
+  const p = player(c);
+  p.hp = p.maxHp;
+  p.stamina = p.maxStamina;
+  p.iFrameTimer = 1; // no hits taken, so no red hurt flash in the teaser
+  if ('mana' in p && 'maxMana' in p) p.mana = p.maxMana;
+}
+
+function press(c: ShotCtx, action: string): void {
+  c.w.input.pushBuffer(action);
+}
+
+/** Put the hero in front of a boss, armed and with every spell. */
+function stageBoss(c: ShotCtx, zone: number, bossIdx: number, dist: number, side = 0): void {
+  const w = c.w;
+  story(c).enterJourneyAtZone(zone);
+  const p = player(c);
+  p.unlockedIce = p.unlockedCleave = p.unlockedPhoenix = p.unlockedFlight = true;
+  const b = w.allBosses[bossIdx];
+  const px = b.position.x + Math.sin(side) * dist;
+  const pz = b.position.z + Math.cos(side) * dist;
+  const py = zone === 4 ? b.position.y : w.terrain.getTerrainHeight(px, pz);
+  p.position.set(px, py, pz);
+  p.yaw = Math.atan2(b.position.x - px, b.position.z - pz);
+  p.controlsLocked = false;
+  w.input.enabled = true;
+}
+
+/** Low orbit framing the hero and the boss. */
+function orbitBoss(
+  c: ShotCtx,
+  t: number,
+  T: number,
+  bossIdx: number,
+  a0: number,
+  a1: number,
+  r: number,
+  h: number,
+  lookUp: number,
+  fov: number,
+): void {
+  const b = c.w.allBosses[bossIdx].position;
+  const p = player(c).position;
+  _m.copy(b).lerp(p, 0.3);
+  const a = a0 + (a1 - a0) * easeInOut(t / T);
+  c.camPos.set(_m.x + Math.sin(a) * r, _m.y + h, _m.z + Math.cos(a) * r);
+  c.camLook.set(_m.x, _m.y + lookUp, _m.z);
+  c.fov = fov;
+  c.sunAt.copy(_m);
+}
+
+// ───────────────────────── shots ─────────────────────────
+
+const PRO = 24; // the prologue recording starts at 0:24
+const END = 114;
+
+export const SHOTS: Shot[] = [
+  // 0:00–0:08 · embers rise out of the dark
+  {
+    name: 's01_embers',
+    start: 0,
+    end: 8,
+    warm: 2,
+    setup(c) {
+      story(c).enterTitleMode();
+      c.camPos.set(0, 30, 160);
+      c.camLook.set(0, 5, 120);
+    },
+    update() {},
+    fade: () => 1,
+    overlayTop(g, t, W, H, s) {
+      const a = ramp(t, 0.3, 2.6) * (1 - ramp(t, 6.6, 8));
+      glow(g, W / 2, H * 1.05, H * 0.9, 0.16 * a, '255,110,40');
+      embers(g, t + 3, W, H, s, { count: 170, alpha: Math.min(1, a * 1.4), seed: 1, size: 1.8 });
+    },
+  },
+
+  // 0:08–0:16 · the golden village from the air
+  {
+    name: 's02_village',
+    start: 8,
+    end: 16,
+    setup(c) {
+      story(c).enterTitleMode();
+    },
+    update(c, t) {
+      path(c, easeInOut(t / 8), [-46, 30, 92], [-18, 14, 128], [-4, 5, 120], [0, 6, 150], 52, 46);
+      c.sunAt.set(0, 5, 140);
+    },
+    fade: (t) => 1 - smooth(t / 1.6),
+    overlay(g, t, W, H, s) {
+      embers(g, t + 11, W, H, s, { count: 40, alpha: 0.5 * (1 - ramp(t, 0, 3)), seed: 1 });
+    },
+  },
+
+  // 0:16–0:24 · the Ember Stone (the Chronos Signet on its altar in the Ash Citadel)
+  {
+    name: 's03_stone',
+    start: 16,
+    end: 24,
+    warm: 20,
+    setup(c) {
+      const st = story(c);
+      st.enterJourneyAtZone(4);
+      st.ensureRelic();
+      st.relicGroup.visible = true;
+      st.relicGroup.position.copy(st.relicPos);
+      player(c).position.set(st.relicPos.x, st.relicPos.y, st.relicPos.z + 40);
+    },
+    update(c, t, dt) {
+      const st = story(c);
+      st.animateRelic(dt, 0.35 + 0.2 * Math.sin(t * 1.3), 0);
+      const r = st.relicPos;
+      const k = easeInOut(t / 8);
+      const a = -0.6 * Math.PI + k * Math.PI;
+      const rad = 3.6 - 1.3 * k;
+      c.camPos.set(r.x + Math.sin(a) * rad, r.y + 2.2 + k * 0.9, r.z + Math.cos(a) * rad);
+      c.camLook.set(r.x, r.y + 2.75, r.z);
+      c.fov = 38;
+      c.sunAt.copy(r);
+      c.exposure = 1.0;
+    },
+    fade: (t) => 1 - ramp(t, 0, 0.8),
+    overlay(g, t, W, H, s) {
+      embers(g, t + 20, W, H, s, { count: 40, alpha: 0.45, seed: 2, size: 0.9 });
+    },
+  },
+
+  // 0:24–1:00 · one continuous run of the prologue (Scene 3 + Scene 4) with time remapping
+  {
+    name: 's04_prologue',
+    start: PRO,
+    end: 60,
+    warm: 1,
+    setup(c) {
+      const st = story(c);
+      st.startAct0Morning();
+      st.startScene3Dragon();
+      c.camOverride = false;
+    },
+    update(c, t) {
+      const T = PRO + t;
+      const st = story(c);
+      c.camMod = null;
+      if (T < 31) c.speed = 0.714;
+      else if (T < 36) c.speed = 0.7;
+      else if (T < 40) c.speed = 0.5;
+      else if (T < 44.5) c.speed = 0.444;
+      else if (T < 49.2) c.speed = 0.34;
+      else if (T < 50) c.speed = 0.875;
+      else c.speed = 0.85;
+      if (at(T, 31)) c.skip = 3.0; // cut: Father walks out → Mother at the door
+      if (at(T, 36)) c.skip = 0.1;
+      if (at(T, 50)) c.skipUntil = () => st.stage === 'PROLOGUE_RUINS_CS';
+
+      if (T >= 44.5 && T < 49.25) {
+        const k = ramp(T, 44.5, 49.2);
+        c.camMod = (cam) => {
+          cam.getWorldDirection(_d);
+          cam.position.addScaledVector(_d, easeOut(k) * 0.9);
+          shake(cam.position, T, 0.012 + k * k * 0.05);
+        };
+      } else if (T >= 49.25 && T < 50) {
+        c.camMod = (cam) => shake(cam.position, T, 0.08 * (1 - ramp(T, 49.25, 50)));
+      }
+      if (T >= 50) {
+        // the boy alone in the ruins: Scene 4's own camera, lifted slowly and brightened
+        c.camOverride = false;
+        const k = easeInOut((T - 50) / 10);
+        c.camMod = (cam) => {
+          cam.position.y += k * 2.2;
+        };
+        c.exposure = 1.7;
+      } else {
+        c.camOverride = false;
+      }
+    },
+    fade(t) {
+      const T = PRO + t;
+      if (T < 25) return 1 - ramp(T, PRO, 25);
+      if (T >= 49.1 && T < 50) return 0.95 * (1 - ramp(T, 49.25, 49.95)) * ramp(T, 49.1, 49.22);
+      if (T >= 50 && T < 51) return 1 - ramp(T, 50, 50.9);
+      if (T > 58.5) return ramp(T, 58.5, 60);
+      return 0;
+    },
+    fadeColor: (t) => (PRO + t >= 49 && PRO + t < 50 ? '#fff3dc' : '#000'),
+    overlay(g, t, W, H, s) {
+      const T = PRO + t;
+      if (T >= 36 && T < 50) embers(g, t, W, H, s, { count: 40, alpha: 0.35 * ramp(T, 36, 40), seed: 3, size: 0.8 });
+      if (T >= 50) embers(g, t, W, H, s, { count: 70, alpha: 0.7, seed: 4 });
+    },
+  },
+
+  // 1:00–1:10 · title card
+  {
+    name: 's10_title',
+    start: 60,
+    end: 70,
+    warm: 1,
+    setup() {},
+    update() {},
+    fade: () => 1,
+    overlayTop(g, t, W, H, s) {
+      const T = 60 + t;
+      const out = 1 - ramp(T, 69, 70);
+      const slam = 64;
+      if (T < slam) {
+        const k = ramp(T, 60.2, slam);
+        embers(g, t, W, H, s, { count: 140, alpha: ramp(T, 60, 61) * out, gather: k, seed: 5 });
+        glow(g, W / 2, H / 2, (60 + 220 * k * k) * s, 0.15 + 0.6 * k * k);
+      } else {
+        const b = T - slam;
+        embers(g, t, W, H, s, { count: 140, alpha: (1 - ramp(b, 1.5, 5)) * out, burst: b + 0.02, seed: 5 });
+        glow(g, W / 2, H / 2, 700 * s, 0.35 * Math.exp(-b * 1.2) * out);
+        const sc = 1 + 0.12 * Math.exp(-b * 9);
+        const jx = b < 0.4 ? Math.sin(b * 90) * 6 * s * (1 - b / 0.4) : 0;
+        g.save();
+        g.translate(W / 2 + jx, H / 2 - 18 * s);
+        g.scale(sc, sc);
+        text(g, 'EMBERBOUND', 0, 0, 132 * s, out, { spacing: '0.2em', glow: 40 * s, color: '#ffe3a8', weight: 700 });
+        g.restore();
+        line(g, W / 2, H / 2 + 52 * s, 420 * s, ramp(b, 0.6, 1.6) * out, s);
+        text(g, 'REWIND THE WORLD', W / 2, H / 2 + 92 * s, 30 * s, ramp(b, 0.9, 2.0) * out, {
+          spacing: '0.55em',
+          color: '#e5c38a',
+        });
+        // white hit flash
+        const f = Math.exp(-b * 7);
+        if (f > 0.01) {
+          g.fillStyle = `rgba(255,240,215,${f * 0.85})`;
+          g.fillRect(0, 0, W, H);
+        }
+      }
+    },
+  },
+
+  // 1:10–1:18 · the four zones
+  {
+    name: 's12_zones',
+    start: 70,
+    end: 78,
+    setup(c) {
+      story(c).enterJourneyAtZone(1);
+    },
+    update(c, t) {
+      const i = Math.max(0, Math.min(3, Math.floor(t / 2)));
+      const k = easeOut((t - i * 2) / 2);
+      const P: [V3, V3, V3, V3][] = [
+        [[-62, 32, 56], [-84, 16, 36], [-105, 4, 15], [-105, 2, 15]],
+        [[-36, 34, -66], [-56, 20, -86], [-75, 10, -105], [-75, 8, -108]],
+        [[22, 58, -82], [40, 46, -100], [65, 40, -125], [65, 38, -125]],
+        [[28, 108, -100], [44, 100, -118], [65, 96, -147], [65, 94, -147]],
+      ];
+      const q = P[i];
+      path(c, k, q[0], q[1], q[2], q[3], 54, 48);
+      c.sunAt.copy(c.camLook);
+      // the world streams around the hero: park him (out of frame) at the target
+      player(c).position.set(q[2][0], q[2][1], q[2][2]);
+      godMode(c);
+      c.exposure = i === 1 ? 1.45 : 0;
+    },
+    fade: (t) => 1 - ramp(t, 0, 0.25),
+    overlayTop(g, t, W, H, s) {
+      const names = ['FROSTFANG RIVER VALLEY', 'CURSED ANCIENT FOREST', 'SKY-SHATTERED SPIRE', 'FLOATING ASH CITADEL'];
+      const i = Math.max(0, Math.min(3, Math.floor(t / 2)));
+      const k = window01(t - i * 2, 0, 2, 0.25, 0.3);
+      text(g, names[i], W / 2, H * 0.74, 40 * s, k, { spacing: '0.4em', glow: 14 * s });
+      line(g, W / 2, H * 0.74 + 32 * s, 300 * s, k, s);
+    },
+  },
+
+  // 1:18–1:26 · real combat
+  {
+    name: 's13_combat',
+    start: 78,
+    end: 86,
+    warm: 30,
+    setup(c) {
+      const w = c.w;
+      story(c).enterJourneyAtZone(1);
+      const p = player(c);
+      p.unlockedIce = true;
+      w.input.enabled = true;
+      const list = (w.enemyMgr.enemies ?? []) as { alive: boolean; position: THREE.Vector3 }[];
+      let best: { alive: boolean; position: THREE.Vector3 } | null = null;
+      let bd = 1e9;
+      for (const e of list) {
+        if (!e.alive) continue;
+        const d = e.position.distanceTo(p.position);
+        if (d < bd) {
+          bd = d;
+          best = e;
+        }
+      }
+      if (best) {
+        const e = best.position;
+        p.position.set(e.x + 3.5, w.terrain.getTerrainHeight(e.x + 3.5, e.z + 3.5), e.z + 3.5);
+        p.yaw = Math.atan2(e.x - p.position.x, e.z - p.position.z);
+      }
+      press(c, 'lockOn');
+      c.camOverride = false;
+    },
+    update(c, t) {
+      godMode(c);
+      c.speed = 1;
+      const beats: [number, string][] = [
+        [0.2, 'attack'], [0.6, 'attack'], [1.0, 'attack'], [1.9, 'dodge'], [2.6, 'attack'], [3.0, 'attack'],
+        [3.4, 'attack'], [4.4, 'parry'], [5.0, 'attack'], [5.4, 'attack'], [5.8, 'attack'], [6.6, 'spell1'], [7.3, 'attack'],
+      ];
+      for (const [bt, a] of beats) if (at(t, bt)) press(c, a);
+    },
+    fade: (t) => 1 - ramp(t, 0, 0.2),
+  },
+
+  // 1:26–1:32 · Frostfang
+  {
+    name: 's14_frostfang',
+    start: 86,
+    end: 92,
+    warm: 75,
+    setup(c) {
+      stageBoss(c, 1, 0, 9, 0.4);
+    },
+    update(c, t) {
+      godMode(c);
+      if (at(t, 0.3) || at(t, 3.4)) press(c, 'spell1');
+      if ([1.2, 1.6, 2.0, 4.3, 4.7].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 2.8)) press(c, 'dodge');
+      orbitBoss(c, t, 6, 0, 1.25, 0.55, 15, 1.2, 3.2, 44);
+    },
+    overlayTop(g, t, W, H, s) {
+      bossCard(g, t, W, H, s, 'FROSTFANG DRAKE', 'Scourge of the Frozen Vale', 0.5, 5.6);
+    },
+  },
+
+  // 1:32–1:38 · Astral Mantis
+  {
+    name: 's15_mantis',
+    start: 92,
+    end: 98,
+    warm: 75,
+    setup(c) {
+      stageBoss(c, 2, 1, 8, -0.5);
+    },
+    update(c, t) {
+      godMode(c);
+      if ([0.4, 0.8, 1.2, 2.6, 3.0, 3.4, 4.6, 5.0].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 1.9)) press(c, 'dodge');
+      if (at(t, 4.1)) press(c, 'parry');
+      orbitBoss(c, t, 6, 1, -1.1, -0.35, 13, 1.0, 2.6, 46);
+    },
+    overlayTop(g, t, W, H, s) {
+      bossCard(g, t, W, H, s, 'ASTRAL MANTIS', 'Severer of Horizons', 0.5, 5.6);
+    },
+  },
+
+  // 1:38–1:44 · Ashen Phoenix
+  {
+    name: 's16_phoenix',
+    start: 98,
+    end: 104,
+    warm: 90,
+    setup(c) {
+      stageBoss(c, 3, 2, 10, 0);
+      const z = c.w.allBosses[2].position;
+      const p = player(c);
+      p.position.set(65, c.w.terrain.getTerrainHeight(65, -115), -115);
+      p.yaw = Math.atan2(z.x - p.position.x, z.z - p.position.z);
+    },
+    update(c, t) {
+      godMode(c);
+      if (at(t, 0.6) || at(t, 3.6)) press(c, 'spell3');
+      if ([1.5, 1.9, 2.3, 4.5, 4.9].some((x) => at(t, x))) press(c, 'attack');
+      const b = c.w.allBosses[2].position;
+      const a = 2.4 + easeInOut(t / 6) * 0.9;
+      c.camPos.set(b.x + Math.sin(a) * 16, b.y + 2 - t * 0.3, b.z + Math.cos(a) * 16);
+      c.camLook.set(b.x, b.y + 1, b.z);
+      c.fov = 48;
+      c.sunAt.copy(b);
+      c.exposure = 1.25;
+    },
+    overlayTop(g, t, W, H, s) {
+      bossCard(g, t, W, H, s, 'ASHEN PHOENIX', 'Keeper of the Dying Sun', 0.5, 5.6);
+    },
+  },
+
+  // 1:44–1:54 · Ignis Rex, hard cut to black
+  {
+    name: 's17_ignis',
+    start: 104,
+    end: END,
+    warm: 160,
+    setup(c) {
+      stageBoss(c, 4, 3, 16, 0);
+    },
+    update(c, t) {
+      godMode(c);
+      if ([4.0, 4.4, 4.8, 6.4, 6.8, 8.2, 8.6].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 5.6)) press(c, 'dodge');
+      if (at(t, 7.4)) press(c, 'spell1');
+      const b = c.w.allBosses[3].position;
+      if (t < 3.4) {
+        // close on the roaring head, slowly pushing in from below
+        const k = easeOut(t / 3.4);
+        c.camPos.set(b.x + 5 - k * 1.5, b.y + 3.0 + k * 0.8, b.z + 15 - k * 4);
+        c.camLook.set(b.x, b.y + 5.5, b.z);
+        c.fov = 42 - k * 6;
+        c.sunAt.copy(b);
+      } else {
+        orbitBoss(c, t - 3.4, 6.2, 3, 0.7, 0.15, 15, 4.0, 4.0, 52);
+      }
+      c.exposure = 1.4;
+    },
+    fade: (t) => (t > 9.55 ? 1 : 0),
+    overlayTop(g, t, W, H, s) {
+      bossCard(g, t, W, H, s, 'IGNIS REX', "Sovereign of the World's End", 4.0, 9.4);
+    },
+  },
+
+  // 1:54–2:15 · the parents' sacrifice, the rewind, the golden morning
+  {
+    name: 's18_ending',
+    start: END,
+    end: 135,
+    warm: 1,
+    setup(c) {
+      const w = c.w;
+      w.story.enterJourneyAtZone(4);
+      const ig = w.allBosses[3];
+      player(c).position.set(ig.position.x, ig.position.y, ig.position.z + 8);
+      ig.hp = 0;
+      w.story.triggerParentsSacrificeClimax(ig.position.clone());
+      c.camOverride = false;
+      c.skip = 2.0;
+    },
+    update(c, t) {
+      const T = END + t;
+      const w = c.w;
+      const st = w.story;
+      c.speed = T < 123 ? 0.667 : 1;
+      const relicStep = (): void => {
+        if (st.stage === 'OUTRO_JUDGMENT_READY') st.judgmentPressed = true;
+        if (st.stage === 'OUTRO_RELIC') {
+          const r = st.relicPos;
+          w.player.position.set(r.x, r.y, r.z + 3);
+          w.input.enabled = true;
+          w.input.keys.add('KeyT');
+        }
+      };
+      if (at(T, 123)) c.skipUntil = () => (relicStep(), st.stage === 'CLIMAX_TWIST');
+      if (T >= 123) relicStep();
+      if (st.stage === 'ENDING_ORBIT') w.input.keys.delete('KeyT');
+      if (at(T, 129)) c.skip = 3.4;
+    },
+    fade(t) {
+      const T = END + t;
+      if (T < 115) return 1 - ramp(T, END, 115);
+      if (T > 122.6 && T < 123) return ramp(T, 122.6, 123);
+      if (T >= 123 && T < 123.5) return 1 - ramp(T, 123, 123.5);
+      if (T > 134.2) return ramp(T, 134.2, 135);
+      return 0;
+    },
+    overlayTop(g, t, W, H, s) {
+      const T = END + t;
+      const out = 1 - ramp(T, 134.2, 135);
+      text(g, 'EMBERBOUND', W / 2, H * 0.36, 84 * s, ramp(T, 131.2, 132.6) * out, { spacing: '0.22em', glow: 30 * s, weight: 700 });
+      line(g, W / 2, H * 0.36 + 40 * s, 300 * s, ramp(T, 131.8, 133) * out, s);
+      text(g, 'REWIND THE WORLD', W / 2, H * 0.36 + 72 * s, 24 * s, ramp(T, 132.2, 133.4) * out, {
+        spacing: '0.55em',
+        color: '#f1d9a8',
+      });
+    },
+  },
+];

@@ -401,7 +401,8 @@ async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
   wisps = new DualWispGuide(engine.scene, textures, (x, z, y) => terrain.getTerrainHeight(x, z, y));
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
-  if (import.meta.env.DEV) Object.assign(window, { story });
+  if (import.meta.env.DEV) Object.assign(window, { story, input });
+  if (import.meta.env.DEV) void Promise.all([import('./dev/Teaser'), import('./dev/TeaserShots')]).then(([t, s]) => t.installTeaser(s.createCtx()));
 
   bossIgnisRex.onTriggerParentsClimax = (ignisPos) => {
     story.triggerParentsSacrificeClimax(ignisPos);
