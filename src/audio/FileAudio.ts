@@ -27,6 +27,11 @@ interface LoopVoice {
 }
 
 const MUSIC_CACHE = 4;
+/** Recordings with a lot of 2–6 kHz "ting" energy (measured): routed through an extra darkening filter. */
+const BRIGHT_SFX = new Set([
+  'parry', 'ice_shatter', 'cleave_cut', 'cleave_sheath', 'air_dash', 'steam_blast', 'ice_cast',
+  'mantis_cry', 'mantis_death', 'mantis_hurt',
+]);
 const DUCK_VOICE = 0.32; // ≈ −10 dB
 const DUCK_HIT = 0.5; // ≈ −6 dB
 
@@ -42,6 +47,8 @@ export class FileAudio {
   private musicBus: GainNode;
   private ambBus: GainNode;
   private sfxBus: GainNode;
+  /** Extra tone-down stage for BRIGHT_SFX, feeding sfxBus. */
+  private sfxDark: AudioNode;
   private voiceBus: GainNode;
   private duck: GainNode;
 
@@ -67,7 +74,28 @@ export class FileAudio {
     this.voiceBus.gain.value = 1.0;
     this.musicBus.connect(this.duck).connect(out);
     this.ambBus.connect(out);
-    this.sfxBus.connect(out);
+    // Every SFX recording: soften the top end so hits and UI never sound shrill.
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 4200;
+    shelf.gain.value = -5;
+    const top = ctx.createBiquadFilter();
+    top.type = 'lowpass';
+    top.frequency.value = 9500;
+    top.Q.value = 0.5;
+    this.sfxBus.connect(shelf).connect(top).connect(out);
+    // Bright recordings: notch the 3–4 kHz "ting" and roll off above 6 kHz.
+    const notch = ctx.createBiquadFilter();
+    notch.type = 'peaking';
+    notch.frequency.value = 3400;
+    notch.Q.value = 0.9;
+    notch.gain.value = -7;
+    const dark = ctx.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = 6200;
+    dark.Q.value = 0.5;
+    notch.connect(dark).connect(this.sfxBus);
+    this.sfxDark = notch;
     this.voiceBus.connect(out);
   }
 
@@ -247,7 +275,7 @@ export class FileAudio {
     src.playbackRate.value = rate;
     const g = this.ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(this.sfxBus);
+    src.connect(g).connect(BRIGHT_SFX.has(id) ? this.sfxDark : this.sfxBus);
     src.start(0, t.syncAt ?? 0);
     src.onended = () => g.disconnect();
     return true;

@@ -163,3 +163,8 @@
   - Rounds not yet checked in a browser playthrough: cleave-line clear, ice aim, Ignis VFX, relic music.
 
 - 2026-12-17 (Claude Code): bosses 1–3 now fight to 0 HP before [E] (was 10%); execute ground rings replaced by coloured smoke. `npm run build` passes; playtested by team.
+
+### 17 Dec • SFX tone-down: no more shrill "ting" (Claude Code / Opus, personal)
+- Measured every file in `public/audio/sfx` with ffmpeg (energy above 4 kHz and in the 2–6 kHz presence band). The shrill ones were `parry`, `ice_shatter`, `cleave_cut`, `cleave_sheath`, `air_dash`, `steam_blast`, `ice_cast` and the Mantis cries; hits and UI were already fine.
+- `FileAudio`: all SFX recordings now pass a −5 dB high shelf at 4.2 kHz and a 9.5 kHz lowpass; the bright list above also gets a −7 dB peak cut at 3.4 kHz and a 6.2 kHz lowpass (nodes built once, no per-play allocation beyond the existing source/gain). Simulated with ffmpeg: the "ting" band drops 6–8 dB on those files, hit sounds are unchanged.
+- `InventoryUI`: the equip blip (sine 1350→1900 Hz) is now a low triangle 440→560 Hz under a 1.4 kHz lowpass.

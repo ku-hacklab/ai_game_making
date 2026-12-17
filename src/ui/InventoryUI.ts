@@ -82,10 +82,15 @@ export class InventoryUI {
       src.connect(gain);
       src.start();
     } else {
+      // Soft low blip, not a high "ting": triangle under a lowpass.
       const osc = ctx.createOscillator();
-      osc.frequency.value = kind === 'click' ? 320 : 1350;
-      osc.frequency.exponentialRampToValueAtTime(kind === 'click' ? 120 : 1900, t + duration);
-      osc.connect(gain);
+      osc.type = 'triangle';
+      osc.frequency.value = kind === 'click' ? 260 : 440;
+      osc.frequency.exponentialRampToValueAtTime(kind === 'click' ? 120 : 560, t + duration);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1400;
+      osc.connect(lp).connect(gain);
       osc.start();
       osc.stop(t + duration);
     }
