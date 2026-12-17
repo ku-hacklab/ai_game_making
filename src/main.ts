@@ -82,6 +82,7 @@ async function bootstrap(): Promise<void> {
   input.sensitivity = saved.mouseSensitivity;
   const audio = new AudioEngine();
   audio.setVolume(saved.masterVolume);
+  if (import.meta.env.DEV) void import('./dev/SfxBoard').then((m) => m.installSfxBoard(audio));
 
   const textures = bakeAllTextures();
   const assets = new AssetManager(textures);

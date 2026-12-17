@@ -27,6 +27,20 @@ interface LoopVoice {
 }
 
 const MUSIC_CACHE = 4;
+/** Recordings with a lot of 2–6 kHz "ting" energy (measured): routed through an extra darkening filter. */
+const BRIGHT_SFX = new Set([
+  'parry', 'air_dash', 'steam_blast',
+  'mantis_cry', 'mantis_death', 'mantis_hurt',
+]);
+/**
+ * Ringing metal recordings: pitched down, cut hard above 2.4 kHz, played quieter and faded out early
+ * so the cleave reads as a low, heavy cut without a long "ting" tail. tail = seconds before the fade ends.
+ */
+const DEEP_SFX: Record<string, { rate: number; gain: number; tail: number }> = {
+  cleave_cut: { rate: 0.8, gain: 0.6, tail: 0.38 },
+  cleave_sheath: { rate: 0.78, gain: 0.5, tail: 0.3 },
+  cleave_collapse: { rate: 0.9, gain: 0.8, tail: 1.6 },
+};
 const DUCK_VOICE = 0.32; // ≈ −10 dB
 const DUCK_HIT = 0.5; // ≈ −6 dB
 
@@ -42,6 +56,10 @@ export class FileAudio {
   private musicBus: GainNode;
   private ambBus: GainNode;
   private sfxBus: GainNode;
+  /** Extra tone-down stage for BRIGHT_SFX, feeding sfxBus. */
+  private sfxDark: AudioNode;
+  /** Heavier tone-down stage for DEEP_SFX, feeding sfxBus. */
+  private sfxDeep: AudioNode;
   private voiceBus: GainNode;
   private duck: GainNode;
 
@@ -67,7 +85,44 @@ export class FileAudio {
     this.voiceBus.gain.value = 1.0;
     this.musicBus.connect(this.duck).connect(out);
     this.ambBus.connect(out);
-    this.sfxBus.connect(out);
+    // Every SFX recording: soften the top end so hits and UI never sound shrill.
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 4200;
+    shelf.gain.value = -5;
+    const top = ctx.createBiquadFilter();
+    top.type = 'lowpass';
+    top.frequency.value = 9500;
+    top.Q.value = 0.5;
+    this.sfxBus.connect(shelf).connect(top).connect(out);
+    // Bright recordings: notch the 3–4 kHz "ting" and roll off above 6 kHz.
+    const notch = ctx.createBiquadFilter();
+    notch.type = 'peaking';
+    notch.frequency.value = 3400;
+    notch.Q.value = 0.9;
+    notch.gain.value = -7;
+    const dark = ctx.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = 6200;
+    dark.Q.value = 0.5;
+    notch.connect(dark).connect(this.sfxBus);
+    this.sfxDark = notch;
+    const deepCut = ctx.createBiquadFilter();
+    deepCut.type = 'lowpass';
+    deepCut.frequency.value = 2400;
+    deepCut.Q.value = 0.6;
+    const deepCut2 = ctx.createBiquadFilter();
+    deepCut2.type = 'lowpass';
+    deepCut2.frequency.value = 2400;
+    deepCut2.Q.value = 0.6;
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowshelf';
+    body.frequency.value = 300;
+    body.gain.value = 4;
+    const lift = ctx.createGain();
+    lift.gain.value = 1.15; // make up for some of the removed top end
+    deepCut.connect(deepCut2).connect(body).connect(lift).connect(this.sfxBus);
+    this.sfxDeep = deepCut;
     this.voiceBus.connect(out);
   }
 
@@ -244,11 +299,19 @@ export class FileAudio {
     const t = this.tracks.get(id)!;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = rate;
+    const deep = DEEP_SFX[id];
+    src.playbackRate.value = rate * (deep?.rate ?? 1);
     const g = this.ctx.createGain();
-    g.gain.value = gain;
-    src.connect(g).connect(this.sfxBus);
+    g.gain.value = gain * (deep?.gain ?? 1);
+    src.connect(g).connect(deep ? this.sfxDeep : BRIGHT_SFX.has(id) ? this.sfxDark : this.sfxBus);
     src.start(0, t.syncAt ?? 0);
+    if (deep) {
+      // Kill the ring: short fade before the recording's own tail.
+      const end = now + deep.tail;
+      g.gain.setValueAtTime(g.gain.value, Math.max(now, end - 0.14));
+      g.gain.linearRampToValueAtTime(0, end);
+      src.stop(end + 0.02);
+    }
     src.onended = () => g.disconnect();
     return true;
   }
