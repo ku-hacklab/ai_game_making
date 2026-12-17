@@ -443,7 +443,12 @@ export class CutsceneDirector {
       k0.pos[2] + (k1.pos[2] - k0.pos[2]) * a,
     );
     this.player.yaw = lerpAngle(k0.yaw, k1.yaw, a);
-    this.player.cutsceneWalkSpeed = a < 0.999 ? (k0.walkSpeed ?? 0) : 0;
+    // Gait speed follows the distance actually covered in this segment, so feet never slide or
+    // march on the spot. Near-instant segments are camera-cut teleports: keep the authored speed.
+    const span = k1.t - k0.t;
+    const dist = Math.hypot(k1.pos[0] - k0.pos[0], k1.pos[2] - k0.pos[2]);
+    this.player.cutsceneWalkSpeed =
+      a >= 0.999 || dist < 0.05 ? 0 : span < 0.05 ? (k0.walkSpeed ?? 0) : Math.min(6, dist / span);
   }
 
   private setScreenFade(opacity: number, color: string): void {

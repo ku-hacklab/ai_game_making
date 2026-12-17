@@ -215,6 +215,10 @@ export class CharacterAnimator {
     if (hug > 0.001) this.rig.hug(hug, this.model === 'npc_mother' ? -1 : 1);
     if (dt > 0) this.rig.finish(dt); // damped, follow-through blending of the final pose
   }
+  /** Parents' extra story poses, applied on top of the current pose. */
+  sit(weight: number, t: number, eat: number) { this.rig?.sit(weight, t, eat); }
+  clubStrike(raise: number, swing: number) { this.rig?.clubStrike(raise, swing); }
+
   restartMotion() { this.elapsed = 0; this.action?.reset(); }
 
   mobPose(motion: MobMotion, dt: number, frozen: boolean) {
@@ -267,9 +271,10 @@ export class CharacterAnimator {
       this.mob.pose(motion as MobMotion, this.elapsed, dt);
     } else {
       if (this.model === 'hero_boy') this.rig.update(speed, vy, ground, dt, !!this.preview);
+      else if (motion === 'walk' || motion === 'run') this.rig.stroll(speed, dt);
       else {
         this.rig.tickTime(dt);
-        this.rig.social(motion, this.elapsed, this.gaze, speed);
+        this.rig.social(motion, this.elapsed, this.gaze);
       }
       if (motion.startsWith('attack')) this.rig.attack(motion === 'attack2' ? 2 : motion === 'attack3' ? 3 : 1, phase);
       const duration = motion === 'death' ? 0.85 : motion === 'hit' ? 0.32 : 0.42;

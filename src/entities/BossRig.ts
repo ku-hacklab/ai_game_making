@@ -232,22 +232,31 @@ export class BossRig {
    * Scripted flight (story flyovers). `phase` is the wingbeat angle (sin > 0 = downstroke),
    * `amp` 0 (glide, wings spread) to 1 (full beat). Head and tail follow with a lag and lean into `turn`.
    */
-  flight(phase: number, amp: number, turn: number): void {
-    const beat = Math.sin(phase);
+  flight(phase: number, amp: number, turn: number, tilt = 0): void {
+    // The sculpt stands upright; when the body is tilted forward by `tilt`, the wings must still
+    // beat around the direction of travel and sweep around world up.
+    const forward = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const up = new THREE.Vector3(0, Math.cos(tilt), -Math.sin(tilt));
+    const sweep = new THREE.Quaternion();
+    // Wing height: top at phase 0, pulled down while sin > 0. The skew makes the power stroke
+    // quicker than the recovery, which reads as weight.
+    const warped = phase - 0.35 * Math.sin(phase);
+    const beat = Math.cos(warped), power = Math.sin(warped);
     this.driveDragon(phase, amp, turn, 0);
+    if (this.dragon) this.dragon.uFlap.value = warped + Math.PI / 2; // shader wave is sine-based
     for (let i = 0; i < this.joints.length; i++) {
       const j = this.joints[i], b = this.bones[i + 1], side = j.side;
       switch (j.part) {
         case 'wing':
           // Wings sweep forward a little on the downstroke, fold back on the upstroke.
-          b.rotation.set(0, side * (0.22 * Math.cos(phase) * amp - 0.06),
-            side * (0.1 + (0.62 * beat) * amp + 0.06 * (1 - amp)));
+          b.quaternion.setFromAxisAngle(forward, side * (0.12 + 0.7 * beat * amp + 0.06 * (1 - amp)))
+            .multiply(sweep.setFromAxisAngle(up, side * (-0.26 * power * amp + 0.04)));
           break;
         case 'neck':
-          b.rotation.set(-0.06 * Math.sin(phase - 0.6) * amp + 0.08, turn * 0.35, -turn * 0.08);
+          b.rotation.set(-0.06 * Math.sin(phase - 0.6) * amp + 0.08 - tilt * 0.25, turn * 0.35, -turn * 0.08);
           break;
         case 'head':
-          b.rotation.set(-0.08 * Math.sin(phase - 1.0) * amp + 0.04, turn * 0.35, -turn * 0.12);
+          b.rotation.set(-0.08 * Math.sin(phase - 1.0) * amp + 0.04 - tilt * 0.3, turn * 0.35, -turn * 0.12);
           break;
         case 'arm':
           // Forearms tuck sleekly back under the chest during flight
@@ -413,9 +422,9 @@ function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']>
           float wingW = smoothstep(0.17, 0.34, ax) * smoothstep(0.33, 0.45, position.y);
           float span = max(0.0, ax - 0.17);
           // Tip lags the shoulder: extra bend = wave(at span) - wave(at shoulder)
-          float lagWave = sin(uFlap - span * 7.0) - sin(uFlap);
-          transformed.y += wingW * span * lagWave * 0.5 * uAmp;
-          transformed.z -= wingW * span * span * cos(uFlap - span * 7.0) * 0.6 * uAmp;
+          float lagWave = sin(uFlap - span * 3.0) - sin(uFlap);
+          transformed.y += wingW * span * lagWave * 0.3 * uAmp;
+          transformed.z -= wingW * span * span * cos(uFlap - span * 3.0) * 0.3 * uAmp;
           // Travelling S-wave along the spine: tail whips, neck sways and leans into turns
           float tailW = smoothstep(-0.1, -0.42, position.z);
           float neckW = smoothstep(0.1, 0.36, position.z) * smoothstep(0.32, 0.46, position.y);

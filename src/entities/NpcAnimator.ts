@@ -16,10 +16,20 @@ export class NpcAnimator {
   private oneShot = 0;
   private stance: 'idle' | 'talk' | 'wave' | 'sparring' = 'idle';
   private weapon: THREE.Object3D | null = null;
+  private readonly lastPos = new THREE.Vector3();
+  private gait = 0;
   /** Outro layers: 0..1 reunion hug, 0..1 raised-arm spirit shield (+ strain shake). */
   hugBlend = 0;
   shieldBlend = 0;
   shieldStrain = 0;
+  /** Supper layers: 0..1 seated, 0..1 spooning stew. */
+  sitBlend = 0;
+  eatBlend = 0;
+  private time = 0;
+  private raise = 0;
+  private swing = 0;
+  private windup = 0;
+  private strikeTime = 0;
   private spiritMat: THREE.MeshBasicMaterial | null = null;
   private readonly spiritU = { uSpTime: { value: 0 }, uSpCrack: { value: 0 }, uSpDissolve: { value: 0 } };
   private readonly savedMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
@@ -40,21 +50,29 @@ export class NpcAnimator {
     if (!wrist) return;
     const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
     const grip = new THREE.Group();
-    grip.position.set(-0.044, 0, 0.014);
-    grip.rotation.set(-0.68, 0.28, -0.22);
+    grip.position.set(-0.042, -0.018, 0.03); // middle of the right palm, from the wrist
+    // Aim the club forward and a little down in the idle pose; the arm swings carry it from there.
+    this.root.updateWorldMatrix(true, true);
+    const held = this.root.getWorldQuaternion(new THREE.Quaternion()).invert()
+      .multiply(wrist.getWorldQuaternion(new THREE.Quaternion()));
+    const aim = new THREE.Vector3(-0.12, -0.3, 1).normalize().applyQuaternion(held.invert());
+    grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim);
     obj.scale.multiplyScalar(0.42 / Math.max(0.01, Math.max(size.x, size.y, size.z)));
-    obj.position.set(0, -0.42 * 0.17, 0);
+    obj.position.set(0, -0.42 * 0.13, 0); // fist closes just above the butt of the handle
     grip.add(obj);
     wrist.add(grip);
   }
 
   setPose(pose: AnimPose, duration = 0.4): void {
+    this.windup = pose === 'windup' ? Math.max(0.2, duration) : 0;
+    this.strikeTime = pose === 'lunge' || pose.startsWith('attack') ? 0.75 : 0; // chop, then follow-through
     if (pose === 'windup') {
       this.stance = 'sparring';
       this.character.play('sparring');
     } else if (pose === 'lunge' || pose.startsWith('attack')) {
-      this.oneShot = Math.max(0.35, duration);
-      this.character.play('attack');
+      this.oneShot = 0.75;
+      this.stance = 'sparring';
+      this.character.play('sparring');
     } else if (pose === 'stagger') {
       this.oneShot = Math.max(0.32, duration);
       this.character.play('hit');
@@ -163,8 +181,32 @@ export class NpcAnimator {
       this.oneShot -= dt;
       if (this.oneShot <= 0) this.character.play(this.stance === 'idle' ? undefined : this.stance);
     }
-    if (hero && this.stance !== 'sparring') this.character.face(hero, dt, moveSpeed);
-    else this.character.update(dt, moveSpeed, 0, true);
+    // Scripted moves only set the root position: feed the real ground speed to the gait so feet step.
+    const moved = Math.hypot(this.root.position.x - this.lastPos.x, this.root.position.z - this.lastPos.z);
+    this.lastPos.copy(this.root.position);
+    const speed = moveSpeed || (dt > 0 && moved < 1.5 ? Math.min(7, moved / dt) : 0); // big jumps are teleports
+    // Smoothed so uneven scripted steps do not flicker between walking and standing.
+    this.gait = moved < 1.5 ? THREE.MathUtils.damp(this.gait, speed, 12, dt) : 0;
+    if (this.gait > 0.3) {
+      if (moveSpeed > 0 && hero) this.character.face(hero, dt, this.gait);
+      else this.character.update(dt, this.gait, 0, true);
+    }
+    else if (hero && this.stance !== 'sparring') this.character.face(hero, dt);
+    else this.character.update(dt, 0, 0, true);
+    this.time += dt;
+    if (this.sitBlend > 0.001) this.character.sit(this.sitBlend, this.time, this.eatBlend);
+    // Club swing: slow readable wind-up, fast chop, then ease back to guard.
+    if (this.strikeTime > 0) {
+      this.strikeTime -= dt;
+      this.swing = Math.min(1, this.swing + dt / 0.14);
+      this.raise = this.strikeTime > 0.25 ? 1 : Math.max(0, this.strikeTime / 0.25);
+    } else if (this.windup > 0) {
+      this.raise = Math.min(1, this.raise + dt / (this.windup * 0.7));
+      this.swing = 0;
+    } else {
+      this.raise = Math.max(0, this.raise - dt * 5);
+    }
+    this.character.clubStrike(this.raise, this.swing);
     this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain, dt);
   }
 }

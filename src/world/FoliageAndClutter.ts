@@ -616,9 +616,6 @@ export class FoliageAndClutter {
       { x: 8.0, z: 128, rot: Math.PI },
       { x: -8.0, z: 108, rot: 0 },
       { x: 8.0, z: 108, rot: Math.PI, addLight: true },
-      // Gothic Bridge South (Village) & North (Frostfang) bank abutments aligned with road approach
-      { x: -53.0, z: 78.5, rot: -1.0, addLight: true },
-      { x: -71.0, z: 57.5, rot: Math.PI - 1.0 },
       // Shrines
       { x: ZONES[1].shrinePos.x - 3.2, z: ZONES[1].shrinePos.z + 1.5, rot: 0 },
       { x: ZONES[2].shrinePos.x + 3.2, z: ZONES[2].shrinePos.z + 1.5, rot: Math.PI, addLight: true },

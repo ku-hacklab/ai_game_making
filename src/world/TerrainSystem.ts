@@ -8,6 +8,7 @@ import {
   ZONES,
   WATERFALL_POS,
 } from './WorldMapConfig';
+import { BRIDGE } from './StoneBridge';
 import type { BakedTextures } from '../shaders/TextureBaker';
 import { createTerrainSplatMaterial } from '../shaders/TerrainSplatShader';
 
@@ -117,6 +118,7 @@ export class TerrainSystem {
     hz: number;
     y: number;
     rotY: number;
+    slope: number;
   }> = [];
   private readonly elevatedDisks: Array<{ cx: number; cz: number; radius: number; y: number }> = [];
 
@@ -175,11 +177,17 @@ export class TerrainSystem {
     this.mesh.updateMatrix();
 
     // Register Gothic Bridge walkable deck aligned straight along the road crossing the river (exact top surface y = 2.64m)
-    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 11.8, 3.3, 2.64, GOTHIC_BRIDGE_ROT_Y);
+    // The deck and the south ramp of the great bridge (slope is height gained per metre along +x).
+    const along = (d: number) => [GOTHIC_BRIDGE_POS.x + Math.cos(GOTHIC_BRIDGE_ROT_Y) * d, GOTHIC_BRIDGE_POS.z - Math.sin(GOTHIC_BRIDGE_ROT_Y) * d] as const;
+    const { deck, end, rampTop, rampStart, rampBase } = BRIDGE;
+    const hz = BRIDGE.halfWidth - 0.3;
+    this.registerElevatedRect(...along((rampTop + end) / 2), (end - rampTop) / 2, hz, deck, GOTHIC_BRIDGE_ROT_Y);
+    this.registerElevatedRect(...along((rampStart + rampTop) / 2), (rampTop - rampStart) / 2, hz,
+      (deck + rampBase) / 2, GOTHIC_BRIDGE_ROT_Y, (deck - rampBase) / (rampTop - rampStart));
   }
 
-  registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0): void {
-    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY });
+  registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0, slope = 0): void {
+    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY, slope });
   }
 
   registerElevatedDisk(cx: number, cz: number, radius: number, y: number): void {
@@ -307,8 +315,9 @@ export class TerrainSystem {
       const s = Math.sin(r.rotY);
       const rx = lx * c - lz * s;
       const rz = lx * s + lz * c;
-      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= r.y - 3.2) {
-        h = Math.max(h, r.y);
+      const top = r.y + rx * r.slope;
+      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= top - 3.2) {
+        h = Math.max(h, top);
       }
     }
 
