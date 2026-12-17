@@ -261,6 +261,11 @@ Be brave, my little ember... and rewind the world.
 Speak as a deep, calm, steady father. Natural and grounded, with quiet strength. Slightly slower than normal.
 Leave three seconds of silence after every line.
 ```
+That version came out too deep (about 77 Hz vs 95 Hz in the game), so it was regenerated with:
+```
+Speak as a calm, steady father. Natural and grounded, warm, with quiet strength. Normal speaking pitch, not deep. Slightly slower than normal.
+Leave three seconds of silence after every line.
+```
 ```
 Stay behind me. Whatever happens... protect the boy.
 Hold on, son... the fire remembers your name.

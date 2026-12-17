@@ -7,7 +7,8 @@ M = [  # (id, start, end) speech bounds from silencedetect -32 dB
  ('m05', 24.42, 27.12), ('m06', 28.24, 30.82), ('m07', 31.49, 33.08), ('m08', 34.06, 38.10),
  ('m09', 39.34, 44.16), ('m10', 45.10, 50.11), ('m10a', 45.10, 45.57), ('m10b', 46.11, 46.68),
  ('m10c', 47.28, 47.84), ('m10d', 48.54, 50.11), ('m11', 51.27, 53.63), ('m12', 54.71, 57.99)]
-F = [('f01', 0.00, 4.63), ('f02', 6.62, 10.26), ('f03', 12.07, 16.34), ('f04', 17.92, 24.11)]
+# Father v2 (regenerated 17 Dec, normal pitch), saved as father.wav
+F = [('f01', 0.00, 3.92), ('f02', 4.82, 8.54), ('f03', 9.62, 14.10), ('f04', 15.65, 21.53)]
 def cut(path, rows, gain, total):
     for id_, a, b in rows:
         s = max(0, a - 0.12); e = min(total, b + 0.30); d = e - s
@@ -16,4 +17,4 @@ def cut(path, rows, gain, total):
                         '-af',af,'-ar','24000','-ac','1',f'{out}/vo_teaser_{id_}.wav'], check=True)
         print(id_, f'{d:.2f}s')
 cut(src + '/mother.wav', M, 0, 57.99)
-cut(src + '/father.wav', F, 1.5, 24.11)
+cut(src + '/father.wav', F, 0, 21.53)

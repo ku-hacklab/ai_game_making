@@ -30,7 +30,7 @@ media/teaser/
 | 10 | 1:00–1:04 | Embers drawn into one point | Static, embers in the centre | – | reverse riser (X5) | – |
 | 11 | 1:04–1:10 | **"EMBERBOUND" slams in** with a flash and fire | Static, tiny shake on the hit | – | title boom (X6) + braam (X7), then silence | – |
 | **Part 4: Gameplay** |||||||
-| 12 | 1:10–1:18 | Fast sweep over the 4 zones, zone names on the beat | High aerial sweep | `cue_t3_battle_intro` (shots 12–13) | – | m09 |
+| 12 | 1:10–1:18 | Fast sweep over the 4 zones, zone names on the beat | High aerial sweep | `cue_t3_battle` (shots 12–13) | – | m09 |
 | 13 | 1:18–1:26 | Real combat: combo, dodge, perfect parry | Over-the-shoulder, cut on the hits | ↑ | `hit_1-3` `parry` `dodge` | f03 |
 | 14 | 1:26–1:32 | **Frostfang** | Low-angle reveal circling the boss + ice skill | **`cue_boss1_frostfang`** | `frost_roar` on the cut + ice | m10a "Ice…" |
 | 15 | 1:32–1:38 | **Astral Mantis** | Boss splits in two + cleave skill | **`cue_boss2_mantis`** | `mantis_cry` + cleave | m10b "…shadow…" |
@@ -46,32 +46,48 @@ media/teaser/
 Instead of one battle track all the way through, the music changes on every boss shot, so each boss keeps its own identity like in the game:
 
 - `teaser_battle` only runs under the map sweep and combat (shots 12–13). Its drums build into the first boss.
-- **The cut to each boss lands on that theme's strongest drum or horn hit**, with the boss's roar laid on the same moment. The roar covers the music change, so the hard cuts don't jar.
-- **After each boss, the music cuts out for 0.1–0.2 s** before the next one. These are the beats where Mother says "Ice… / shadow… / flame…".
-- **Ignis Rex gets 10 s** (the others get 6), and ends on a hard cut to total silence before the ending.
+- **Each boss's music lands on its theme's strongest drum or horn hit**, together with the boss's roar.
+- **No hard cuts (crossfade):** the incoming theme starts 0.6 s early and fades in, so its hit lands on the cut at full volume. The outgoing theme keeps playing 1 s past the cut and fades out underneath. The roar covers the join.
+- **Ignis Rex gets 10 s** (the others get 6), and fades out quickly (0.4 s) into silence before the ending, keeping the impact without a click.
 
-| Cue | Source (the boss's in-game music) | Range used | Why |
+| Cue | Source (the boss's in-game music) | Range used (including the 0.6 s pre-roll) | Why |
 |---|---|---|---|
-| `cue_boss1_frostfang` | `m06_maw_of_winter` | 15.00–21.00 s | loudest stretch, opens on a hit |
-| `cue_boss2_mantis` | `m07_four_cuts_to_silence` | 30.75–36.75 s | starts on the track's strongest hit |
-| `cue_boss3_phoenix` | `m08_pyre_of_rebirth` | 25.50–31.50 s | most intense stretch, ends on a hit at 31.5 |
-| `cue_boss4_ignis` | `m10a_ember_throne` | 21.25–31.25 s | starts on a hit; heaviest stretch |
+| `cue_boss1_frostfang` | `m06_maw_of_winter` | 14.40–22.00 s (hit at 15.00) | loudest stretch, opens on a hit |
+| `cue_boss2_mantis` | `m07_four_cuts_to_silence` | 30.15–37.75 s (hit at 30.75) | starts on the track's strongest hit |
+| `cue_boss3_phoenix` | `m08_pyre_of_rebirth` | 24.90–32.50 s (hit at 25.50) | most intense stretch |
+| `cue_boss4_ignis` | `m10a_ember_throne` | 20.65–31.25 s (hit at 21.25) | starts on a hit; heaviest stretch |
 
-The ranges were chosen by measuring loudness and hit strength every 0.25 s. If a better phrase turns up by ear, change only the start time and re-cut with ffmpeg: `-ss <start> -t <length>`.
+## Crossfades between scenes
+
+All of these are set in `scripts/teaser_audio.py` (`CUE_LIST`: source start, timeline start, length, fade in, fade out). Change the numbers there and run the script again; it re-cuts every cue and rebuilds `teaser_audio_preview.mp3`.
+
+| Join | Time | How |
+|---|---|---|
+| Legend → red window | 0:32–0:36 | legend fades out over 4 s into silence (intentional) |
+| Ambience between scenes | each scene | every ambience fades in 1–1.5 s and out 1.5–2 s; adjacent scenes overlap |
+| Explosion → ruins | 0:49.5 | sad music fades in over 1.5 s under the tail of the crash |
+| Ruins → title card | 0:58–1:00.5 | fades out over 2.5 s into silence for the title |
+| Battle → Frostfang | 1:26 | crossfade 1 s (fade out) + 0.6 s pre-roll (fade in) |
+| Boss → boss | 1:32 / 1:38 / 1:44 | the same crossfade, with each roar on the cut |
+| Ignis Rex → ending | 1:54 | 0.4 s fade out → silence → soft music fades in over 1.5 s |
+| Soft → finale | 2:02.5–2:04.5 | 2 s crossfade |
+
+Measured on the preview: the level change at each boss join is 3–15 dB per 0.1 s, with no sudden drop to silence. The silences that remain (red window, title card, after Ignis Rex) are deliberate, for impact.
 
 Other cues:
 
 | Cue | Source | Range |
 |---|---|---|
-| `cue_t1_legend` | `teaser_legend` | 0–36 s, fading out over the last 4 s into the red-window silence |
-| `cue_t2_ashes` | `teaser_ashes` | 0–10 s (the quiet opening) |
-| `cue_t3_battle_intro` | `teaser_battle` | 0–16 s (the drum build) |
-| `cue_t4a_rebirth_soft` | `teaser_rebirth` | 0–9.5 s (the soft opening) |
-| `cue_t4b_rebirth_finale` | `teaser_rebirth` | 96–108.3 s (the climb to the final chord and its natural fade) |
+| `cue_t1_legend` | `teaser_legend` | 0–36 s |
+| `cue_t2_ashes` | `teaser_ashes` | 0–11 s |
+| `cue_t3_battle` | `teaser_battle` | 0–17 s (the drum build) |
+| `cue_t4a_rebirth_soft` | `teaser_rebirth` | 0–10.5 s (the soft opening) |
+| `cue_t4b_rebirth_finale` | `teaser_rebirth` | 95.5–108.3 s (the climb to the final chord and its natural fade) |
+| `cue_amb_*` | `public/audio/amb/` | ambience for village / town / cataclysm / ashes, with fades |
 
 ## Voice lines (cut and ready)
 
-Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as in the game). Loudness matches the in-game lines (about −18 LUFS).
+Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as in the game; Father regenerated on 17 Dec with a normal-pitch prompt, about 86 Hz, close to the in-game 90–105 Hz). Loudness matches the in-game lines (about −18 LUFS).
 
 | File | Length | Line | Shot |
 |---|---|---|---|
@@ -91,10 +107,10 @@ Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as 
 | `vo_teaser_m10d` | 2.0 s | ...and the one who burned our sky. | 17 |
 | `vo_teaser_m11` | 2.8 s | We are still with you... we always were. | 18 |
 | `vo_teaser_m12` | 3.4 s | Be brave, my little ember... and rewind the world. | 20 |
-| `vo_teaser_f01` | 4.9 s | Stay behind me. Whatever happens... protect the boy. | 7 |
+| `vo_teaser_f01` | 4.2 s | Stay behind me. Whatever happens... protect the boy. | 7 |
 | `vo_teaser_f02` | 4.1 s | Hold on, son... the fire remembers your name. | 9 |
-| `vo_teaser_f03` | 4.7 s | Steady your feet. Read the strike. Then answer it. | 13 |
-| `vo_teaser_f04` | 6.3 s | Our light was always inside you. Now... let it burn. | 18 |
+| `vo_teaser_f03` | 4.9 s | Steady your feet. Read the strike. Then answer it. | 13 |
+| `vo_teaser_f04` | 6.0 s | Our light was always inside you. Now... let it burn. | 18 |
 
 If a new line doesn't work, use an in-game line from `public/audio/voice/` instead: shot 4 `vo_mother_flower` · 7 `vo_father_light` · 8 `vo_mother_hide` · 9 `vo_father_club` · 13 `vo_father_train` · 15 `vo_mother_mantis` · 16 `vo_father_wings` · 17 `vo_father_ignis` · 18 `vo_father_shield` / `vo_mother_shield` · 19 `vo_father_rewind` · 20 `vo_mother_home`
 
