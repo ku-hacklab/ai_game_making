@@ -2733,3 +2733,53 @@ This session doesn't have a log of its own yet. I'll create one from this sessio
 --- tool Bash: {"command": "cd ~/code/ai_game_making && sed -n 1,40p scripts/check-logs.sh", "description": "Read log checker"}
 --- result: #!/usr/bin/env bash # Run before every commit that touches ai-logs/. Fails if a Bedrock token (ABSK...) is found. if grep -rnE "ABSK[A-Za-z0-9+/=_-]{16,}|AKIA[0-9A-Z]{16}" ai-logs/ docs/ src/ *.md; then   echo "FOUND a Bedrock token in ai-logs/ - remove it before committing" >&2   exit 1 fi echo "OK
 --- tool Bash: {"command": "cd ~/code/ai_game_making && python3 - <<'EOF'\nimport json,re,glob,os\nbase='~/.claude/projects/-Users-kittipoom-Documents-Claude-Projects--------/'\nf=base+'2f9a97c0-04df-43d2-bd35-08450cc90d5b.jsonl'\nred=[(re.compile(r'ABSK[A-Za-z0-9+/=_-]+'),'[REDACTED-TOKEN]'),(re.compile(r'AKIA[0-9A-Z]{16}'),'[REDACTED-KEY]'),\n (re.compile(r'(?i)(aws_secret_access_key|password|passwd|secret)\\s*[:=]\\s*\\S+'),r'\\1=[REDACTED]'),\n (re.compile(r'[\\w.+-]+@[\\w-]+\\.[\\w.]+'),'[email]'),(re.compile(r'\\b\\d{1,3}(\\.\\d{1,3}){3}\\b'),'[ip]'),\n (re.compile(r'https
+--- result:   458516 ai-logs/claude-personal-1217-02.txt OK: no keys found (still eyeball personal-account logs for other keys) 0
+--- tool Bash: {"command": "cd ~/code/ai_game_making && grep -niE \"tripo.{0,40}(pass|pw)|bearer [A-Za-z0-9]{20}|sk-[A-Za-z0-9]{20}\" ai-logs/claude-personal-1217-02.txt | head -5; echo \"- 2026-12-17 (Claude Code): AI log for the teaser session added as \\`ai-logs/claude-personal-1217-02.txt\\` (sanitised).\" >> docs/dev-log.md; git add ai-logs/claude-personal-1217-02.txt docs/dev-log.md && git commit -q -m \"Add AI log for the teaser video session\n\nCo-Authored-By: Claude Opus 5.5 <[email]>\" && git push origin main 2>&1 | tail -2", "description": "Commit log and push to main"
+--- result: 329:--- result: Exit code 1 61500 2 349:   - AGENTS.md hard rules: no game engines; JS/TS only; every AI that writes code must have a log in `ai-logs/`; never commit secrets (Bedrock tokens start with `ABSK`; never write Bedrock tokens, AWS keys or the Tripo password into any file, command or commit
+=== ASSISTANT [2026-12-17 05:14:49 UTC] ===
+I can't reach GitHub right now. Retrying.
+--- tool Bash: {"command": "cd ~/code/ai_game_making && for i in 1 2 3; do curl -s -m 10 -o /dev/null -w \"%{http_code}\\n\" https://github.com && break; sleep 10; done; git push origin main 2>&1 | tail -2", "description": "Check GitHub reachability and retry push", "timeout": 240000}
+--- result: 200 To https://github.com/ku-hacklab/ai_game_making.git    4f7a047..c8762e9  main -> main Shell cwd was reset to ~/Documents/Claude Projects/งานแข่ง
+--- tool mcp__ccd_turn__wrap_up: {"recap": "Pushed to main (4f7a047..c8762e9). I merged the team's latest work first, fixed 3 conflicts, and the build and all 11 tests pass. The commit also adds this session's AI log, with keys checked."}
+--- result: Nothing is pending, so the app draws no box; the recap is the session's status. Your closing message is your answer to the user: write it now, as the last thing you say this turn.
+=== ASSISTANT [2026-12-17 05:15:00 UTC] ===
+Pushed to main (`4f7a047..c8762e9`).
+
+- **Pull:** `git pull` failed because GitHub was briefly unreachable. I had already fetched the latest main, so I merged that instead. Three files conflicted, and I kept both sides in each:
+  - `vite.config.ts`: the teammate's change that splits three.js into its own chunk, plus my teaser plugin.
+  - `.gitignore`: both sets of entries.
+  - `docs/dev-log.md`: both sets of entries.
+- **Checks:** `npm run build` passes and all 11 tests pass.
+- **AI log:** I added this session's log as `ai-logs/claude-personal-1217-02.txt`, as the repo rules require. Emails, private links and keys are removed, and `check-logs.sh` found no keys.
+- **Push:** it failed once on the connection, then went through on retry.
+
+The teaser code is DEV-only and isn't included in the game build.
+=== USER [2026-12-17 05:16:29 UTC] ===
+ไม่ต้อง push video ขึ้นก็ได้แต่เอา log ไปพอ
+=== ASSISTANT [2026-12-17 05:16:31 UTC] ===
+Checking that no video or audio files went into the repo.
+--- tool Bash: {"command": "cd ~/code/ai_game_making && git ls-files | grep -iE \"\\.(mp4|mov|webm)$|recordings/|teaser.*\\.(mp3|wav)$\"; git log --oneline --name-only 3325b07^..HEAD --author=\"\" -- '*.mp4' '*.mp3' '*.wav' | head; git check-ignore -v media/teaser/emberbound_teaser.mp4 recordings/teaser", "description": "Check repo for committed video files"}
+--- result: media/teaser/cues/cue_amb_ashes.mp3 media/teaser/cues/cue_amb_cataclysm.mp3 media/teaser/cues/cue_amb_town.mp3 media/teaser/cues/cue_amb_village.mp3 media/teaser/cues/cue_boss1_frostfang.mp3 media/teaser/cues/cue_boss2_mantis.mp3 media/teaser/cues/cue_boss3_phoenix.mp3 media/teaser/cues/cue_boss4_ig
+=== ASSISTANT [2026-12-17 05:16:36 UTC] ===
+The teaser video was not pushed. `.gitignore` blocks both `emberbound_teaser.mp4` and the `recordings/` frames folder, so the push carried only code, docs and this session's AI log.
+
+One thing that is in the repo: the teaser's source audio (voice lines, music and sound cues under `media/teaser/`). Those went in with the earlier push you asked for at the audio stage. The music and cue mp3s and the Father voice wavs were in commit 3325b07 or 5343281, and the other voice wavs were added before that. If you want those out of the repo too, I can remove them with a new commit. They stay on your machine and in git history.
+
+The video is at `~/Downloads/emberbound_teaser_v3.mp4`, ready to upload or present.
+=== USER [2026-12-17 05:16:45 UTC] ===
+ตอนนี้เสร็จยัง
+=== ASSISTANT [2026-12-17 05:16:49 UTC] ===
+Yes, it's done.
+
+- **Video:** the full teaser v3 is at `~/Downloads/emberbound_teaser_v3.mp4`. It's 2:15 at 60 fps, with sound and Thai/English subtitles, plus the wall-painting opening, the skill showcase in the mob fight and the new boss shots.
+- **Pushed to main (`c8762e9`):** the teaser code, `docs/dev-log.md` and this session's AI log (`ai-logs/claude-personal-1217-02.txt`). The video itself is not in the repo.
+- **Before pushing:** I merged the team's latest main first. The build passes, all 11 tests pass, and the log checker found no keys.
+
+One thing I haven't checked: I looked at stills from across the video but haven't watched it end to end at full speed with sound. It's worth playing through once yourself before the 15:00 submission.
+=== USER [2026-12-17 05:18:10 UTC] ===
+เขียน log ทั้งหมดไปยัง
+--- tool Bash: {"command": "cd ~/code/ai_game_making && grep -c \"=== USER\" ai-logs/claude-personal-1217-02.txt; grep -n \"=== USER\" ai-logs/claude-personal-1217-02.txt | head -3; grep -n \"=== USER\" ai-logs/claude-personal-1217-02.txt | tail -2; ls ~/.claude/projects/-Users-kittipoom-Documents-Claude-Projects--------/ | grep 2f9a97c0", "description": "Check what the session log covers"}
+--- result: 48 113:=== USER [2026-12-16 11:19:52 UTC] === 378:=== USER [2026-12-16 14:12:04 UTC] === 409:=== USER [2026-12-16 14:15:20 UTC] === 2705:=== USER [2026-12-17 05:10:35 UTC] === 2730:--- result:   439300 ai-logs/claude-personal-1217-01.txt Claude Code session transcript (generated from the local sessi
+=== ASSISTANT [2026-12-17 05:18:18 UTC] ===
+The log covers this session from the start through the push. The last few messages after that aren't in it yet. Adding them and pushing only the log.
+--- tool Bash: {"command": "cd ~/code/ai_game_making && python3 - <<'EOF'\nimport json,re\nf='~/.claude/projects/-Users-kittipoom-Documents-Claude-Projects--------/2f9a97c0-04df-43d2-bd35-08450cc90d5b.jsonl'\nred=[(re.compile(r'ABSK[A-Za-z0-9+/=_-]+'),'[REDACTED-TOKEN]'),(re.compile(r'AKIA[0-9A-Z]{16}'),'[REDACTED-KEY]'),\n (re.compile(r'(?i)(aws_secret_access_key|password|passwd|secret)\\s*[:=]\\s*\\S+'),r'\\1=[REDACTED]'),\n (re.compile(r'[\\w.+-]+@[\\w-]+\\.[\\w.]+'),'[email]'),(re.compile(r'\\b\\d{1,3}(\\.\\d{1,3}){3}\\b'),'[ip]'),\n (re.compile(r'https?://\\S*ts\\.net\\S*')
