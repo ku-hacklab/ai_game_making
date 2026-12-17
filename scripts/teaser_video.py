@@ -16,7 +16,7 @@ import subprocess
 REC = 'recordings/teaser/'
 SFX = 'public/audio/sfx/'
 OUT = 'media/teaser/emberbound_teaser.mp4'
-SHOTS = [('s01_embers', 0), ('s02_village', 8), ('s03_stone', 16), ('s04_prologue', 24), ('s10_title', 60),
+SHOTS = [('s01_mural', 0), ('s02_village', 8), ('s03_stone', 16), ('s04_prologue', 24), ('s10_title', 60),
          ('s12_map', 70), ('s13_combat', 78), ('s14_frostfang', 86), ('s15_mantis', 92),
          ('s16_phoenix', 98), ('s17_ignis', 104), ('s18_ending', 114)]
 GAMEPLAY = {'s13_combat', 's14_frostfang', 's15_mantis', 's16_phoenix', 's17_ignis'}

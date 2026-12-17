@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/EventBus';
 import { SHOTS, type Shot, type ShotCtx } from './TeaserShots';
+import { SUBS } from './TeaserSubs';
 
 export const FPS = 60;
 
@@ -74,11 +75,19 @@ export class TeaserRecorder {
     const cam = eng.camera;
     this.ctx.camOverride = true;
     eng.beforeRender = () => {
+      // no floating enemy HP bars in the trailer
+      const em = (window as unknown as { enemyMgr: { enemies: { hpBarBg?: { visible: boolean }; hpBarFill?: { visible: boolean } }[] } }).enemyMgr;
+      for (const e of em.enemies) {
+        if (e.hpBarBg) e.hpBarBg.visible = false;
+        if (e.hpBarFill) e.hpBarFill.visible = false;
+      }
       if (this.ctx.exposure > 0) eng.uberPass.uniforms.uExposure.value = this.ctx.exposure;
       eng.bloomPass.strength = Math.min(eng.bloomPass.strength, this.ctx.bloomCap > 0 ? this.ctx.bloomCap : 1.1);
       // tame the game's full-screen hit flashes: on video they read as blank white / black frames
       const u = eng.uberPass.uniforms;
-      u.uImpactInvert.value *= 0.2;
+      u.uImpactInvert.value = 0;
+      u.uSpeedLines.value *= 0.25;
+      u.uShockStrength.value *= 0.4;
       u.uBlackoutDip.value = 0;
       u.uDamageFlash.value = 0;
       u.uGraceFlash.value = Math.min(u.uGraceFlash.value, 0.3);
@@ -125,6 +134,12 @@ export class TeaserRecorder {
       const save = f % every === 0;
       eng.step((1 / FPS) * this.ctx.speed, save);
       if (!save) continue;
+      // spell bursts at close range wash the frame out: jump past them (reads as a cut)
+      if (shot.flashCut) {
+        for (let extra = 0; extra < 100 && this.luma(eng.renderer.domElement) > shot.flashCut; extra++) {
+          eng.step((1 / FPS) * this.ctx.speed, true);
+        }
+      }
       this.g.drawImage(eng.renderer.domElement, 0, 0, W, H);
       this.composite(shot, t, W, H);
       const blob = await new Promise<Blob>((res) => this.out.toBlob((b) => res(b!), 'image/jpeg', 0.92));
@@ -189,6 +204,44 @@ export class TeaserRecorder {
     g.fillStyle = '#000';
     g.fillRect(0, 0, W, bar);
     g.fillRect(0, H - bar, W, bar);
+    this.drawSubs(shot.start + t, W, H, bar, s);
+  }
+
+  private lumaCv: HTMLCanvasElement | null = null;
+  /** mean brightness 0..255 of a canvas, from a 32×18 thumbnail */
+  private luma(src: HTMLCanvasElement): number {
+    this.lumaCv ??= Object.assign(document.createElement('canvas'), { width: 32, height: 18 });
+    const g = this.lumaCv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(src, 0, 0, 32, 18);
+    const d = g.getImageData(0, 0, 32, 18).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum / (d.length / 4) / 3;
+  }
+
+  /** English + Thai subtitles in the lower letterbox bar */
+  private drawSubs(T: number, W: number, H: number, bar: number, s: number): void {
+    const g = this.g;
+    for (let i = 0; i < SUBS.length; i++) {
+      const c = SUBS[i];
+      const next = SUBS[i + 1]?.a ?? 1e9;
+      const b = Math.min(Math.max(c.b, c.a + 1.9), next - 0.05);
+      if (T < c.a || T > b) continue;
+      const k = Math.min(1, (T - c.a) / 0.18, (b - T) / 0.25);
+      g.save();
+      g.globalAlpha = Math.max(0, k);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#f4ead8';
+      g.shadowColor = 'rgba(0,0,0,0.9)';
+      g.shadowBlur = 6 * s;
+      g.font = `italic 400 ${28 * s}px Georgia, "Times New Roman", serif`;
+      g.fillText(c.en, W / 2, H - bar + 36 * s);
+      g.fillStyle = '#e3c890';
+      g.font = `400 ${25 * s}px "Sukhumvit Set", Thonburi, "Noto Sans Thai", sans-serif`;
+      g.fillText(c.th, W / 2, H - bar + 72 * s);
+      g.restore();
+    }
   }
 }
 
@@ -219,6 +272,21 @@ async function resumeQueue(rec: TeaserRecorder): Promise<void> {
 
 export function installTeaser(ctx: ShotCtx): void {
   const rec = new TeaserRecorder(ctx);
+  // spell point lights (up to 45 at point blank) wash the whole frame white on video: soften them
+  type Fn = (...a: unknown[]) => void;
+  const vfx = (window as unknown as { vfx: { flashSpellLight: Fn; spawnStarFlare: Fn; spawnClouds: Fn } }).vfx;
+  // the screen-filling star flare and dense spell clouds also read as blank white frames
+  const star = vfx.spawnStarFlare.bind(vfx);
+  vfx.spawnStarFlare = (o, col, s0 = 1.5, s1 = 9, d = 0.32) => star(o, col, (s0 as number) * 0.4, (s1 as number) * 0.3, d);
+  const clouds = vfx.spawnClouds.bind(vfx);
+  vfx.spawnClouds = (o, col, count, ...rest) => clouds(o, col, Math.max(1, Math.round((count as number) * 0.3)), ...rest);
+  const fx = (vfx as unknown as { fx: { burst: (p: unknown, k: unknown, o?: Record<string, number>) => void } }).fx;
+  const burst = fx.burst.bind(fx);
+  fx.burst = (p, k, o = {}) =>
+    burst(p, k, { ...o, count: Math.round((o.count ?? 60) * 0.5), size: (o.size ?? 1) * 0.55, smoke: Math.round((o.smoke ?? 0) * 0.2) });
+  const flash = vfx.flashSpellLight.bind(vfx);
+  vfx.flashSpellLight = (pos, color, intensity = 28, distance = 45, duration = 0.65) =>
+    flash(pos, color, (intensity as number) * 0.25, (distance as number) * 0.7, duration);
   Object.assign(window, { teaser: rec, teaserQueue: renderQueue });
   void resumeQueue(rec);
   console.log('[teaser] ready: await teaser.record(name) · teaser.list()');

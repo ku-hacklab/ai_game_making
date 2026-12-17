@@ -1,0 +1,22 @@
+/** DEV ONLY: teaser subtitles (generated from scripts/teaser_audio.py voice times + docs/teaser.md). */
+export const SUBS: readonly { a: number; b: number; en: string; th: string }[] = [
+  { a: 0.5, b: 6.95, en: "Long ago... before the sky turned to ash... there was a stone that remembered time.", th: "กาลครั้งหนึ่งนานมาแล้ว... ก่อนฟ้าจะกลายเป็นเถ้าถ่าน... มีศิลาก้อนหนึ่งที่จดจำกาลเวลาได้" },
+  { a: 8.5, b: 14.26, en: "They called it the Ember Stone. Whoever held its light... could bring back the morning.", th: "ผู้คนเรียกมันว่า ศิลาอัคคี ใครที่ถือครองแสงของมัน... จะนำรุ่งอรุณกลับคืนมาได้" },
+  { a: 16.5, b: 20.14, en: "For a hundred years, our little village kept it safe.", th: "ตลอดร้อยปี หมู่บ้านเล็กๆ ของเราเฝ้าปกป้องมันไว้" },
+  { a: 24.5, b: 30.24, en: "Every morning, the sun came through our window... and we were happy. We were home.", th: "ทุกเช้า แสงแดดส่องผ่านหน้าต่างบ้านเรา... เรามีความสุข ที่นี่คือบ้าน" },
+  { a: 31.5, b: 34.52, en: "I used to think... nothing could ever take that away.", th: "แม่เคยคิดว่า... ไม่มีอะไรพรากสิ่งนั้นไปได้" },
+  { a: 36.6, b: 39.5, en: "But one night... the sky turned red.", th: "แต่แล้วคืนหนึ่ง... ท้องฟ้าก็กลายเป็นสีแดง" },
+  { a: 40.3, b: 44.41, en: "Stay behind me. Whatever happens... protect the boy.", th: "อยู่ข้างหลังพ่อ ไม่ว่าจะเกิดอะไรขึ้น... ปกป้องลูกไว้" },
+  { a: 47.0, b: 48.91, en: "Run! Don't look back!", th: "วิ่ง! อย่าหันกลับมา!" },
+  { a: 50.6, b: 54.96, en: "Fire took everything we loved... but it could not take you.", th: "ไฟพรากทุกสิ่งที่เรารัก... แต่มันพรากลูกไปไม่ได้" },
+  { a: 55.4, b: 59.43, en: "Hold on, son... the fire remembers your name.", th: "อดทนไว้ลูก... ไฟจำชื่อของลูกได้" },
+  { a: 70.6, b: 75.74, en: "Now the land lies broken... and four beasts guard what is left of it.", th: "บัดนี้แผ่นดินแตกสลาย... และอสูรสี่ตนเฝ้าสิ่งที่หลงเหลืออยู่" },
+  { a: 78.6, b: 83.39, en: "Steady your feet. Read the strike. Then answer it.", th: "ตั้งหลักให้มั่น อ่านการโจมตี แล้วตอบโต้" },
+  { a: 86.6, b: 87.39, en: "Ice...", th: "น้ำแข็ง..." },
+  { a: 92.6, b: 93.49, en: "...shadow...", th: "...เงามืด..." },
+  { a: 98.6, b: 99.48, en: "...flame...", th: "...เปลวเพลิง..." },
+  { a: 105.2, b: 107.09, en: "...and the one who burned our sky.", th: "...และผู้ที่เผาท้องฟ้าของเรา" },
+  { a: 114.4, b: 120.28, en: "Our light was always inside you. Now... let it burn.", th: "แสงของเราอยู่ในตัวลูกเสมอ บัดนี้... จงลุกโชน" },
+  { a: 121.0, b: 123.68, en: "We are still with you... we always were.", th: "เรายังอยู่กับลูก... อยู่เสมอมา" },
+  { a: 129.6, b: 132.9, en: "Be brave, my little ember... and rewind the world.", th: "กล้าหาญไว้นะ ถ่านไฟน้อยของแม่... แล้วย้อนโลกกลับคืนมา" },
+];

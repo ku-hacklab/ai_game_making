@@ -4,6 +4,7 @@
  * the shot started. c.w is window (the DEV globals: story, player, allBosses ...).
  */
 import * as THREE from 'three';
+import { drawMural } from './TeaserMural';
 
 export interface ShotCtx {
   camPos: THREE.Vector3;
@@ -38,6 +39,8 @@ export interface Shot {
   fade?(t: number): number;
   fadeColor?(t: number): string;
   overlay?(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number): void;
+  /** skip frames brighter than this mean luma (0..255) */
+  flashCut?: number;
   overlayTop?(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number): void;
 }
 
@@ -66,8 +69,6 @@ const _d = new THREE.Vector3();
 const _m = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
-const PACK = [-89, -31] as const;
-const combatCam = { init: false };
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => {
@@ -256,28 +257,6 @@ function stageBoss(c: ShotCtx, zone: number, bossIdx: number, dist: number, side
   w.input.enabled = true;
 }
 
-/** Low orbit framing the hero and the boss. */
-function orbitBoss(
-  c: ShotCtx,
-  t: number,
-  T: number,
-  bossIdx: number,
-  a0: number,
-  a1: number,
-  r: number,
-  h: number,
-  lookUp: number,
-  fov: number,
-): void {
-  const b = c.w.allBosses[bossIdx].position;
-  const p = player(c).position;
-  _m.copy(b).lerp(p, 0.3);
-  const a = a0 + (a1 - a0) * easeInOut(t / T);
-  c.camPos.set(_m.x + Math.sin(a) * r, _m.y + h, _m.z + Math.cos(a) * r);
-  c.camLook.set(_m.x, _m.y + lookUp, _m.z);
-  c.fov = fov;
-  c.sunAt.copy(_m);
-}
 
 
 // the map graphic: stylised positions (the real XZ layout stacks the spire and the citadel)
@@ -383,29 +362,82 @@ function drawMap(g: CanvasRenderingContext2D, t: number, W: number, H: number, s
   embers(g, t, W, H, s, { count: 60, alpha: 0.5 * out, seed: 7 });
 }
 
+
+const aimState = { init: false };
+/** Ease the camera toward pos/look; snap on a cut. */
+function aim(c: ShotCtx, dt: number, snap: boolean, rate = 3.5): void {
+  const k = snap || !aimState.init ? 1 : 1 - Math.exp(-dt * rate);
+  aimState.init = true;
+  c.camPos.lerp(_a, k);
+  c.camLook.lerp(_b, k);
+}
+
+/** Cast a spell with cooldowns cleared and full aether. Slot 2 (Dimension Cleave) draws its cut lines itself. */
+function cast(c: ShotCtx, slot: 1 | 2 | 3): void {
+  const sp = c.w.spells;
+  const p = player(c);
+  sp.iceCd = sp.cleaveCd = sp.phoenixCd = 0;
+  p.aether = p.maxAether;
+  press(c, 'spell' + slot);
+}
+
+/** Two diagonal cuts plus a horizontal one, executed after a short focus. */
+function cleaveCuts(c: ShotCtx): void {
+  const pend = c.w.input.pendingSlices as { x1: number; y1: number; x2: number; y2: number }[];
+  pend.push({ x1: 0.18, y1: 0.25, x2: 0.82, y2: 0.78 }, { x1: 0.82, y1: 0.22, x2: 0.2, y2: 0.8 }, { x1: 0.1, y1: 0.52, x2: 0.9, y2: 0.48 });
+  c.w.spells.cleaveFocusTimer = 0.45;
+}
+
+/** over-the-shoulder: behind the hero, looking at a target point */
+function ots(c: ShotCtx, target: THREE.Vector3, back: number, side: number, up: number, lookUp: number): void {
+  const p = player(c).position;
+  _d.set(target.x - p.x, 0, target.z - p.z).normalize();
+  _m.set(-_d.z, 0, _d.x);
+  _a.set(p.x - _d.x * back + _m.x * side, p.y + up, p.z - _d.z * back + _m.z * side);
+  _b.set(target.x, target.y + lookUp, target.z);
+}
+
+/** side view: perpendicular to hero→target, at the midpoint */
+function sideView(c: ShotCtx, target: THREE.Vector3, dist: number, up: number, lookUp: number, slide: number): void {
+  const p = player(c).position;
+  _d.set(target.x - p.x, 0, target.z - p.z).normalize();
+  _m.set(-_d.z, 0, _d.x);
+  const mx = (p.x + target.x) / 2 + _d.x * slide;
+  const mz = (p.z + target.z) / 2 + _d.z * slide;
+  _a.set(mx + _m.x * dist, p.y + up, mz + _m.z * dist);
+  _b.set(mx, p.y + lookUp, mz);
+}
+
+/** low front view of the target (the boss facing camera), hero in the foreground */
+function frontView(c: ShotCtx, target: THREE.Vector3, dist: number, side: number, up: number, lookUp: number): void {
+  const p = player(c).position;
+  _d.set(target.x - p.x, 0, target.z - p.z).normalize();
+  _m.set(-_d.z, 0, _d.x);
+  _a.set(p.x - _d.x * dist * 0.15 + _m.x * side, p.y + up, p.z - _d.z * dist * 0.15 + _m.z * side);
+  _b.set(target.x, target.y + lookUp, target.z);
+}
+const _tgt = new THREE.Vector3();
+
 // ───────────────────────── shots ─────────────────────────
 
 const PRO = 24; // the prologue recording starts at 0:24
 const END = 114;
 
 export const SHOTS: Shot[] = [
-  // 0:00–0:08 · embers rise out of the dark
+  // 0:00–0:08 · the legend painted on an old stone wall, torch-lit
   {
-    name: 's01_embers',
+    name: 's01_mural',
     start: 0,
     end: 8,
     warm: 2,
     setup(c) {
       story(c).enterTitleMode();
-      c.camPos.set(0, 30, 160);
-      c.camLook.set(0, 5, 120);
     },
     update() {},
-    fade: () => 1,
-    overlayTop(g, t, W, H, s) {
-      const a = ramp(t, 0.3, 2.6) * (1 - ramp(t, 6.6, 8));
-      glow(g, W / 2, H * 1.05, H * 0.9, 0.16 * a, '255,110,40');
-      embers(g, t + 3, W, H, s, { count: 170, alpha: Math.min(1, a * 1.4), seed: 1, size: 1.8 });
+    fade: (t) => Math.max(1 - ramp(t, 0, 1.4), ramp(t, 7.2, 8)),
+    overlay(g, t, W, H, s) {
+      drawMural(g, t, W, H);
+      embers(g, t + 3, W, H, s, { count: 60, alpha: 0.6, seed: 1, size: 1.2 });
     },
   },
 
@@ -583,9 +615,10 @@ export const SHOTS: Shot[] = [
     },
   },
 
-  // 1:18–1:26 · real combat against a pack in the Cursed Ancient Forest
+  // 1:18–1:26 · skill showcase against the Ash Citadel guards: ice, dimension cleave, phoenix, combo
   {
     name: 's13_combat',
+    flashCut: 135,
     start: 78,
     end: 86,
     warm: 40,
@@ -594,91 +627,132 @@ export const SHOTS: Shot[] = [
       story(c).enterJourneyAtZone(2);
       w.enemyMgr.respawnAllInZone(2);
       const p = player(c);
-      p.unlockedIce = true;
+      p.unlockedIce = p.unlockedCleave = p.unlockedPhoenix = true;
       w.input.enabled = true;
-      const x = -88;
-      const z = -21;
-      p.position.set(x, w.terrain.getTerrainHeight(x, z), z);
-      p.yaw = Math.atan2(PACK[0] - x, PACK[1] - z);
-      press(c, 'lockOn');
-      combatCam.init = false;
+      p.position.set(-88, w.terrain.getTerrainHeight(-88, -20), -20);
+      p.yaw = Math.atan2(-89 + 88, -31 + 20);
+      aimState.init = false;
     },
     update(c, t, dt) {
       godMode(c);
-      // slow motion through the perfect parry
-      c.speed = t > 4.35 && t < 5.25 ? 0.3 : 1;
-      const beats: [number, string][] = [
-        [0.2, 'attack'], [0.55, 'attack'], [0.9, 'attack'], [1.8, 'dodge'], [2.4, 'attack'], [2.75, 'attack'],
-        [3.1, 'attack'], [4.4, 'parry'], [5.4, 'attack'], [5.75, 'attack'], [6.1, 'attack'], [6.8, 'attack'], [7.2, 'attack'], [7.6, 'attack'],
-      ];
-      for (const [bt, a] of beats) if (at(t, bt)) press(c, a);
-      const p = player(c).position;
-      _d.set(PACK[0] - p.x, 0, PACK[1] - p.z).normalize();
-      // right = dir x up
-      _m.set(-_d.z, 0, _d.x);
-      _a.set(p.x - _d.x * 5.4 + _m.x * 1.7, p.y + 2.2, p.z - _d.z * 5.4 + _m.z * 1.7);
-      _b.set(p.x + _d.x * 3, p.y + 1.0, p.z + _d.z * 3);
-      const k = combatCam.init ? 1 - Math.exp(-dt * 3.2) : 1;
-      combatCam.init = true;
-      c.camPos.lerp(_a, k);
-      c.camLook.lerp(_b, k);
-      c.camPos.y += Math.sin(t * 1.7) * 0.015;
-      c.fov = 50;
-      c.sunAt.copy(p);
-      c.exposure = 1.4;
-      c.bloomCap = 0.9;
+      const pack = _tgt.set(-89, player(c).position.y, -31);
+      c.speed = 1;
+      c.exposure = 1.25;
+      c.bloomCap = 0.6;
+      // A · ice
+      if (at(t, 0.15)) cast(c, 1);
+      // B · dimension cleave
+      if (at(t, 2.05)) cast(c, 2);
+      if (at(t, 2.4)) cleaveCuts(c);
+      // C · phoenix inferno
+      if (at(t, 4.7)) cast(c, 3);
+      // D · combo, dodge, combo
+      if ([6.45, 6.8, 7.15, 7.75].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 7.45)) press(c, 'dodge');
+      if (t < 2.0) {
+        sideView(c, pack, 14 - t * 0.8, 2.2, 1.4, 1);
+        aim(c, dt, at(t, 0) || t < 0, 2.5);
+      } else if (t < 4.6) {
+        ots(c, pack, 7.5, 2.0, 2.8, 1.0);
+        aim(c, dt, at(t, 2.0));
+      } else if (t < 6.4) {
+        sideView(c, pack, -13, 1.6, 1.8, -1);
+        _a.y += (t - 4.6) * 0.5;
+        aim(c, dt, at(t, 4.6));
+      } else {
+        sideView(c, pack, 8, 1.8, 1.3, -2);
+        aim(c, dt, at(t, 6.4), 4);
+      }
+      c.fov = 48;
+      c.sunAt.copy(pack);
     },
     fade: (t) => 1 - ramp(t, 0, 0.2),
+    overlayTop(g, t, W, H, s) {
+      const cards: [number, number, string][] = [[0.2, 1.9, 'GLACIAL SOVEREIGN'], [2.1, 4.5, 'DIMENSION CLEAVE'], [4.7, 6.3, 'PHOENIX INFERNO']];
+      for (const [a, b, n] of cards) {
+        const k = window01(t, a, b, 0.25, 0.3);
+        text(g, n, W * 0.12, H * 0.76, 26 * s, k, { spacing: '0.35em', glow: 10 * s });
+        if (k > 0) line(g, W * 0.12, H * 0.76 + 22 * s, 150 * s, k, s);
+      }
+    },
   },
 
-  // 1:26–1:32 · Frostfang
+  // 1:26–1:32 · Frostfang: low reveal over the shoulder, then the ice skill from the side
   {
     name: 's14_frostfang',
+    flashCut: 135,
     start: 86,
     end: 92,
     warm: 75,
     setup(c) {
-      stageBoss(c, 1, 0, 9, 0.4);
+      stageBoss(c, 1, 0, 10, 0.4);
+      aimState.init = false;
     },
-    update(c, t) {
+    update(c, t, dt) {
       godMode(c);
-      if (at(t, 0.3) || at(t, 3.4)) press(c, 'spell1');
-      if ([1.2, 1.6, 2.0, 4.3, 4.7].some((x) => at(t, x))) press(c, 'attack');
-      if (at(t, 2.8)) press(c, 'dodge');
-      orbitBoss(c, t, 6, 0, 1.25, 0.55, 15, 1.2, 3.2, 44);
+      const b = c.w.allBosses[0].position;
       c.bloomCap = 0.7;
+      c.speed = t > 3.3 && t < 4.2 ? 0.45 : 1;
+      if ([0.3, 0.7, 1.1].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 3.0)) cast(c, 1);
+      if ([4.6, 5.0].some((x) => at(t, x))) press(c, 'attack');
+      if (t < 2.9) {
+        ots(c, b, 3.6 - t * 0.25, 1.3, 1.2, 2.6);
+        aim(c, dt, t <= 0);
+        c.fov = 40;
+      } else {
+        sideView(c, b, 13, 2.2, 2.0, 0);
+        _a.y += (t - 2.9) * 0.4;
+        aim(c, dt, at(t, 2.9));
+        c.fov = 46;
+      }
+      c.sunAt.copy(b);
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'FROSTFANG DRAKE', 'Scourge of the Frozen Vale', 0.5, 5.6);
     },
   },
 
-  // 1:32–1:38 · Astral Mantis
+  // 1:32–1:38 · Astral Mantis: looming low front view, then the cleave over the shoulder
   {
     name: 's15_mantis',
+    flashCut: 135,
     start: 92,
     end: 98,
     warm: 75,
     setup(c) {
       stageBoss(c, 2, 1, 8, -0.5);
+      aimState.init = false;
     },
-    update(c, t) {
+    update(c, t, dt) {
       godMode(c);
-      if ([0.4, 0.8, 1.2, 2.6, 3.0, 3.4, 4.6, 5.0].some((x) => at(t, x))) press(c, 'attack');
-      if (at(t, 1.9)) press(c, 'dodge');
-      if (at(t, 4.1)) press(c, 'parry');
-      orbitBoss(c, t, 6, 1, -1.1, -0.35, 10, 1.4, 2.4, 44);
-      c.exposure = 1.3;
+      const b = c.w.allBosses[1].position;
+      c.exposure = 1.35;
       c.bloomCap = 0.7;
+      if ([0.4, 0.8, 1.2, 1.9].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 2.7)) cast(c, 2);
+      if (at(t, 3.05)) cleaveCuts(c);
+      if ([4.9, 5.3].some((x) => at(t, x))) press(c, 'attack');
+      if (t < 2.6) {
+        frontView(c, b, 8, 2.2, 0.6, 3.2);
+        aim(c, dt, t <= 0);
+        c.fov = 42;
+      } else {
+        ots(c, b, 4.2, 1.6, 1.8, 2.2);
+        aim(c, dt, at(t, 2.6));
+        c.fov = 50;
+      }
+      c.sunAt.copy(b);
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'ASTRAL MANTIS', 'Severer of Horizons', 0.5, 5.6);
     },
   },
 
-  // 1:38–1:44 · Ashen Phoenix
+  // 1:38–1:44 · Ashen Phoenix: fly alongside, then the phoenix inferno over the shoulder
   {
     name: 's16_phoenix',
+    flashCut: 135,
     start: 98,
     end: 104,
     warm: 90,
@@ -688,55 +762,75 @@ export const SHOTS: Shot[] = [
       const p = player(c);
       p.position.set(65, c.w.terrain.getTerrainHeight(65, -115), -115);
       p.yaw = Math.atan2(z.x - p.position.x, z.z - p.position.z);
+      aimState.init = false;
     },
-    update(c, t) {
+    update(c, t, dt) {
       godMode(c);
-      if ([0.6, 1.0, 1.4, 2.6, 3.0, 4.5, 4.9].some((x) => at(t, x))) press(c, 'attack');
       const b = c.w.allBosses[2].position;
-      const a = 2.4 + easeInOut(t / 6) * 0.9;
-      c.camPos.set(b.x + Math.sin(a) * 16, b.y + 2 - t * 0.3, b.z + Math.cos(a) * 16);
-      c.camLook.set(b.x, b.y + 1, b.z);
-      c.fov = 48;
-      c.sunAt.copy(b);
       c.exposure = 1.15;
       c.bloomCap = 0.6;
+      if ([0.6, 1.0, 1.4].some((x) => at(t, x))) press(c, 'attack');
+      if (at(t, 3.1)) cast(c, 3);
+      if (t < 3.0) {
+        const a = 2.4 + easeInOut(t / 3) * 0.6;
+        _a.set(b.x + Math.sin(a) * 14, b.y + 1.5, b.z + Math.cos(a) * 14);
+        _b.set(b.x, b.y + 1, b.z);
+        aim(c, dt, t <= 0, 5);
+        c.fov = 46;
+      } else {
+        ots(c, b, 4.5, 1.8, 1.6, 0.5);
+        aim(c, dt, at(t, 3.0), 3);
+        c.fov = 52;
+      }
+      c.sunAt.copy(b);
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'ASHEN PHOENIX', 'Keeper of the Dying Sun', 0.5, 5.6);
     },
   },
 
-  // 1:44–1:54 · Ignis Rex, hard cut to black
+  // 1:44–1:54 · Ignis Rex: the roaring head, then every skill thrown at it, hard cut to black
   {
     name: 's17_ignis',
+    flashCut: 135,
     start: 104,
     end: END,
     warm: 160,
     setup(c) {
       stageBoss(c, 4, 3, 16, 0);
+      aimState.init = false;
     },
-    update(c, t) {
+    update(c, t, dt) {
       godMode(c);
-      if ([4.0, 4.4, 4.8, 6.4, 6.8, 8.2, 8.6].some((x) => at(t, x))) press(c, 'attack');
-      if (at(t, 5.6)) press(c, 'dodge');
-      if (at(t, 7.4)) press(c, 'spell1');
       const b = c.w.allBosses[3].position;
-      if (t < 3.4) {
-        // close on the roaring head, slowly pushing in from below
-        const k = easeOut(t / 3.4);
-        c.camPos.set(b.x + 5 - k * 1.5, b.y + 3.0 + k * 0.8, b.z + 15 - k * 4);
-        c.camLook.set(b.x, b.y + 5.5, b.z);
-        c.fov = 42 - k * 6;
-        c.sunAt.copy(b);
-      } else {
-        orbitBoss(c, t - 3.4, 6.2, 3, 0.7, 0.15, 15, 4.0, 4.0, 52);
-      }
       c.exposure = 1.4;
       c.bloomCap = 0.7;
+      c.speed = t > 6.9 && t < 7.8 ? 0.4 : 1;
+      if (at(t, 3.6)) cast(c, 1);
+      if (at(t, 5.0)) cast(c, 2);
+      if (at(t, 5.35)) cleaveCuts(c);
+      if (at(t, 7.0)) cast(c, 3);
+      if ([8.3, 8.65, 9.0].some((x) => at(t, x))) press(c, 'attack');
+      if (t < 3.4) {
+        const k = easeOut(t / 3.4);
+        _a.set(b.x + 5 - k * 1.5, b.y + 3.0 + k * 0.8, b.z + 15 - k * 4);
+        _b.set(b.x, b.y + 5.5, b.z);
+        aim(c, dt, t <= 0, 8);
+        c.fov = 42 - k * 6;
+      } else if (t < 6.8) {
+        ots(c, b, 5.5, 2.0, 2.2, 4.5);
+        aim(c, dt, at(t, 3.4));
+        c.fov = 50;
+      } else {
+        sideView(c, b, 20, 4.0, 4.0, 2);
+        aim(c, dt, at(t, 6.8), 2);
+        c.fov = 52;
+      }
+      c.sunAt.copy(b);
     },
     fade: (t) => (t > 9.55 ? 1 : 0),
     overlayTop(g, t, W, H, s) {
-      bossCard(g, t, W, H, s, 'IGNIS REX', "Sovereign of the World's End", 4.0, 9.4);
+      bossCard(g, t, W, H, s, 'IGNIS REX', "Sovereign of the World's End", 3.6, 9.4);
     },
   },
 
