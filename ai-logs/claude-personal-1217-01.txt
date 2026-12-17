@@ -4657,3 +4657,217 @@ on bridge true after pushing sideways, distance from centre line 4.65
 light pulses start at (s): 1.5 11.5 21.5 31.4
 
 > TOOL Bash: (local environment command, omitted)
+
+> TOOL Bash: git commit -q -m "Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+
+- Parents: walk/run cycle, supper sitting, club grip and strikes (merged with hug and 9-bone dragon work)
+- Dragon flyover tilted into a flying pose
+- Contextual tutorial card; training swing uses a timing bar instead of a ground ring
+- EMBERBOUND difficulty is harder; fairy light shows the road every 10 s
+- Larger stone bridge with solid parapets
+
+Co-Authored-By: Claude Sonnet 5.5 <[REDACTED EMAIL]>" && git push -q && git log --oneline -1 && git status -sb | head -1; TZ=Asia/Bangkok date +%H:%M
+  RESULT: 6fa6801 Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+## main...origin/main
+10:24
+
+=== CLAUDE [2026-12-17 03:24:44 UTC] ===
+push แล้ว (`6fa6801` ขึ้น `main`, 10:24) build ผ่าน และสแกนไม่เจอ token ใน commit
+
+- **ขอบสะพาน:** ผมตีความว่าให้ขอบชนได้ ตอนนี้เดิน หลบ หรือกระโดดออกข้างสะพานไม่ได้แล้ว ยกเว้นตอนบิน ถ้าหมายถึงรอยต่อหรือช่องว่างของโมเดล บอกได้ครับ
+- **ฉากพ่อสอน:** เอาวงบนพื้นออก เปลี่ยนเป็น**แถบจับจังหวะ**กลางจอ ขีดขาววิ่งไปหาโซนสี พอเข้าโซนจะขึ้น `PRESS [SHIFT] NOW!` (หลบ โซนแดง) หรือ `PRESS [RIGHT CLICK] NOW!` (parry โซนทอง) และพ่อง้างช้าลงเป็น 1.2 วินาที
+- **แสงนำทาง:** ทดสอบจำลองแล้วมาทุก 10 วินาที แต่จะขึ้นเฉพาะช่วงที่ออกเดินทางหลังจบบทเปิดเรื่อง และจะไม่ขึ้นถ้าอยู่ใกล้เป้าหมายแล้ว ถ้าช่วงนั้นยังไม่เห็น บอกว่าอยู่ตรงไหนของเกมครับ
+
+แถบจับจังหวะกับการชนขอบสะพานยังไม่ได้ลองเล่นจริง ช่วยเล่นช่วงฝึกและเดินข้ามสะพานดูหนึ่งรอบ ถ้าโอเคผมจะทำ zip ใหม่ให้อัพ itch.io ครับ
+
+=== USER [2026-12-17 03:27:39 UTC] ===
+1. สะพาน ขอบมันไม่ติด ยังขอบไม่ติดดูในรูป
+2. ตอนนี้ monster และ boss เรืองแสงไปตอนโดนตี ทำให้เป็นแค่ effect จางๆ พอ
+
+[Attached files — open these workspace paths to read their contents]
+{"name":"image.png","path":"/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/uploads/741fa2ff50bb70fa/image.png","bytes":2008190}
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Bash: git pull -q --ff-only; git log --oneline -3; grep -rn -i "hitflash\|flashTimer\|triggerHitFlash\|hitFlash\|emissive" src/entities/EnemyBase.ts src/entities/ProceduralAnimator.ts src/entities/Boss*.ts | head -40
+  RESULT: 6fa6801 Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+47ad4c5 Merge remote-tracking branch 'origin/main'
+1eaf280 feat(anim): 3-way family hug, 9-bone Ignis Rex rig, fix NPC sinking & boss invisibility
+src/entities/EnemyBase.ts:404:    this.animator.triggerHitFlash(source === 'ice' ? 0x7fd4ff : source === 'cleave' ? 0x38e8ff : 0xffddaa, 0.16);
+src/entities/BossFrostfang.ts:63:        emissive: 0x2277bb,
+src/entities/BossFrostfang.ts:64:        emissiveIntensity: 0.7,
+src/entities/BossRig.ts:448:      .replace('#include <emissivemap_frag …[truncated]
+
+> TOOL Bash: grep -n "computeBaseHeight(\|PlaneGeometry\|segments\|WORLD_SIZE" src/world/TerrainSystem.ts | head; sed -n 190,200p src/world/TerrainSystem.ts; sed -n 258,285p src/world/TerrainSystem.ts
+cat > _h.mjs <<'EOF'
+import { createServer } from 'vite';
+const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { TerrainSystem } = await s.ssrLoadModule('/src/world/TerrainSystem.ts');
+const cfg = await s.ssrLoadModule('/src/world/WorldMapConfig.ts');
+const t = new TerrainSystem(new Proxy({}, { get: () => null }));
+const b = cfg.GOTHIC_BRIDGE_POS, r = cfg.GOTHIC_BRIDGE_ROT_Y, c = Math.cos(r), sn = Math.sin(r);
+const H = (x, z) => t.computeBaseHeight(b.x + x * c + z * sn, b.z - x * sn + z * c);
+console.log('x\\z   ' + [-9,-7,-5,-2.5,0,2.5,5,7,9].join('    '));
+for (const x of [-32,-28,-24,-21,-18,-15,-12,-9,9,11,13,15,17,20,24]) console.log(x, [-9,-7,-5,-2.5,0,2.5,5,7,9].map((z) => H(x, z).toFixed(1)).join('  '));
+await s.close();
+EOF
+timeout 60 node _h.mjs; rm _h.mjs
+  RESULT: 7:  WORLD_SIZE,
+126:    this.geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEGMENTS, SEGMENTS);
+138:      const y = this.computeBaseHeight(x, z);
+198:  computeBaseHeight(x: number, z: number): number {
+295:    let h = this.computeBaseHeight(x, z);
+338:    const hL = this.computeBaseHeight(x - eps, z);
+339:    const hR = this.computeBaseHeight(x + eps, z);
+340:    const hD = this.computeBaseHeight(x, z - eps);
+341:    const hU = this.computeBaseHeight(x, z + eps);
+    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY, slope });
+  }
+
+  registerElevatedDisk(cx: number, cz: number, ra …[truncated]
+
+> TOOL Bash: sed -n 126,130p src/entities/ProceduralAnimator.ts; sed -n 376,392p src/entities/ProceduralAnimator.ts; sed -n 250,258p src/world/TerrainSystem.ts; grep -n "return h\b\|return h;" src/world/TerrainSystem.ts; grep -n "SEGMENTS =\|readonly mesh\|this\.mesh = \|WORLD_SIZE =" src/world/*.ts
+python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+p='src/entities/ProceduralAnimator.ts'
+s=open(p).read()
+a=s.index("  private updateHitFlash(dt: number): void {"); b=s.index("entry.mat.emissiveIntensity = entry.baseIntensity;",a)
+b=s.index("\n  }\n",b)+5
+old=s[a:b]
+s=s[:a]+"""  private updateHitFlash(dt: number): void {
+    const flashing = this.hitFlashTimer > 0;
+    if (!flashing && !this.flashLit) return;
+    this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    // A faint tint that fades out: enough to read the hit without blowing out the model.
+    const tint = Math.min(1, this.hitFlashTimer / 0.16) * 0.14;
+    for (const entry of this.flashMats) {
+      entry.mat.emissive.copy(entry.baseEmissive).lerp(this.hitFlashColor, tint);
+      entry.mat.emissiveIntensity = tint > 0 ? entry.baseIntensity || 1 : entry.baseIntensity;
+    }
+    this.flashLit = this.hitFlashTimer > 0;
+  }
+"""+s[b:]
+print(old)
+s=s.replace("  private hitFlashTimer = 0;\n","  private hitFlashTimer = 0;\n  private flashLit = false;\n")
+open(p,'w').write(s)
+EOF
+  RESULT: }
+
+  triggerHitFlash(colorHex = 0xffddbb, duration = 0.14): void {
+    this.hitFlashColor.setHex(colorHex);
+    this.hitFlashTimer = Math.max(this.hitFlashTimer, duration);
+  private updateHitFlash(dt: number): void {
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      const ratio = this.hitFlashTimer > 0 ? 1 : 0;
+      for (let i = 0; i < this.flashMats.length; i++) {
+        const entry = this.flashMats[i];
+        if (ratio > 0) {
+          entry.mat.emissive.copy(this.hitFlashColor);
+          entry.mat.emissiveIntensity = 1.65;
+         …[truncated]
+
+> TOOL Bash: sed -n 276,292p src/world/TerrainSystem.ts
+  RESULT: // Misty plunge pool at the foot of the waterfall
+    const dPool = Math.hypot(x - (WATERFALL_POS.x + 5.0), z - WATERFALL_POS.z);
+    h = THREE.MathUtils.lerp(h, -2.6, (1.0 - smoothstep(5.0, 10.5, dPool)) * (1.0 - cliffCore));
+
+    // Layered Jagged Asymmetrical Alpine Mountain Rim framing the entire 420m world (ZERO smooth cones!)
+    const radial = Math.max(Math.abs(x), Math.abs(z));
+    if (radial > 146) {
+      const rimT = smoothstep(146, 206, radial);
+      const sharpPeak = ridgeNoise(x * 1.35, z * 1.35);
+      const cragDetail = ridgeNoise(x * 2.8 + 41.0, z * 2.8 - 27.0);
+      const p …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+t='src/world/TerrainSystem.ts'
+sub(t,"""      h += Math.pow(rimT, 1.55) * peaks;
+    }
+
+    return h;""","""      h += Math.pow(rimT, 1.55) * peaks;
+    }
+
+    return this.bridgeAbutments(x, z, h);""")
+sub(t,"  /** Multi-scale handcrafted heightmap","""  /**
+   * The river crosses the bridge at an angle, which left one corner of each bridge end hanging over
+   * the bank. Build up (or trim) the ground there so the road meets the stonework across its width.
+   */
+  private bridgeAbutments(x: number, z: number, h: number): number {
+    const c = Math.cos(GOTHIC_BRIDGE_ROT_Y), s = Math.sin(GOTHIC_BRIDGE_ROT_Y);
+    const dx = x - GOTHIC_BRIDGE_POS.x, dz = z - GOTHIC_BRIDGE_POS.z;
+    const along = dx * c - dz * s, across = Math.abs(dx * s + dz * c);
+    if (along < -30 || along > 24 || across > 11) return h;
+    const side = 1.0 - smoothstep(6.8, 11, across);
+    const { rampStart, rampBase, deck, end } = BRIDGE;
+    // North end: level with the deck, then climbing with the road.
+    const north = side * smoothstep(9.5, end - 1, along) * (1.0 - smoothstep(18, 23, along));
+    h = THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(deck - 0.08, 5.3, smoothstep(end, 21, along)), north);
+    // South end: level with the foot of the ramp.
+    const south = side * smoothstep(-29, -24, along) * (1.0 - smoothstep(rampStart + 0.5, rampStart + 3.5, along));
+    return THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(rampBase - 0.04, 2.4, smoothstep(-rampStart, 29, -along)), south);
+  }
+
+  /** Multi-scale handcrafted heightmap""")
+EOF
+npm run build 2>&1 | grep -E "error|built in"
+grep -n "GOTHIC_BRIDGE" src/world/TerrainSystem.ts | head -3
+cat > _rigtest.html <<'EOF'
+<body style="margin:0;background:#8a8f99"><script type="module">
+import * as THREE from 'three';
+import { TerrainSystem } from '/src/world/TerrainSystem.ts';
+import { buildStoneBridge } from '/src/world/StoneBridge.ts';
+import { GOTHIC_BRIDGE_POS as B, GOTHIC_BRIDGE_ROT_Y as R } from '/src/world/WorldMapConfig.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1400, 900); document.body.appendChild(r.domElement);
+const tex = new THREE.DataTexture(new Uint8Array([128,128,255,255]), 1, 1); tex.needsUpdate = true;
+const t = new TerrainSystem(new Proxy({}, { get: () => tex }));
+const s = new THREE.Scene(); s.background = new THREE.Color(0xb8c6d6);
+s.add(new THREE.HemisphereLight(0xdfeaff, 0x554a3a, 1.5)); const sun = new THREE.DirectionalLight(0xfff0d8, 2); sun.position.set(8, 20, 10); s.add(sun);
+s.add(new THREE.Mesh(t.geometry, new THREE.MeshStandardMaterial({ color: 0x6f8a52, flatShading: true })));
+const b = buildStoneBridge(); b.position.set(B.x, 0, B.z); b.rotation.y = R; s.add(b);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshStandardMaterial({ color: 0x2f6f96 })); water.rotation.x = -Math.PI / 2; water.position.set(B.x, -0.9, B.z); s.add(water);
+const w = (x, y, z) => new THREE.Vector3(B.x + x * Math.cos(R) + z * Math.sin(R), y, B.z - x * Math.sin(R) + z * Math.cos(R));
+r.setScissorTest(true);
+[[[0, 55, 1], [0, 0, 0], 0, 450], [[1, 55, 0], [-2, 0, 0], 700, 450], [[-32, 12, 14], [-17, 0, 0], 0, 0], [[26, 16, 16], [11, 1, 0], 700, 0]].forEach(([p, a, x, y]) => {
+  const cam = new THREE.PerspectiveCamera(45, 700 / 450, 0.5, 400); cam.position.copy(w(...p)); cam.lookAt(w(...a));
+  r.setViewport(x, y, 700, 450); r.setScissor(x, y, 700, 450); r.render(s, cam);
+});
+window.done = true;
+</script>
+EOF
+cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 496ms
+3:  GOTHIC_BRIDGE_POS,
+4:  GOTHIC_BRIDGE_ROT_Y,
+181:    const along = (d: number) => [GOTHIC_BRIDGE_POS.x + Math.cos(GOTHIC_BRIDGE_ROT_Y) * d, GOTHIC_BRIDGE_POS.z - Math.sin(GOTHIC_BRIDGE_ROT_Y) * d] as const;
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html && npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 498ms
+ M src/entities/ProceduralAnimator.ts
+ M src/world/TerrainSystem.ts
+10:28
+
+=== CLAUDE [2026-12-17 03:28:43 UTC] ===
+แก้แล้วทั้งสองข้อ build ผ่าน ยังไม่ได้ push
+
+1. **ขอบสะพาน:** สาเหตุคือแม่น้ำตัดสะพานแบบเฉียง มุมหัวสะพานจึงลอยเหนือน้ำ ผมปรับพื้นดินทั้งสองฝั่งให้ขึ้นมาชนหัวสะพานเต็มความกว้าง ภาพ render พื้นดินกับสะพานแสดงว่าติดกันทั้งสองหัวแล้ว
+2. **แสงตอนโดนตี:** monster และ boss เปลี่ยนจากสว่างจ้าทั้งตัวเป็นติดสีจางๆ แล้วค่อยๆ หายไป
+
+ช่วย refresh แล้วเดินข้ามสะพานกับตีมอนสเตอร์สักตัว ถ้าโอเคบอก "push" ครับ (ตอนนี้ 10:28)
+
+=== USER [2026-12-17 03:31:05 UTC] ===
+push เลยย
+
+> TOOL Bash: (local environment command, omitted)

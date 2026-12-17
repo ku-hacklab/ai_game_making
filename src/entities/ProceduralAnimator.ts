@@ -51,6 +51,7 @@ export class ProceduralAnimator {
   private poseTimer = 0;
   private poseDuration = 0.4;
   private hitFlashTimer = 0;
+  private flashLit = false;
   private hitFlashColor = new THREE.Color(0xffffff);
   private frozen = false;
   private height: number;
@@ -374,19 +375,15 @@ export class ProceduralAnimator {
   }
 
   private updateHitFlash(dt: number): void {
-    if (this.hitFlashTimer > 0) {
-      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
-      const ratio = this.hitFlashTimer > 0 ? 1 : 0;
-      for (let i = 0; i < this.flashMats.length; i++) {
-        const entry = this.flashMats[i];
-        if (ratio > 0) {
-          entry.mat.emissive.copy(this.hitFlashColor);
-          entry.mat.emissiveIntensity = 1.65;
-        } else {
-          entry.mat.emissive.copy(entry.baseEmissive);
-          entry.mat.emissiveIntensity = entry.baseIntensity;
-        }
-      }
+    const flashing = this.hitFlashTimer > 0;
+    if (!flashing && !this.flashLit) return;
+    this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    // A faint tint that fades out: enough to read the hit without blowing out the model.
+    const tint = Math.min(1, this.hitFlashTimer / 0.16) * 0.14;
+    for (const entry of this.flashMats) {
+      entry.mat.emissive.copy(entry.baseEmissive).lerp(this.hitFlashColor, tint);
+      entry.mat.emissiveIntensity = tint > 0 ? entry.baseIntensity || 1 : entry.baseIntensity;
     }
+    this.flashLit = this.hitFlashTimer > 0;
   }
 }

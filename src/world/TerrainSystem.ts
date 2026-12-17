@@ -194,6 +194,25 @@ export class TerrainSystem {
     this.elevatedDisks.push({ cx, cz, radius, y });
   }
 
+  /**
+   * The river crosses the bridge at an angle, which left one corner of each bridge end hanging over
+   * the bank. Build up (or trim) the ground there so the road meets the stonework across its width.
+   */
+  private bridgeAbutments(x: number, z: number, h: number): number {
+    const c = Math.cos(GOTHIC_BRIDGE_ROT_Y), s = Math.sin(GOTHIC_BRIDGE_ROT_Y);
+    const dx = x - GOTHIC_BRIDGE_POS.x, dz = z - GOTHIC_BRIDGE_POS.z;
+    const along = dx * c - dz * s, across = Math.abs(dx * s + dz * c);
+    if (along < -30 || along > 24 || across > 11) return h;
+    const side = 1.0 - smoothstep(6.8, 11, across);
+    const { rampStart, rampBase, deck, end } = BRIDGE;
+    // North end: level with the deck, then climbing with the road.
+    const north = side * smoothstep(9.5, end - 1, along) * (1.0 - smoothstep(18, 23, along));
+    h = THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(deck - 0.08, 5.3, smoothstep(end, 21, along)), north);
+    // South end: level with the foot of the ramp.
+    const south = side * smoothstep(-29, -24, along) * (1.0 - smoothstep(rampStart + 0.5, rampStart + 3.5, along));
+    return THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(rampBase - 0.04, 2.4, smoothstep(-rampStart, 29, -along)), south);
+  }
+
   /** Multi-scale handcrafted heightmap with terraced plateaus, river gorge, and dramatic perimeter mountain ridges. */
   computeBaseHeight(x: number, z: number): number {
     const road = distToPolyline(x, z, ROAD_CONTROL_POINTS);
@@ -287,7 +306,7 @@ export class TerrainSystem {
       h += Math.pow(rimT, 1.55) * peaks;
     }
 
-    return h;
+    return this.bridgeAbutments(x, z, h);
   }
 
   /** Returns walkable ground height (including bridges, floating rocks, citadel deck, and active Cleave gashes). */
