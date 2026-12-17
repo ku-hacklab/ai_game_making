@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { AnimPose } from './ProceduralAnimator';
 
-const { smoothstep } = THREE.MathUtils;
-type Part = 'wing' | 'arm' | 'leg' | 'head' | 'tail';
-interface Joint { part: Part; side: number; front: boolean; at: [number, number, number] }
-type Weigh = (x: number, y: number, z: number) => [number, number];
+const { smoothstep, damp } = THREE.MathUtils;
+type Part = 'wing' | 'arm' | 'leg' | 'neck' | 'head' | 'tail';
+interface Joint { part: Part; side: number; front: boolean; at: [number, number, number]; parentIdx?: number }
+type Weigh = (x: number, y: number, z: number) => [number, number] | [number, number, number, number];
 
 /**
  * Limb layer for the four static Tripo bosses. Adds a small skeleton on clearly separated
@@ -41,15 +41,41 @@ const layouts: Record<string, { joints: Joint[]; weigh: Weigh }> = {
     },
   },
   boss_ignis_rex: {
+    // 9-bone articulated dragon skeleton matched to boss_ignis_rex.glb bounds (x:±0.5, y:0..0.76, z:±0.34):
+    // 1:wing.R, 2:wing.L, 3:neck, 4:head (child of neck), 5:arm.R, 6:arm.L, 7:leg.R, 8:leg.L, 9:tail
     joints: [
-      { part: 'wing', side: -1, front: true, at: [-0.18, 0.5, 0] }, { part: 'wing', side: 1, front: true, at: [0.18, 0.5, 0] },
-      { part: 'head', side: 0, front: true, at: [0, 0.5, 0.2] }, { part: 'tail', side: 0, front: false, at: [0, 0.15, -0.2] },
+      { part: 'wing', side: -1, front: true, at: [-0.17, 0.46, 0.02] },
+      { part: 'wing', side: 1, front: true, at: [0.17, 0.46, 0.02] },
+      { part: 'neck', side: 0, front: true, at: [0, 0.40, 0.13] },
+      { part: 'head', side: 0, front: true, at: [0, 0.56, 0.22], parentIdx: 2 },
+      { part: 'arm', side: -1, front: true, at: [-0.14, 0.28, 0.18] },
+      { part: 'arm', side: 1, front: true, at: [0.14, 0.28, 0.18] },
+      { part: 'leg', side: -1, front: false, at: [-0.12, 0.22, -0.02] },
+      { part: 'leg', side: 1, front: false, at: [0.12, 0.22, -0.02] },
+      { part: 'tail', side: 0, front: false, at: [0, 0.16, -0.13] },
     ],
     weigh: (x, y, z) => {
-      const wing = smoothstep(Math.abs(x), 0.16, 0.28) * smoothstep(y, 0.35, 0.45);
-      if (wing > 0.01) return [x < 0 ? 1 : 2, wing];
-      if (z > 0.18 && y > 0.4) return [3, smoothstep(z, 0.18, 0.26) * smoothstep(y, 0.4, 0.5)];
-      if (z < -0.22) return [4, smoothstep(-z, 0.22, 0.3)];
+      const ax = Math.abs(x);
+      // 1. Wings (upper-outer span)
+      const wing = smoothstep(ax, 0.16, 0.27) * smoothstep(y, 0.28, 0.42);
+      if (wing > 0.02) return [x < 0 ? 1 : 2, wing];
+      // 2. Neck & Head (smooth hierarchical split so neck curves & head tilts cleanly)
+      const neckZone = smoothstep(z, 0.11, 0.19) * smoothstep(y, 0.36, 0.46) * (1 - smoothstep(ax, 0.14, 0.24));
+      if (neckZone > 0.02) {
+        const headFrac = smoothstep(y, 0.52, 0.62) * 0.7 + smoothstep(z, 0.21, 0.28) * 0.3;
+        const headW = neckZone * Math.min(1, headFrac);
+        const neckW = neckZone - headW;
+        return [3, neckW, 4, headW];
+      }
+      // 3. Front Forearms / Claws (lower-front left & right)
+      const arm = (1 - smoothstep(y, 0.24, 0.36)) * smoothstep(z, 0.10, 0.17) * smoothstep(ax, 0.03, 0.09);
+      if (arm > 0.02) return [x < 0 ? 5 : 6, arm];
+      // 4. Hind Legs (lower-mid left & right)
+      const leg = (1 - smoothstep(y, 0.16, 0.27)) * (1 - smoothstep(z, 0.08, 0.13)) * smoothstep(z, -0.14, -0.08);
+      if (leg > 0.02) return [x < 0 ? 7 : 8, leg];
+      // 5. Tail (posterior behind hind legs)
+      const tail = smoothstep(-z, 0.11, 0.22);
+      if (tail > 0.02) return [9, tail];
       return [0, 0];
     },
   },
@@ -88,6 +114,19 @@ export class BossRig {
     d.uCoreOverload.value = core;
     d.uDissolve.value = dissolve;
   }
+
+  /** Resets all shader outro/dissolve uniforms and bone rotations so a respawned boss is 100% visible & upright. */
+  reset(): void {
+    this.setOutro(0, 0, 0, 0);
+    if (this.dragon) {
+      this.dragon.uRage.value = 0;
+      this.dragon.uTurn.value = 0;
+      this.dragon.uAmp.value = 0.24;
+    }
+    for (let i = 1; i < this.bones.length; i++) {
+      this.bones[i].rotation.set(0, 0, 0);
+    }
+  }
   /** Fired once per wing downstroke (air-thump audio / dust). */
   onDownstroke?: () => void;
 
@@ -116,10 +155,17 @@ export class BossRig {
     this.joints = layout.joints;
     const root = new THREE.Bone();
     this.bones.push(root);
-    for (const j of layout.joints) {
+    for (let i = 0; i < layout.joints.length; i++) {
+      const j = layout.joints[i];
       const b = new THREE.Bone();
-      b.position.set(...j.at);
-      root.add(b);
+      if (j.parentIdx !== undefined) {
+        const pJoint = layout.joints[j.parentIdx];
+        b.position.set(j.at[0] - pJoint.at[0], j.at[1] - pJoint.at[1], j.at[2] - pJoint.at[2]);
+        this.bones[j.parentIdx + 1].add(b);
+      } else {
+        b.position.set(...j.at);
+        root.add(b);
+      }
       this.bones.push(b);
     }
     // Per-instance geometry: the bosses are unique, and story props may share the template.
@@ -127,10 +173,22 @@ export class BossRig {
     const pos = geo.attributes.position;
     const ids = new Uint16Array(pos.count * 4), weights = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
-      const [joint, w] = layout.weigh(pos.getX(i), pos.getY(i), pos.getZ(i));
-      ids[i * 4 + 1] = joint;
-      weights[i * 4] = 1 - w;
-      weights[i * 4 + 1] = w;
+      const res = layout.weigh(pos.getX(i), pos.getY(i), pos.getZ(i));
+      if (res.length === 4) {
+        const [j1, w1, j2, w2] = res;
+        const rootW = Math.max(0, 1 - w1 - w2);
+        ids[i * 4] = 0;
+        ids[i * 4 + 1] = j1;
+        ids[i * 4 + 2] = j2;
+        weights[i * 4] = rootW;
+        weights[i * 4 + 1] = w1;
+        weights[i * 4 + 2] = w2;
+      } else {
+        const [joint, w] = res;
+        ids[i * 4 + 1] = joint;
+        weights[i * 4] = 1 - w;
+        weights[i * 4 + 1] = w;
+      }
     }
     // Mouth = centroid of the front-most head vertices, kept relative to the head bone
     const headIdx = layout.joints.findIndex((j) => j.part === 'head');
@@ -166,7 +224,7 @@ export class BossRig {
     parent.add(skin);
     parent.remove(source);
     skin.add(root);
-    skin.updateMatrixWorld(true);
+    skin.updateWorldMatrix(true, true);
     skin.bind(new THREE.Skeleton(this.bones));
   }
 
@@ -185,8 +243,19 @@ export class BossRig {
           b.rotation.set(0, side * (0.22 * Math.cos(phase) * amp - 0.06),
             side * (0.1 + (0.62 * beat) * amp + 0.06 * (1 - amp)));
           break;
+        case 'neck':
+          b.rotation.set(-0.06 * Math.sin(phase - 0.6) * amp + 0.08, turn * 0.35, -turn * 0.08);
+          break;
         case 'head':
-          b.rotation.set(-0.08 * Math.sin(phase - 0.9) * amp + 0.05, turn * 0.45, -turn * 0.12);
+          b.rotation.set(-0.08 * Math.sin(phase - 1.0) * amp + 0.04, turn * 0.35, -turn * 0.12);
+          break;
+        case 'arm':
+          // Forearms tuck sleekly back under the chest during flight
+          b.rotation.set(0.55 + 0.08 * beat * amp, 0, side * -0.18);
+          break;
+        case 'leg':
+          // Hind legs trail gracefully backward during flight
+          b.rotation.set(0.48 + 0.06 * Math.sin(phase - 1.2) * amp, 0, side * -0.1);
           break;
         case 'tail':
           b.rotation.set(0.1 * Math.sin(phase - 1.8) * amp, -turn * 0.6 + 0.12 * Math.sin(phase * 0.5 - 2.4), 0);
@@ -198,41 +267,111 @@ export class BossRig {
   }
 
   pose(pose: AnimPose, t: number, dt: number, speed: number): void {
+    if (!Number.isFinite(dt) || dt < 0) dt = 0;
+    if (!Number.isFinite(t) || t < 0) t = 0;
+    if (!Number.isFinite(speed) || speed < 0) speed = 0;
     const moving = pose === 'walk' || pose === 'run' || speed > 0.6;
     const airborne = pose === 'fly' || pose === 'hover';
     const wind = pose === 'windup' ? smoothstep(t, 0, 0.45) : 0;
+    const castPrep = pose === 'cast_prep' ? smoothstep(t, 0, 0.55) : 0;
+    const castRel = pose === 'cast_release' ? Math.sin(Math.PI * Math.min(1, t / 0.75)) : 0;
+    const heavy = pose === 'heavy_attack' ? Math.sin(Math.PI * Math.min(1, t / 0.58)) : 0;
     const strike = pose === 'lunge' || pose.startsWith('attack') ? Math.sin(Math.PI * Math.min(1, t / 0.55)) : 0;
+    const recover = pose === 'recover' ? 1 - smoothstep(t, 0, 0.7) : 0;
     const stagger = pose === 'stagger' ? Math.sin(Math.PI * Math.min(1, t / 0.6)) : 0;
     const dead = pose === 'dead' ? smoothstep(t, 0, 0.8) : 0;
-    const swing = pose === 'attack2' ? -1 : 1;
-    this.flap += dt * (airborne ? 7 : moving ? 4.5 : 2.4) * (1 - dead);
-    this.stride += dt * (moving ? 2.2 + speed * 1.1 : 1.2);
-    const f = Math.sin(this.flap), s = Math.sin(this.stride);
-    this.driveDragon(this.flap, airborne ? 1 : moving ? 0.45 : 0.25, 0, Math.max(wind, strike * 0.6));
+    const isClaw = pose === 'attack1';
+    const isTailWhip = pose === 'attack2';
+    const swing = isTailWhip ? -1 : 1;
+
+    const flapRate = airborne ? 6.4 : castPrep > 0.1 || castRel > 0.1 ? 5.2 : moving ? 3.8 : 2.1;
+    this.flap += dt * flapRate * (1 - dead);
+    this.stride += dt * (moving ? 2.4 + Math.min(speed, 12) * 0.75 : 1.15);
+    const f = Math.sin(this.flap);
+    const fCos = Math.cos(this.flap);
+    const s = Math.sin(this.stride);
+    const sCos = Math.cos(this.stride);
+
+    const wingAmp = airborne ? 1.0 : castPrep > 0.1 || castRel > 0.1 ? 0.72 : moving ? 0.42 : 0.24;
+    const rage = Math.max(wind, castPrep, castRel * 0.9, heavy * 0.85, strike * 0.65);
+    this.driveDragon(this.flap, wingAmp, isTailWhip ? strike * 0.8 : 0, rage);
+    if (this.dragon && (castPrep > 0.05 || castRel > 0.05)) {
+      this.dragon.uJawOpen.value = damp(this.dragon.uJawOpen.value, Math.max(castPrep * 0.85, castRel * 0.95), 8, dt);
+    } else if (this.dragon && dead < 0.05) {
+      this.dragon.uJawOpen.value = damp(this.dragon.uJawOpen.value, wind * 0.35, 6, dt);
+    }
+
+    const k = dt > 0 ? (strike > 0.05 || heavy > 0.05 ? 16 : 9) : 60;
     for (let i = 0; i < this.joints.length; i++) {
       const j = this.joints[i], b = this.bones[i + 1], side = j.side;
+      let rx = 0, ry = 0, rz = 0;
       switch (j.part) {
-        case 'wing':
-          b.rotation.set(0, side * (0.25 * Math.cos(this.flap) - strike * 0.5),
-            side * ((airborne ? 0.55 : 0.32) * f - wind * 0.7 + strike * 0.45 + dead * 0.9 + stagger * 0.4));
+        case 'wing': {
+          const baseBeat = (airborne ? 0.62 : moving ? 0.28 : 0.18) * f;
+          const flareBack = -(wind * 0.65 + castPrep * 0.85);
+          const slamSpread = strike * 0.42 + heavy * 0.68 + castRel * 0.55;
+          const asymClaw = isClaw ? (side < 0 ? -0.35 : 0.25) * strike : 0;
+          ry = side * (0.24 * fCos - strike * 0.42 - castPrep * 0.38 + castRel * 0.28 + asymClaw);
+          rz = side * (baseBeat + flareBack + slamSpread + dead * 0.95 + stagger * 0.45 + recover * 0.18);
+          rx = heavy * 0.25 - castPrep * 0.16;
           break;
+        }
         case 'arm': {
-          const raise = -wind * 1.1 + strike * 1.3 * (side === swing ? 1 : 0.35);
-          b.rotation.set(0, side * (0.15 * s + strike * 0.4), side * (0.12 * f + raise + dead * 0.8 + stagger * 0.5));
+          // Forelimbs: quadruped diagonal walk/run, aerodynamic tuck in flight, brutal claw slash / slam in combat!
+          const diag = side < 0 ? 1 : -1;
+          const walkSwing = moving && !airborne ? 0.48 * diag * s : 0.05 * f;
+          const flightTuck = airborne ? 0.62 + 0.08 * f : 0;
+          const clawSlash = isClaw && side < 0 ? -0.95 * wind + 1.35 * strike : 0;
+          const slamArm = heavy ? -0.85 * Math.max(0, 0.5 - t) + 1.15 * heavy : 0;
+          const roarRaise = -(wind * 0.65 + castPrep * 0.82) + castRel * 0.55;
+          rx = walkSwing + flightTuck + clawSlash + slamArm + roarRaise + stagger * 0.35 + recover * 0.15;
+          ry = side * (0.14 * s + (isClaw && side < 0 ? strike * 0.72 : 0) + castRel * 0.28);
+          rz = side * (0.1 * f - wind * 0.35 - castPrep * 0.42 + (isClaw ? strike * 0.55 : 0) + dead * 0.75 + stagger * 0.4);
           break;
         }
         case 'leg': {
+          // Hind legs: counter-phase diagonal stride on ground, trailing in flight, planted firmly on windup/roar!
           const phase = (side < 0) === j.front ? 1 : -1;
-          b.rotation.set(moving ? 0.45 * phase * s : 0.04 * phase * f, 0, side * (dead * 0.5 + stagger * 0.2));
+          const walkLeg = moving && !airborne ? 0.52 * phase * s : 0.04 * phase * f;
+          const flightTrail = airborne ? 0.52 + 0.07 * Math.sin(this.flap - 1.1) : 0;
+          const brace = -(wind * 0.22 + castPrep * 0.26) + heavy * 0.28;
+          rx = walkLeg + flightTrail + brace + recover * 0.12;
+          ry = isTailWhip ? -strike * 0.32 : 0;
+          rz = side * (dead * 0.5 + stagger * 0.24 - castPrep * 0.1);
           break;
         }
-        case 'head':
-          b.rotation.set(0.06 * f - wind * 0.35 + strike * 0.4 + stagger * 0.3 + dead * 0.5, 0.08 * s, 0);
+        case 'neck': {
+          // Articulated neck: curves back on inhale/windup, lunges forward on breath/bite/slam, bobs with gait!
+          const breathBob = 0.07 * f + (moving ? 0.09 * sCos : 0);
+          const pullBack = -(wind * 0.36 + castPrep * 0.52);
+          const thrustFwd = strike * 0.34 + heavy * 0.48 + castRel * 0.38;
+          rx = breathBob + pullBack + thrustFwd + stagger * 0.32 + recover * 0.24 + dead * 0.45;
+          ry = (moving ? 0.14 * s : 0.1 * Math.sin(this.flap * 0.5)) + (isClaw ? -strike * 0.28 : 0) + (isTailWhip ? strike * 0.4 : 0);
+          rz = (isClaw ? strike * 0.15 : 0) + stagger * 0.18 * Math.sin(t * 18);
           break;
-        case 'tail':
-          b.rotation.set(-0.08 * f + dead * 0.2, (moving ? 0.35 : 0.18) * s - strike * 0.25, 0);
+        }
+        case 'head': {
+          // Head child bone: tracks targets, tilts up to roar, snaps down on claw/dive, sweeps on breath!
+          const idleScan = 0.12 * Math.sin(this.flap * 0.42);
+          const breathSweep = castRel > 0.05 ? Math.sin(t * 5.2) * 0.34 * castRel : 0;
+          rx = 0.06 * f - wind * 0.28 - castPrep * 0.35 + strike * 0.32 + heavy * 0.38 + castRel * 0.22 + stagger * 0.25 + dead * 0.42;
+          ry = (moving ? 0.1 * s : idleScan) + breathSweep + (isClaw ? strike * 0.25 * swing : 0);
+          rz = (isClaw ? -strike * 0.2 : 0) + (castRel > 0.05 ? Math.cos(t * 5.2) * 0.12 * castRel : 0);
           break;
+        }
+        case 'tail': {
+          // Heavy tail: counter-balances stride, whips hard across on TAIL attack, undulates in flight!
+          const swayYaw = (airborne ? 0.28 : moving ? 0.42 : 0.22) * s;
+          const tailWhipYaw = isTailWhip ? Math.sin(Math.min(1, t / 0.55) * Math.PI * 1.4) * 1.35 : -strike * 0.28;
+          rx = -0.09 * f + (isTailWhip ? 0.24 * strike : 0) - castPrep * 0.15 + dead * 0.25;
+          ry = swayYaw + tailWhipYaw + (isClaw ? strike * 0.35 : 0);
+          rz = isTailWhip ? strike * 0.22 : 0;
+          break;
+        }
       }
+      if (Number.isFinite(rx)) b.rotation.x = damp(b.rotation.x, rx, k, dt);
+      if (Number.isFinite(ry)) b.rotation.y = damp(b.rotation.y, ry, k, dt);
+      if (Number.isFinite(rz)) b.rotation.z = damp(b.rotation.z, rz, k, dt);
     }
   }
 

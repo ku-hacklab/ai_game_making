@@ -157,14 +157,14 @@ export class NpcAnimator {
 
   triggerHitFlash(_color?: number, _duration?: number): void {}
 
-  update(dt: number, hero?: THREE.Vector3): void {
+  update(dt: number, hero?: THREE.Vector3, moveSpeed = 0): void {
     if (!this.ready || !this.root.visible) return;
     if (this.oneShot > 0) {
       this.oneShot -= dt;
       if (this.oneShot <= 0) this.character.play(this.stance === 'idle' ? undefined : this.stance);
     }
-    if (hero && this.stance !== 'sparring') this.character.face(hero, dt);
-    else this.character.update(dt, 0, 0, true);
-    this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain); // no damping: keeps authored club swings crisp
+    if (hero && this.stance !== 'sparring') this.character.face(hero, dt, moveSpeed);
+    else this.character.update(dt, moveSpeed, 0, true);
+    this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain, dt);
   }
 }

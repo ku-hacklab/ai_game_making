@@ -665,6 +665,10 @@ async function bootstrap(): Promise<void> {
     player.unlockedFlight = true;
     player.unlockedTimeReverse = true;
     player.equipWeapon(3);
+    {
+      const limbs = (bossIgnisRex.animator as { limbs?: unknown }).limbs;
+      story.setOutroDragon(bossIgnisRex.animator.root, limbs instanceof BossRig ? limbs : null);
+    }
     bossIgnisRex.positionForClimax();
     story.triggerParentsSacrificeClimax(bossIgnisRex.position);
   }));
@@ -862,7 +866,8 @@ async function bootstrap(): Promise<void> {
       bossFrostfang.animator.root.visible = !bossFrostfang.defeated && activeZone === 1;
       bossMantis.animator.root.visible = !bossMantis.defeated && activeZone === 2;
       bossPhoenix.animator.root.visible = !bossPhoenix.defeated && !bossPhoenix.eggActive && activeZone === 3;
-      bossIgnisRex.animator.root.visible = !story.dragonAshed && (activeZone === 4 || story.stage.startsWith('OUTRO_'));
+      bossIgnisRex.animator.root.visible =
+        !story.dragonAshed && (activeZone === 4 || player.position.y > 40 || story.stage.startsWith('OUTRO_'));
 
       spells.update(dt, unscaledDt, elapsed, player, allEnemies, enemyMgr);
       slicer.update(dt, elapsed);

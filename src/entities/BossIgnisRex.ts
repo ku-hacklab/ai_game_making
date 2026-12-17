@@ -11,6 +11,8 @@ import { ZONES } from '../world/WorldMapConfig';
 
 const _breathO = new THREE.Vector3();
 const _breathD = new THREE.Vector3();
+const _diveTarget = new THREE.Vector3();
+const _flameSpot = new THREE.Vector3();
 import { bus } from '../core/EventBus';
 import { BossRig } from './BossRig';
 
@@ -47,6 +49,7 @@ export class BossIgnisRex extends EnemyBase {
   private readonly coreGlow: THREE.Mesh;
   private readonly magmaLight: THREE.PointLight; // Non-shadow flickering fire fill
   private readonly lightnings: SkyLightningBolt[] = [];
+  private readonly rig: BossRig | null = null;
 
   private moveKind: 'CLAW' | 'TAIL' | 'ROAR' | 'BREATH' | 'LIGHTNING' | 'METEORS' | 'DIVE_SLAM' = 'CLAW';
   private movePhase: 'IDLE' | 'WINDUP' | 'ACTIVE' | 'RECOVER' = 'IDLE';
@@ -86,6 +89,7 @@ export class BossIgnisRex extends EnemyBase {
 
     const limbs = (this.animator as { limbs?: unknown }).limbs;
     if (limbs instanceof BossRig) {
+      this.rig = limbs;
       limbs.onDownstroke = () => {
         if (!this.engaged || this.phase < 2) return;
         bus.emit('audio:sfx', { name: 'wing_thump' });
@@ -192,11 +196,15 @@ export class BossIgnisRex extends EnemyBase {
     this.climaxTriggered = true;
     this.engaged = true;
     this.alive = false;
+    this.bank = 0;
+    this.rig?.reset();
     this.animator.root.visible = true;
+    this.animator.root.scale.setScalar(1);
     this.position.set(arena.x, arena.y, arena.z - 14);
     this.yaw = 0;
     this.animator.root.position.copy(this.position);
-    this.animator.root.rotation.y = 0;
+    this.animator.root.rotation.set(0, 0, 0, 'YXZ');
+    this.animator.setPose('windup', 5.0);
   }
 
   resetFight(worldBuilder: WorldBuilder): void {
@@ -207,10 +215,21 @@ export class BossIgnisRex extends EnemyBase {
     this.coreExposed = false;
     this.coreGlow.visible = false;
     this.breathCone.visible = false;
+    this.telegraphRing.visible = false;
     this.movePhase = 'IDLE';
+    this.moveTimer = 0;
+    this.skyU = 0;
+    this.bank = 0;
+    this.yaw = 0;
     this.clearLightnings();
     worldBuilder.setCitadelShattered(false);
+    this.rig?.reset();
     this.respawn();
+    this.animator.root.visible = true;
+    this.animator.root.scale.setScalar(1);
+    this.animator.root.position.copy(this.position);
+    this.animator.root.rotation.set(0, 0, 0, 'YXZ');
+    this.animator.setPose('idle', 0.6);
   }
 
   private clearLightnings(): void {
@@ -252,6 +271,8 @@ export class BossIgnisRex extends EnemyBase {
     }
 
     if (!this.engaged) {
+      this.animator.root.position.copy(this.position);
+      this.animator.root.rotation.set(0, this.yaw, 0, 'YXZ');
       if (player.position.y > 85 && player.position.distanceTo(arena) < 34) {
         this.engaged = true;
         bus.emit('boss:intro', {
@@ -320,14 +341,21 @@ export class BossIgnisRex extends EnemyBase {
       return;
     }
 
+    const prevYaw = this.yaw;
     const toHeroX = player.position.x - this.position.x;
     const toHeroZ = player.position.z - this.position.z;
     const distHero = this.position.distanceTo(player.position);
     const targetYaw = Math.atan2(toHeroX, toHeroZ);
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
 
+    const turnToward = (desired: number, rate: number) => {
+      let dy = desired - this.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      this.yaw += dy * Math.min(1, dt * rate);
+    };
+
     if (this.movePhase === 'IDLE') {
-      if (this.phase < 2) this.yaw = targetYaw;
+      if (this.phase < 2) turnToward(targetYaw, 4.2);
       if (this.phase >= 2) {
         // Sweeping Catmull-Rom sky circuit: heads along the tangent, banks into turns, swoops low.
         const pathLen = 170;
@@ -345,15 +373,19 @@ export class BossIgnisRex extends EnemyBase {
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         this.yaw += dy * Math.min(1, dt * 4);
         this.bank += (THREE.MathUtils.clamp(-dy * 2.2, -0.6, 0.6) - this.bank) * Math.min(1, dt * 3);
-        this.animator.setPose('hover', 0.6);
+        this.velocity.set(_skyT.x * spd, _skyT.y * spd, _skyT.z * spd);
+        this.animator.setPose('fly', 0.6);
       } else {
-        // Ground Phase 1 pursuit
+        // Ground Phase 1 pursuit vs watchful breathing idle
         if (distHero > 9.5) {
-          this.velocity.x = Math.sin(this.yaw) * this.speed;
-          this.velocity.z = Math.cos(this.yaw) * this.speed;
+          this.velocity.x += (Math.sin(this.yaw) * this.speed - this.velocity.x) * Math.min(1, dt * 6);
+          this.velocity.z += (Math.cos(this.yaw) * this.speed - this.velocity.z) * Math.min(1, dt * 6);
           this.animator.setPose('run', 0.5);
         } else {
-          this.velocity.multiplyScalar(0.8);
+          const dampK = Math.max(0, 1 - dt * 8);
+          this.velocity.x *= dampK;
+          this.velocity.z *= dampK;
+          this.animator.setPose('idle', 0.6);
         }
         this.position.addScaledVector(this.velocity, dt);
         this.position.y = arena.y;
@@ -364,7 +396,10 @@ export class BossIgnisRex extends EnemyBase {
       }
     } else if (this.movePhase === 'WINDUP') {
       this.moveTimer -= dt;
-      this.yaw = targetYaw;
+      turnToward(targetYaw, 6.5);
+      const dampK = Math.max(0, 1 - dt * 8);
+      this.velocity.x *= dampK;
+      this.velocity.z *= dampK;
       this.telegraphRing.scale.setScalar(1.0 + Math.max(0, 0.7 - this.moveTimer) * 1.5);
       if (this.moveTimer <= 0) {
         this.telegraphRing.visible = false;
@@ -375,32 +410,45 @@ export class BossIgnisRex extends EnemyBase {
       if (this.moveKind === 'BREATH') {
         this.yaw += dt * 1.3;
         this.breathTick += dt;
-        _breathO.set(this.position.x + Math.sin(this.yaw) * 2.0, this.position.y + 5.2, this.position.z + Math.cos(this.yaw) * 2.0);
-        _breathD.set(Math.sin(this.yaw), -0.07, Math.cos(this.yaw)).normalize();
+        // Emit fire torrent directly from the articulated dragon jaw bone when available!
+        if (!this.rig || !this.rig.mouthWorld(_breathO)) {
+          _breathO.set(this.position.x + Math.sin(this.yaw) * 2.4, this.position.y + 5.8, this.position.z + Math.cos(this.yaw) * 2.4);
+        }
+        _breathD.set(Math.sin(this.yaw), -0.09, Math.cos(this.yaw)).normalize();
         this.vfx.fx.stream(_breathO, _breathD, 'FIRE', dt, { rate: 420, speed: 30, spread: 0.2, size: 2.6, life: 0.75 });
         if (this.breathTick >= 0.22) {
           this.breathTick = 0;
           const fwdX = Math.sin(this.yaw);
           const fwdZ = Math.cos(this.yaw);
-          const flameSpot = this.position.clone().add(new THREE.Vector3(fwdX * 14, 0, fwdZ * 14));
-          interactivity.affectArea(flameSpot, 6, 'BURN');
+          _flameSpot.set(this.position.x + fwdX * 14, this.position.y, this.position.z + fwdZ * 14);
+          interactivity.affectArea(_flameSpot, 6, 'BURN');
           const d = Math.max(distHero, 0.01);
           if (distHero < 22 && ((toHeroX / d) * fwdX + (toHeroZ / d) * fwdZ) > 0.75) {
             player.receiveAttack(14, 'CRIMSON', this.position);
           }
         }
       } else if (this.moveKind === 'DIVE_SLAM') {
-        this.position.lerp(new THREE.Vector3(player.position.x, arena.y + 1.5, player.position.z), Math.min(1, dt * 5));
+        _diveTarget.set(player.position.x, arena.y + 1.5, player.position.z);
+        this.position.lerp(_diveTarget, Math.min(1, dt * 5));
+      } else if (this.moveKind === 'CLAW') {
+        // Weighty forward lunge follow-through during claw swipe
+        this.position.x += Math.sin(this.yaw) * 6.5 * dt;
+        this.position.z += Math.cos(this.yaw) * 6.5 * dt;
       }
       if (this.moveTimer <= 0) {
         this.breathCone.visible = false;
         this.coreExposed = false;
         this.coreGlow.visible = false;
         this.movePhase = 'RECOVER';
-        this.moveTimer = this.phase === 3 ? 0.55 : 0.9;
+        const recDur = this.phase === 3 ? 0.55 : 0.9;
+        this.moveTimer = recDur;
+        this.animator.setPose('recover', recDur);
       }
     } else if (this.movePhase === 'RECOVER') {
       this.moveTimer -= dt;
+      const dampK = Math.max(0, 1 - dt * 8);
+      this.velocity.x *= dampK;
+      this.velocity.z *= dampK;
       if (this.moveTimer <= 0) {
         this.movePhase = 'IDLE';
         this.attackCooldown = this.phase === 3 ? 0.75 : 1.35;
@@ -426,7 +474,11 @@ export class BossIgnisRex extends EnemyBase {
       _skyP.set(this.position.x + (Math.random() - 0.5) * 7, this.position.y + 3 + Math.random() * 6, this.position.z + (Math.random() - 0.5) * 7);
       this.vfx.fx.trail(_skyP, 'FIRE', 0.05, { rate: 120, size: 0.35, life: 1.1, jitter: 1.2, smoke: true });
     }
-    this.animator.update(dt, 8, 0);
+    let dyaw = this.yaw - prevYaw;
+    dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    const turnRate = dt > 0.0001 ? dyaw / dt : 0;
+    const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    this.animator.update(dt, hSpeed, turnRate);
     void terrain;
   }
 
@@ -464,13 +516,24 @@ export class BossIgnisRex extends EnemyBase {
     const m = this.telegraphRing.material as THREE.MeshBasicMaterial;
     m.color.setHex(color === 'GOLD' ? 0xffd24c : color === 'CRIMSON' ? 0xff2233 : 0x26f7ff);
     m.opacity = 0.92;
-    this.animator.setPose('windup', windup);
+    // Spell/breath/roar attacks crane the neck & flare wings in cast_prep; melee attacks coil in windup
+    const isCast = kind === 'ROAR' || kind === 'BREATH' || kind === 'METEORS' || kind === 'LIGHTNING';
+    this.animator.setPose(isCast ? 'cast_prep' : 'windup', windup);
     bus.emit('audio:sfx', { name: color === 'GOLD' ? 'telegraph_gold' : color === 'CRIMSON' ? 'telegraph_crimson' : 'telegraph_cyan' });
   }
 
   private executeMove(player: PlayerLike, interactivity: WorldInteractivity): void {
     this.movePhase = 'ACTIVE';
-    this.animator.setPose('lunge', 0.5);
+    // Distinct articulated dragon animation per attack!
+    if (this.moveKind === 'CLAW') this.animator.setPose('attack1', 0.52);
+    else if (this.moveKind === 'TAIL') this.animator.setPose('attack2', 0.55);
+    else if (this.moveKind === 'DIVE_SLAM') this.animator.setPose('heavy_attack', 0.58);
+    else if (this.moveKind === 'BREATH') this.animator.setPose('cast_release', 1.85);
+    else if (this.moveKind === 'ROAR' || this.moveKind === 'METEORS' || this.moveKind === 'LIGHTNING') {
+      this.animator.setPose('cast_release', 0.65);
+    } else {
+      this.animator.setPose('lunge', 0.5);
+    }
     const dist = this.position.distanceTo(player.position);
 
     if (this.moveKind === 'CLAW' || this.moveKind === 'TAIL') {

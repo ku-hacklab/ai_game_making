@@ -800,6 +800,9 @@ export class StoryDirector {
   enterJourneyAtZone(zoneId: number): void {
     this.cutscene.stop();
     this.stage = 'JOURNEY';
+    this.dragonAshed = false;
+    this.outroDragonRig?.reset();
+    this.hideOutroFx();
     this.house.setRuined(true);
     this.house.setInteriorMode(false);
     this.house.setDoorHighlight(false);
@@ -960,6 +963,7 @@ export class StoryDirector {
     this.stageTimer = 0;
     this.rebirthHoldProgress = 0;
     this.dragonAshed = false;
+    this.outroDragonRig?.reset();
     this.creditsShown = false;
     this.judgmentPressed = false;
     this.player.controlsLocked = true;
@@ -1276,11 +1280,12 @@ export class StoryDirector {
     // Parents wait in front of the restored home; hero lands at the village gate and walks to them.
     const cz = 136;
     this.hugCenter.set(0, this.terrain.getTerrainHeight(0, cz), cz);
-    this.motherHug.set(-0.4, 0, cz + 0.55);
-    this.fatherHug.set(0.42, 0, cz + 0.6);
+    // Tight, warm 3-way embrace coordinates so all three arms wrap snugly around each other
+    this.motherHug.set(-0.34, 0, cz + 0.42);
+    this.fatherHug.set(0.36, 0, cz + 0.44);
     this.attachParentsToScene();
     this.fatherAnim?.setWeaponVisible(false);
-    for (const [npc, hug, startDx] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+    for (const [npc, hug, startDx] of [[this.motherAnim, this.motherHug, -1.05], [this.fatherAnim, this.fatherHug, 1.1]] as const) {
       if (!npc) continue;
       npc.setSpirit(false);
       npc.shieldBlend = npc.shieldStrain = npc.hugBlend = 0;
@@ -2147,10 +2152,11 @@ export class StoryDirector {
     const { smoothstep } = THREE.MathUtils;
     this.animateButterflies();
     const c = this.hugCenter;
-    // Descent (0–2.2s)
+    // Descent (0–1.6s) -> Walk home (2.2–6.3s) -> Arms open & 3-way Family Embrace (5.6–7.2s)
     const land = smoothstep(t, 0, 1.6);
-    const walk = smoothstep(t, 2.2, 6.6);
-    const hug = smoothstep(t, 6.4, 7.6);
+    const walk = smoothstep(t, 2.2, 6.3);
+    const openArms = smoothstep(t, 4.6, 5.9);
+    const hug = smoothstep(t, 5.8, 7.2);
     if (t > 1.6 && p.flying) {
       p.flying = false; // wings fold gently on touchdown
       _vfxPos.copy(p.position);
@@ -2163,46 +2169,54 @@ export class StoryDirector {
       this.vfx.fx.burst(_vfxPos, 'HOLY', { count: 50, size: 0.35, life: 1.4, speed: 1.6 });
       this.vfx.fx.trail(_vfxPos, 'ARC', 0.1, { rate: 300, size: 0.25, life: 1.6, jitter: 0.6, smoke: false });
     }
-    const z = THREE.MathUtils.lerp(this.heroHomeStart.z, c.z - 0.05, walk);
+    if (t >= 6.65 && t - dt < 6.65) {
+      // Soft golden-azure warmth burst at the moment all three embrace
+      _vfxPos.set(c.x, c.y + 1.15, c.z + 0.15);
+      this.vfx.fx.burst(_vfxPos, 'HOLY', { count: 36, size: 0.28, life: 1.8, speed: 1.1 });
+      this.vfx.flashSpellLight(_vfxPos, 0xffe296, 12, 16, 0.9);
+    }
+    const z = THREE.MathUtils.lerp(this.heroHomeStart.z, c.z, walk);
     p.position.set(0, this.terrain.getTerrainHeight(0, z) + (1 - land) * 1.5, z);
     p.yaw = 0;
-    const walking = t > 2.4 && walk < 0.985;
-    p.cutsceneWalkSpeed = walking ? 2.6 * (1 - Math.abs(walk - 0.5) * 0.6) : 0;
-    p.cutsceneHug = hug;
+    const walking = t > 2.3 && walk < 0.985;
+    p.cutsceneWalkSpeed = walking ? 2.7 * (1 - Math.abs(walk - 0.5) * 0.55) : 0;
+    p.cutsceneHug = Math.max(hug, 0.38 * openArms);
 
-    // Parents: mother waves as the hero nears, both step in and embrace
-    for (const [npc, target, startX] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+    // Parents: mother waves, then both walk eagerly with real stride steps and wrap around the boy!
+    for (const [npc, target, startX] of [[this.motherAnim, this.motherHug, -1.05], [this.fatherAnim, this.fatherHug, 1.1]] as const) {
       if (!npc) continue;
-      if (t > 2.2 && t < 3.6) npc.setGesture(npc === this.motherAnim ? 'wave' : 'talk');
+      if (t > 2.0 && t < 3.4) npc.setGesture(npc === this.motherAnim ? 'wave' : 'talk');
       else npc.setGesture('idle');
-      // They step forward eagerly to meet the hero, arms lowering and opening to welcome them
-      const step = smoothstep(t, 3.4, 7.0);
+      const step = smoothstep(t, 3.3, 6.4);
       const sx = THREE.MathUtils.lerp(startX, target.x, step);
       const sz = THREE.MathUtils.lerp(c.z + 3.2, target.z, step);
+      const moveSpeed = dt > 0.0001
+        ? Math.hypot(sx - npc.root.position.x, sz - npc.root.position.z) / dt
+        : 0;
       npc.root.position.set(sx, this.terrain.getTerrainHeight(sx, sz), sz);
-      npc.hugBlend = Math.max(hug, 0.45 * smoothstep(t, 3.8, 5.4));
-      npc.update(dt, p.position);
+      npc.hugBlend = Math.max(hug, 0.44 * smoothstep(t, 4.0, 5.6));
+      npc.update(dt, p.position, moveSpeed > 0.08 ? moveSpeed : 0);
     }
 
     this.endingDressing?.update(this.elapsed, 1);
-    // Camera (portrait lens 62° -> 44°): winged descent through the petals -> low follow down the
-    // flower-lined lane -> slow golden backlit rising 360° orbit around the family embrace
-    const fov = THREE.MathUtils.lerp(62, 44, smoothstep(t, 0, 2.8));
+    // Camera (portrait lens 62° -> 42°): winged descent -> follow down lane -> intimate close-up of the
+    // 3-way family embrace (rad 3.2m) -> slow golden backlit rising 360° orbit over the restored village
+    const fov = THREE.MathUtils.lerp(62, 42, smoothstep(t, 0, 3.2));
     if (t < 2.4) {
       _csCamPos.set(2.4, p.position.y + 0.3 - (1 - land) * 0.6, p.position.z + 6.5);
       _csCamLook.set(0, p.position.y + 1.5, p.position.z);
-    } else if (t < 6.5) {
-      const k = smoothstep(t, 2.4, 6.5);
-      _csCamPos.set(2.2 - k * 0.6, p.position.y + 0.85, p.position.z - 4.2 + k * 0.6);
-      _csCamLook.set(0, p.position.y + 1.45, p.position.z + 5);
+    } else if (t < 5.6) {
+      const k = smoothstep(t, 2.4, 5.6);
+      _csCamPos.set(2.2 - k * 0.5, p.position.y + 0.95, p.position.z - 4.0 + k * 0.8);
+      _csCamLook.set(0, p.position.y + 1.4, p.position.z + 4.5);
     } else {
-      this.endingOrbitAngle += dt * 0.34;
-      const a = this.endingOrbitAngle + Math.PI * 0.85;
-      // Slow 360° golden-hour orbit, rising gently over the family and the village
-      const rise = Math.min(this.endingOrbitAngle / (Math.PI * 2), 1);
-      const rad = 7.5 + rise * 5;
-      _csCamPos.set(c.x + Math.sin(a) * rad, c.y + 2.1 + rise * 6, c.z + 0.2 + Math.cos(a) * rad);
-      _csCamLook.set(c.x, c.y + 1.35 + rise * 1.5, c.z + 0.2);
+      this.endingOrbitAngle += dt * 0.32;
+      const a = this.endingOrbitAngle + Math.PI * 0.72;
+      // Hold an intimate 3.2m close-up during the hug, then gently pull back & rise after 4s
+      const pullOut = smoothstep(t, 8.8, 18.0);
+      const rad = THREE.MathUtils.lerp(3.2, 9.2, pullOut);
+      _csCamPos.set(c.x + Math.sin(a) * rad, c.y + 1.55 + pullOut * 5.2, c.z + 0.18 + Math.cos(a) * rad);
+      _csCamLook.set(c.x, c.y + 1.28 + pullOut * 1.1, c.z + 0.18);
     }
     this.camera.setCutscenePose(_csCamPos, _csCamLook, false, 0, fov);
 

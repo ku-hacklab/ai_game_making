@@ -177,15 +177,15 @@ export class CharacterAnimator {
     this.reactionTime = motion === 'hit' ? 0.32 : 0.42;
   }
 
-  face(player: T.Vector3, dt: number) {
+  face(player: T.Vector3, dt: number, speed = 0) {
     const x = player.x - this.root.position.x, z = player.z - this.root.position.z;
     const near = x*x + z*z < 16;
     const delta = Math.atan2(x,z) - this.root.rotation.y;
     const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
     this.nearby = near ? this.nearby + dt : 0;
     this.gaze = T.MathUtils.damp(this.gaze, near ? T.MathUtils.clamp(angle,-0.72,0.72) : 0, 13, dt);
-    if (this.nearby > 0.22) this.root.rotation.y += angle * (1 - Math.exp(-4 * dt));
-    this.update(dt, 0, 0, true);
+    if (this.nearby > 0.22 || speed > 0.1) this.root.rotation.y += angle * (1 - Math.exp(-5 * dt));
+    this.update(dt, speed, 0, true);
   }
 
   update(dt: number, speed: number, vy: number, ground: boolean, stage = 0, phase = 0, dead = false) {
@@ -267,7 +267,10 @@ export class CharacterAnimator {
       this.mob.pose(motion as MobMotion, this.elapsed, dt);
     } else {
       if (this.model === 'hero_boy') this.rig.update(speed, vy, ground, dt, !!this.preview);
-      else this.rig.social(motion, this.elapsed, this.gaze);
+      else {
+        this.rig.tickTime(dt);
+        this.rig.social(motion, this.elapsed, this.gaze, speed);
+      }
       if (motion.startsWith('attack')) this.rig.attack(motion === 'attack2' ? 2 : motion === 'attack3' ? 3 : 1, phase);
       const duration = motion === 'death' ? 0.85 : motion === 'hit' ? 0.32 : 0.42;
       const t = Math.min(1, (this.preview && motion !== 'death' ? this.previewTime % 1.5 : this.elapsed) / duration);
