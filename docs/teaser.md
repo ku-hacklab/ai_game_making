@@ -144,10 +144,20 @@ The prompts for every voice and music file are in `docs/audio-prompts.md` (Tease
 
 ## Rendering the video
 
-The teaser is rendered from the real game, frame by frame at 30 fps (1920×1080), so it never stutters:
+The teaser is rendered from the real game, frame by frame at 60 fps (1920×1080), so it never stutters:
 
 1. `npm run dev`, open the game, and keep the browser window visible (a hidden tab renders very slowly).
-2. In the console: `await teaser.record('s04_prologue')` for one shot, or `teaser.list()` for all of them. Set `teaser.preview = true` first for a quick low-resolution check.
+2. In the console: `await teaser.record('s04_prologue')` for one shot, `teaserQueue([[...shots], ...])` to render groups of shots, each in a fresh page. Set `teaser.preview = true` first for a quick low-resolution check.
 3. `python3 scripts/teaser_video.py` joins the frames from `recordings/teaser/` with the teaser audio and the game sound effects logged in each gameplay shot → `media/teaser/emberbound_teaser.mp4` (not in git; about 230 MB).
 
 Shots, camera paths, slow motion, title cards and embers are all in `src/dev/TeaserShots.ts` (DEV only, not in the build). The engine gained `manualStep` / `step()` / `fixedSize` / `beforeRender` for this; normal play is unchanged.
+
+## Optional inserts made outside the game (Veo / Gemini)
+
+The renderer already adds non-game graphics: the embers, the title card, the animated journey map (1:10–1:18), the boss name cards and the letterbox. To add AI-generated cutaways too, generate these in Gemini (Veo), 16:9, 4–6 s each, no text, no people's faces. Then put the file in `media/teaser/inserts/` and ask Claude to cut it in.
+
+| # | Where | Prompt |
+|---|---|---|
+| V1 | 0:16, before the Ember Stone | Extreme close-up macro shot of a dark obsidian crystal floating above an ancient stone altar, slow golden rings orbiting it, glowing cyan core, drifting embers, warm low-poly stylised fantasy look, soft volumetric light, slow dolly-in, cinematic, 24fps |
+| V2 | 0:40, the dragon in the sky | Silhouette of a huge red dragon gliding across a blood-red sunset sky above a small medieval village of wooden houses, embers in the air, low camera looking up, stylised low-poly fantasy art style, cinematic slow motion |
+| V3 | 1:00, behind the title | Thousands of glowing orange embers swirling into a single bright point in total darkness, then bursting outward, black background, cinematic, no text |

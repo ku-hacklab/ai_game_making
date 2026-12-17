@@ -21,6 +21,8 @@ export interface ShotCtx {
   skipUntil: (() => boolean) | null;
   /** > 0: override the post-process exposure (the game default is 1.08) */
   exposure: number;
+  /** > 0: cap the bloom strength (the game runs 0.45 + impact boosts) */
+  bloomCap: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   w: any;
 }
@@ -52,6 +54,7 @@ export function createCtx(): ShotCtx {
     skip: 0,
     skipUntil: null,
     exposure: 0,
+    bloomCap: 0,
     w: window,
   };
 }
@@ -61,6 +64,10 @@ export function createCtx(): ShotCtx {
 type V3 = readonly [number, number, number];
 const _d = new THREE.Vector3();
 const _m = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const PACK = [-89, -31] as const;
+const combatCam = { init: false };
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => {
@@ -74,7 +81,7 @@ const ramp = (t: number, a: number, b: number): number => clamp01((t - a) / (b -
 /** in over [a, a+i], out over [b-o, b] */
 const window01 = (t: number, a: number, b: number, i: number, o: number): number =>
   Math.min(ramp(t, a, a + i), 1 - ramp(t, b - o, b));
-const at = (t: number, x: number): boolean => Math.abs(t - x) < 1 / 60;
+const at = (t: number, x: number): boolean => Math.abs(t - x) < 1 / 120;
 
 function path(c: ShotCtx, k: number, p0: V3, p1: V3, l0: V3, l1: V3, f0: number, f1: number): void {
   c.camPos.set(p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k);
@@ -272,6 +279,110 @@ function orbitBoss(
   c.sunAt.copy(_m);
 }
 
+
+// the map graphic: stylised positions (the real XZ layout stacks the spire and the citadel)
+const MAP_NODES: { x: number; y: number; name: string; num: string; rgb: string }[] = [
+  { x: 0.5, y: 0.74, name: 'VILLAGE OF HOME', num: '', rgb: '255,214,140' },
+  { x: 0.27, y: 0.56, name: 'FROSTFANG RIVER VALLEY', num: 'I', rgb: '150,220,255' },
+  { x: 0.36, y: 0.32, name: 'CURSED ANCIENT FOREST', num: 'II', rgb: '190,150,255' },
+  { x: 0.67, y: 0.5, name: 'SKY-SHATTERED SPIRE', num: 'III', rgb: '255,170,90' },
+  { x: 0.72, y: 0.27, name: 'FLOATING ASH CITADEL', num: 'IV', rgb: '255,90,60' },
+];
+
+function drawMap(g: CanvasRenderingContext2D, t: number, W: number, H: number, s: number): void {
+  const out = 1 - ramp(t, 7.6, 8);
+  const zoom = 1 + 0.08 * easeInOut(t / 8);
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.scale(zoom, zoom);
+  g.translate(-W / 2, -H / 2);
+  // parchment-dark ground
+  const bg = g.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, H * 0.9);
+  bg.addColorStop(0, `rgba(58,40,26,${out})`);
+  bg.addColorStop(1, `rgba(12,8,6,${out})`);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  // faint contour rings + compass
+  g.strokeStyle = `rgba(210,170,110,${0.07 * out})`;
+  g.lineWidth = 1.2 * s;
+  for (let i = 0; i < 9; i++) {
+    g.beginPath();
+    g.ellipse(W * (0.3 + (i % 3) * 0.2), H * (0.35 + (i % 2) * 0.25), (90 + i * 40) * s, (50 + i * 22) * s, i * 0.4, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.strokeStyle = `rgba(230,190,120,${0.25 * out})`;
+  g.beginPath();
+  const cx = W * 0.88;
+  const cy = H * 0.66;
+  g.arc(cx, cy, 46 * s, 0, Math.PI * 2);
+  g.moveTo(cx, cy - 62 * s);
+  g.lineTo(cx, cy + 62 * s);
+  g.moveTo(cx - 62 * s, cy);
+  g.lineTo(cx + 62 * s, cy);
+  g.stroke();
+  text(g, 'N', cx, cy - 78 * s, 18 * s, 0.5 * out, { spacing: '0' });
+  // ember trail: one leg per 2 s beat, drawn over the first 0.8 s of the beat
+  const pts = MAP_NODES.map((n) => [n.x * W, n.y * H] as const);
+  for (let i = 1; i < pts.length; i++) {
+    const k = easeOut(ramp(t, (i - 1) * 2 - 0.1, (i - 1) * 2 + 0.7));
+    if (k <= 0) continue;
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const mx = (x0 + x1) / 2 + (y1 - y0) * 0.25;
+    const my = (y0 + y1) / 2 - (x1 - x0) * 0.25;
+    g.save();
+    g.setLineDash([10 * s, 9 * s]);
+    g.lineWidth = 3 * s;
+    g.strokeStyle = `rgba(255,190,100,${0.85 * out})`;
+    g.shadowColor = 'rgba(255,140,50,0.9)';
+    g.shadowBlur = 12 * s;
+    g.beginPath();
+    const N = 40;
+    for (let j = 0; j <= N * k; j++) {
+      const u = j / N;
+      const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * mx + u * u * x1;
+      const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * my + u * u * y1;
+      if (j === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+    g.restore();
+    if (k < 1) {
+      const u = k;
+      const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * mx + u * u * x1;
+      const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * my + u * u * y1;
+      glow(g, x, y, 40 * s, 0.9 * out);
+    }
+  }
+  // nodes
+  MAP_NODES.forEach((n, i) => {
+    const t0 = i === 0 ? -1 : (i - 1) * 2 + 0.6;
+    const k = ramp(t, t0, t0 + 0.4);
+    if (k <= 0) return;
+    const x = n.x * W;
+    const y = n.y * H;
+    const pulse = i > 0 ? Math.exp(-(t - t0) * 3) : 0;
+    glow(g, x, y, (70 + 160 * pulse) * s, (0.5 + 0.5 * pulse) * k * out, n.rgb);
+    g.save();
+    g.globalAlpha = k * out;
+    g.strokeStyle = `rgb(${n.rgb})`;
+    g.lineWidth = 2.5 * s;
+    g.beginPath();
+    g.arc(x, y, 13 * s, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = `rgba(${n.rgb},0.9)`;
+    g.beginPath();
+    g.arc(x, y, 5 * s, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    const big = i > 0 && t >= t0 && t < t0 + 1.6 ? 1 : 0.55;
+    if (n.num) text(g, n.num, x, y - 40 * s, 22 * s, k * out, { spacing: '0.1em', color: `rgb(${n.rgb})` });
+    text(g, n.name, x, y + 40 * s, (big === 1 ? 26 : 18) * s, k * out * big + 0.001, { spacing: '0.3em', glow: 10 * s });
+  });
+  g.restore();
+  embers(g, t, W, H, s, { count: 60, alpha: 0.5 * out, seed: 7 });
+}
+
 // ───────────────────────── shots ─────────────────────────
 
 const PRO = 24; // the prologue recording starts at 0:24
@@ -341,7 +452,8 @@ export const SHOTS: Shot[] = [
       c.camLook.set(r.x, r.y + 2.75, r.z);
       c.fov = 38;
       c.sunAt.copy(r);
-      c.exposure = 1.0;
+      c.exposure = 0.8;
+      c.bloomCap = 0.6;
     },
     fade: (t) => 1 - ramp(t, 0, 0.8),
     overlay(g, t, W, H, s) {
@@ -457,80 +569,64 @@ export const SHOTS: Shot[] = [
     },
   },
 
-  // 1:10–1:18 · the four zones
+  // 1:10–1:18 · the journey drawn on a map: an ember trail lights the four zones on the beat
   {
-    name: 's12_zones',
+    name: 's12_map',
     start: 70,
     end: 78,
-    setup(c) {
-      story(c).enterJourneyAtZone(1);
-    },
-    update(c, t) {
-      const i = Math.max(0, Math.min(3, Math.floor(t / 2)));
-      const k = easeOut((t - i * 2) / 2);
-      const P: [V3, V3, V3, V3][] = [
-        [[-62, 32, 56], [-84, 16, 36], [-105, 4, 15], [-105, 2, 15]],
-        [[-36, 34, -66], [-56, 20, -86], [-75, 10, -105], [-75, 8, -108]],
-        [[22, 58, -82], [40, 46, -100], [65, 40, -125], [65, 38, -125]],
-        [[28, 108, -100], [44, 100, -118], [65, 96, -147], [65, 94, -147]],
-      ];
-      const q = P[i];
-      path(c, k, q[0], q[1], q[2], q[3], 54, 48);
-      c.sunAt.copy(c.camLook);
-      // the world streams around the hero: park him (out of frame) at the target
-      player(c).position.set(q[2][0], q[2][1], q[2][2]);
-      godMode(c);
-      c.exposure = i === 1 ? 1.45 : 0;
-    },
-    fade: (t) => 1 - ramp(t, 0, 0.25),
+    warm: 1,
+    setup() {},
+    update() {},
+    fade: () => 1,
     overlayTop(g, t, W, H, s) {
-      const names = ['FROSTFANG RIVER VALLEY', 'CURSED ANCIENT FOREST', 'SKY-SHATTERED SPIRE', 'FLOATING ASH CITADEL'];
-      const i = Math.max(0, Math.min(3, Math.floor(t / 2)));
-      const k = window01(t - i * 2, 0, 2, 0.25, 0.3);
-      text(g, names[i], W / 2, H * 0.74, 40 * s, k, { spacing: '0.4em', glow: 14 * s });
-      line(g, W / 2, H * 0.74 + 32 * s, 300 * s, k, s);
+      drawMap(g, t, W, H, s);
     },
   },
 
-  // 1:18–1:26 · real combat
+  // 1:18–1:26 · real combat against a pack in the Cursed Ancient Forest
   {
     name: 's13_combat',
     start: 78,
     end: 86,
-    warm: 30,
+    warm: 40,
     setup(c) {
       const w = c.w;
-      story(c).enterJourneyAtZone(1);
+      story(c).enterJourneyAtZone(2);
+      w.enemyMgr.respawnAllInZone(2);
       const p = player(c);
       p.unlockedIce = true;
       w.input.enabled = true;
-      const list = (w.enemyMgr.enemies ?? []) as { alive: boolean; position: THREE.Vector3 }[];
-      let best: { alive: boolean; position: THREE.Vector3 } | null = null;
-      let bd = 1e9;
-      for (const e of list) {
-        if (!e.alive) continue;
-        const d = e.position.distanceTo(p.position);
-        if (d < bd) {
-          bd = d;
-          best = e;
-        }
-      }
-      if (best) {
-        const e = best.position;
-        p.position.set(e.x + 3.5, w.terrain.getTerrainHeight(e.x + 3.5, e.z + 3.5), e.z + 3.5);
-        p.yaw = Math.atan2(e.x - p.position.x, e.z - p.position.z);
-      }
+      const x = -88;
+      const z = -21;
+      p.position.set(x, w.terrain.getTerrainHeight(x, z), z);
+      p.yaw = Math.atan2(PACK[0] - x, PACK[1] - z);
       press(c, 'lockOn');
-      c.camOverride = false;
+      combatCam.init = false;
     },
-    update(c, t) {
+    update(c, t, dt) {
       godMode(c);
-      c.speed = 1;
+      // slow motion through the perfect parry
+      c.speed = t > 4.35 && t < 5.25 ? 0.3 : 1;
       const beats: [number, string][] = [
-        [0.2, 'attack'], [0.6, 'attack'], [1.0, 'attack'], [1.9, 'dodge'], [2.6, 'attack'], [3.0, 'attack'],
-        [3.4, 'attack'], [4.4, 'parry'], [5.0, 'attack'], [5.4, 'attack'], [5.8, 'attack'], [6.6, 'spell1'], [7.3, 'attack'],
+        [0.2, 'attack'], [0.55, 'attack'], [0.9, 'attack'], [1.8, 'dodge'], [2.4, 'attack'], [2.75, 'attack'],
+        [3.1, 'attack'], [4.4, 'parry'], [5.4, 'attack'], [5.75, 'attack'], [6.1, 'attack'], [6.8, 'attack'], [7.2, 'attack'], [7.6, 'attack'],
       ];
       for (const [bt, a] of beats) if (at(t, bt)) press(c, a);
+      const p = player(c).position;
+      _d.set(PACK[0] - p.x, 0, PACK[1] - p.z).normalize();
+      // right = dir x up
+      _m.set(-_d.z, 0, _d.x);
+      _a.set(p.x - _d.x * 5.4 + _m.x * 1.7, p.y + 2.2, p.z - _d.z * 5.4 + _m.z * 1.7);
+      _b.set(p.x + _d.x * 3, p.y + 1.0, p.z + _d.z * 3);
+      const k = combatCam.init ? 1 - Math.exp(-dt * 3.2) : 1;
+      combatCam.init = true;
+      c.camPos.lerp(_a, k);
+      c.camLook.lerp(_b, k);
+      c.camPos.y += Math.sin(t * 1.7) * 0.015;
+      c.fov = 50;
+      c.sunAt.copy(p);
+      c.exposure = 1.4;
+      c.bloomCap = 0.9;
     },
     fade: (t) => 1 - ramp(t, 0, 0.2),
   },
@@ -550,6 +646,7 @@ export const SHOTS: Shot[] = [
       if ([1.2, 1.6, 2.0, 4.3, 4.7].some((x) => at(t, x))) press(c, 'attack');
       if (at(t, 2.8)) press(c, 'dodge');
       orbitBoss(c, t, 6, 0, 1.25, 0.55, 15, 1.2, 3.2, 44);
+      c.bloomCap = 0.7;
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'FROSTFANG DRAKE', 'Scourge of the Frozen Vale', 0.5, 5.6);
@@ -570,7 +667,9 @@ export const SHOTS: Shot[] = [
       if ([0.4, 0.8, 1.2, 2.6, 3.0, 3.4, 4.6, 5.0].some((x) => at(t, x))) press(c, 'attack');
       if (at(t, 1.9)) press(c, 'dodge');
       if (at(t, 4.1)) press(c, 'parry');
-      orbitBoss(c, t, 6, 1, -1.1, -0.35, 13, 1.0, 2.6, 46);
+      orbitBoss(c, t, 6, 1, -1.1, -0.35, 10, 1.4, 2.4, 44);
+      c.exposure = 1.3;
+      c.bloomCap = 0.7;
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'ASTRAL MANTIS', 'Severer of Horizons', 0.5, 5.6);
@@ -592,15 +691,15 @@ export const SHOTS: Shot[] = [
     },
     update(c, t) {
       godMode(c);
-      if (at(t, 0.6) || at(t, 3.6)) press(c, 'spell3');
-      if ([1.5, 1.9, 2.3, 4.5, 4.9].some((x) => at(t, x))) press(c, 'attack');
+      if ([0.6, 1.0, 1.4, 2.6, 3.0, 4.5, 4.9].some((x) => at(t, x))) press(c, 'attack');
       const b = c.w.allBosses[2].position;
       const a = 2.4 + easeInOut(t / 6) * 0.9;
       c.camPos.set(b.x + Math.sin(a) * 16, b.y + 2 - t * 0.3, b.z + Math.cos(a) * 16);
       c.camLook.set(b.x, b.y + 1, b.z);
       c.fov = 48;
       c.sunAt.copy(b);
-      c.exposure = 1.25;
+      c.exposure = 1.15;
+      c.bloomCap = 0.6;
     },
     overlayTop(g, t, W, H, s) {
       bossCard(g, t, W, H, s, 'ASHEN PHOENIX', 'Keeper of the Dying Sun', 0.5, 5.6);
@@ -633,6 +732,7 @@ export const SHOTS: Shot[] = [
         orbitBoss(c, t - 3.4, 6.2, 3, 0.7, 0.15, 15, 4.0, 4.0, 52);
       }
       c.exposure = 1.4;
+      c.bloomCap = 0.7;
     },
     fade: (t) => (t > 9.55 ? 1 : 0),
     overlayTop(g, t, W, H, s) {
@@ -661,6 +761,9 @@ export const SHOTS: Shot[] = [
       const w = c.w;
       const st = w.story;
       c.speed = T < 123 ? 0.667 : 1;
+      // the beam clash and the rewind flash wash out to white with the game's bloom
+      c.bloomCap = T < 123 ? 0.55 : T < 129 ? 0.8 : 0;
+      c.exposure = T < 123 ? 0.92 : 0;
       const relicStep = (): void => {
         if (st.stage === 'OUTRO_JUDGMENT_READY') st.judgmentPressed = true;
         if (st.stage === 'OUTRO_RELIC') {

@@ -1,20 +1,20 @@
 /**
  * DEV ONLY: teaser recorder.
  *
- * Steps the engine at a fixed 30 fps, lets each shot drive the camera and the
+ * Steps the engine at a fixed 60 fps, lets each shot drive the camera and the
  * game state, composites letterbox / fades / text / embers on a 2D canvas, and
  * POSTs every frame to the dev server (vite.config.ts teaserSink), which writes
  * recordings/teaser/<shot>/NNNNN.jpg. scripts/teaser_video.py assembles the
  * frames with the teaser audio.
  *
  * Console: await teaser.record('s04_table')  ·  await teaser.recordAll()
- *          teaser.preview = true  (640x360, every 3rd frame) for quick looks.
+ *          teaser.preview = true  (640x360, every 6th frame) for quick looks.
  */
 import * as THREE from 'three';
 import { bus } from '../core/EventBus';
 import { SHOTS, type Shot, type ShotCtx } from './TeaserShots';
 
-const FPS = 30;
+export const FPS = 60;
 
 interface TeaserGlobals {
   engine: {
@@ -26,7 +26,8 @@ interface TeaserGlobals {
     renderer: THREE.WebGLRenderer;
     camera: THREE.PerspectiveCamera;
     updateSunFollow(p: THREE.Vector3): void;
-    uberPass: { uniforms: { uExposure: { value: number } } };
+    uberPass: { uniforms: Record<string, { value: number }> };
+    bloomPass: { strength: number };
   };
 }
 
@@ -69,11 +70,18 @@ export class TeaserRecorder {
     eng.manualStep = true;
 
     const frames = Math.round((shot.end - shot.start) * FPS);
-    const every = this.preview ? 3 : 1;
+    const every = this.preview ? 6 : 1;
     const cam = eng.camera;
     this.ctx.camOverride = true;
     eng.beforeRender = () => {
       if (this.ctx.exposure > 0) eng.uberPass.uniforms.uExposure.value = this.ctx.exposure;
+      eng.bloomPass.strength = Math.min(eng.bloomPass.strength, this.ctx.bloomCap > 0 ? this.ctx.bloomCap : 1.1);
+      // tame the game's full-screen hit flashes: on video they read as blank white / black frames
+      const u = eng.uberPass.uniforms;
+      u.uImpactInvert.value *= 0.2;
+      u.uBlackoutDip.value = 0;
+      u.uDamageFlash.value = 0;
+      u.uGraceFlash.value = Math.min(u.uGraceFlash.value, 0.3);
       if (!this.ctx.camOverride) {
         this.ctx.camMod?.(cam);
         return;
@@ -94,12 +102,13 @@ export class TeaserRecorder {
     this.ctx.skipUntil = null;
     this.ctx.roll = 0;
     this.ctx.exposure = 0;
+    this.ctx.bloomCap = 0;
     const st = (window as unknown as { story: { relicGroup: THREE.Group | null } }).story;
     if (st.relicGroup) st.relicGroup.visible = false;
     await shot.setup(this.ctx);
     this.runSkips(eng);
     // warm-up frames so cameras, shadows and animation blends settle (not saved)
-    const warm = shot.warm ?? 6;
+    const warm = Math.round((shot.warm ?? 6) * (FPS / 30)); // warm is given in 30 fps frames
     for (let i = 0; i < warm; i++) {
       shot.update(this.ctx, -((warm - i) / FPS), 1 / FPS);
       eng.step((1 / FPS) * this.ctx.speed, i === warm - 1);
@@ -183,8 +192,34 @@ export class TeaserRecorder {
   }
 }
 
+const QUEUE_KEY = 'ember.dev.teaserQueue';
+
+/** Render groups of shots, each in a freshly loaded page (no state leaks between bosses). */
+export function renderQueue(groups: string[][]): void {
+  sessionStorage.setItem(QUEUE_KEY, JSON.stringify(groups));
+  location.reload();
+}
+
+async function resumeQueue(rec: TeaserRecorder): Promise<void> {
+  const raw = sessionStorage.getItem(QUEUE_KEY);
+  if (!raw) return;
+  const groups = JSON.parse(raw) as string[][];
+  if (groups.length === 0) {
+    sessionStorage.removeItem(QUEUE_KEY);
+    console.log('[teaser] queue done');
+    return;
+  }
+  await document.fonts.load('700 80px Cinzel');
+  await new Promise((r) => setTimeout(r, 4000));
+  const [group, ...rest] = groups;
+  for (const name of group) await rec.record(name);
+  sessionStorage.setItem(QUEUE_KEY, JSON.stringify(rest));
+  location.reload();
+}
+
 export function installTeaser(ctx: ShotCtx): void {
   const rec = new TeaserRecorder(ctx);
-  Object.assign(window, { teaser: rec });
+  Object.assign(window, { teaser: rec, teaserQueue: renderQueue });
+  void resumeQueue(rec);
   console.log('[teaser] ready: await teaser.record(name) · teaser.list()');
 }
