@@ -29,11 +29,18 @@ interface LoopVoice {
 const MUSIC_CACHE = 4;
 /** Recordings with a lot of 2–6 kHz "ting" energy (measured): routed through an extra darkening filter. */
 const BRIGHT_SFX = new Set([
-  'parry', 'cleave_cut', 'cleave_sheath', 'air_dash', 'steam_blast',
+  'parry', 'air_dash', 'steam_blast',
   'mantis_cry', 'mantis_death', 'mantis_hurt',
 ]);
-/** Glassy ice recordings: pitched down and cut hard above 3 kHz so they read as heavy ice, not breaking glass. */
-const DEEP_SFX: Record<string, number> = { ice_shatter: 0.78, ice_cast: 0.84 };
+/**
+ * Ringing metal recordings: pitched down, cut hard above 2.4 kHz, played quieter and faded out early
+ * so the cleave reads as a low, heavy cut without a long "ting" tail. tail = seconds before the fade ends.
+ */
+const DEEP_SFX: Record<string, { rate: number; gain: number; tail: number }> = {
+  cleave_cut: { rate: 0.8, gain: 0.6, tail: 0.38 },
+  cleave_sheath: { rate: 0.78, gain: 0.5, tail: 0.3 },
+  cleave_collapse: { rate: 0.9, gain: 0.8, tail: 1.6 },
+};
 const DUCK_VOICE = 0.32; // ≈ −10 dB
 const DUCK_HIT = 0.5; // ≈ −6 dB
 
@@ -113,7 +120,7 @@ export class FileAudio {
     body.frequency.value = 300;
     body.gain.value = 4;
     const lift = ctx.createGain();
-    lift.gain.value = 1.25; // make up for the removed top end
+    lift.gain.value = 1.15; // make up for some of the removed top end
     deepCut.connect(deepCut2).connect(body).connect(lift).connect(this.sfxBus);
     this.sfxDeep = deepCut;
     this.voiceBus.connect(out);
@@ -293,11 +300,18 @@ export class FileAudio {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const deep = DEEP_SFX[id];
-    src.playbackRate.value = rate * (deep ?? 1);
+    src.playbackRate.value = rate * (deep?.rate ?? 1);
     const g = this.ctx.createGain();
-    g.gain.value = gain;
+    g.gain.value = gain * (deep?.gain ?? 1);
     src.connect(g).connect(deep ? this.sfxDeep : BRIGHT_SFX.has(id) ? this.sfxDark : this.sfxBus);
     src.start(0, t.syncAt ?? 0);
+    if (deep) {
+      // Kill the ring: short fade before the recording's own tail.
+      const end = now + deep.tail;
+      g.gain.setValueAtTime(g.gain.value, Math.max(now, end - 0.14));
+      g.gain.linearRampToValueAtTime(0, end);
+      src.stop(end + 0.02);
+    }
     src.onended = () => g.disconnect();
     return true;
   }

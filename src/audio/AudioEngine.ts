@@ -839,7 +839,10 @@ export class AudioEngine {
       name === 'dodge_perfect' ||
       name === 'parry_wood' ||
       name === 'parry_steel' ||
-      name === 'parry_block';
+      name === 'parry_block' ||
+      // The ice recordings sound like breaking glass; the procedural ice is a low crunch.
+      name === 'ice_cast' ||
+      name === 'ice_shatter';
     if (!useProceduralFoley && !this.synthOnly.has(name) && this.files && this.playFileSfx(name, vol, pitch)) return;
     if (this.playLoose(name, vol)) return;
 
@@ -909,9 +912,10 @@ export class AudioEngine {
         this.noise({ dur: 0.5, freq: 400, end: 850, q: 2.5, gain: 0.35 * vol, attack: 0.25, wet: 0.5 });
         break;
       case 'ice_shatter':
-        this.noise({ dur: 0.36, freq: 700, end: 400, q: 1.2, gain: 0.5 * vol, crackle: true, wet: 0.3 });
-        for (const f of [310, 520, 830]) this.noise({ dur: 0.18, freq: f * (0.97 + Math.random() * 0.06), q: 8, gain: 1.1 * vol, wet: 0.3 });
-        this.punch(0.5 * vol, 0.24, 120, 40, 1200);
+        // Heavy ice crunch: low thump + crumbling lowpassed crackle + soft snow hiss. No tonal pings.
+        this.punch(0.65 * vol, 0.3, 95, 34, 800, 0.12);
+        this.noise({ dur: 0.32, type: 'lowpass', freq: 1100, end: 280, q: 0.8, gain: 0.6 * vol, crackle: true, wet: 0.25 });
+        this.noise({ dur: 0.5, type: 'lowpass', freq: 520, q: 0.7, gain: 0.22 * vol, attack: 0.03, wet: 0.4, delay: 0.04 });
         break;
       case 'cleave_focus_start':
         // Reverse inhale swell + dark brass drone.
