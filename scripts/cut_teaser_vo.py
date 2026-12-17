@@ -9,12 +9,15 @@ M = [  # (id, start, end) speech bounds from silencedetect -32 dB
  ('m10c', 47.28, 47.84), ('m10d', 48.54, 50.11), ('m11', 51.27, 53.63), ('m12', 54.71, 57.99)]
 # Father v2 (regenerated 17 Dec, normal pitch), saved as father.wav
 F = [('f01', 0.00, 3.92), ('f02', 4.82, 8.54), ('f03', 9.62, 14.10), ('f04', 15.65, 21.53)]
-def cut(path, rows, gain, total):
+def cut(path, rows, gain, total, pitch=1.0):
     for id_, a, b in rows:
         s = max(0, a - 0.12); e = min(total, b + 0.30); d = e - s
-        af = f"volume={gain}dB,afade=t=in:d=0.01,afade=t=out:st={max(0, d-0.08):.3f}:d=0.08"
+        # pitch > 1 raises the voice without changing speed (asetrate + atempo)
+        shift = f"asetrate=24000*{pitch},aresample=24000,atempo={1/pitch:.5f}," if pitch != 1.0 else ""
+        af = shift + f"volume={gain}dB,afade=t=in:d=0.01,afade=t=out:st={max(0, d-0.08):.3f}:d=0.08"
         subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{s:.3f}','-t',f'{d:.3f}','-i',path,
                         '-af',af,'-ar','24000','-ac','1',f'{out}/vo_teaser_{id_}.wav'], check=True)
         print(id_, f'{d:.2f}s')
 cut(src + '/mother.wav', M, 0, 57.99)
-cut(src + '/father.wav', F, 0, 21.53)
+# +1 semitone: the regenerated take still sat a little low next to the in-game Father
+cut(src + '/father.wav', F, 0, 21.53, pitch=1.0595)

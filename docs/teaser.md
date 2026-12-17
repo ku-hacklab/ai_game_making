@@ -87,7 +87,7 @@ Other cues:
 
 ## Voice lines (cut and ready)
 
-Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as in the game; Father regenerated on 17 Dec with a normal-pitch prompt, about 86 Hz, close to the in-game 90–105 Hz). Loudness matches the in-game lines (about −18 LUFS).
+Mother = Gemini TTS voice **Sulafat**, Father = **Algieba** (the same voices as in the game; Father regenerated on 17 Dec with a normal-pitch prompt, then raised 1 semitone in `scripts/cut_teaser_vo.py`, now about 82–94 Hz, close to the in-game 90–105 Hz). Loudness matches the in-game lines (about −18 LUFS).
 
 | File | Length | Line | Shot |
 |---|---|---|---|
