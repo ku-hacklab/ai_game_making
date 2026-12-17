@@ -1,0 +1,23 @@
+# AI Session Log — Antigravity (Personal Account) · 2026-12-17
+Session: 1217-01
+Repo: ai_game_making (EMBERBOUND: REWIND THE WORLD)
+Date: 2026-12-17
+
+## Prompts & Tasks Completed
+1. Ending 3-way Family Embrace Animation (`npc_father`, `npc_mother`, `hero_boy`) + Final Boss Ignis Rex Articulation:
+   - Upgraded `HeroRig.hug()` with bind-pose-aware arm lifts, warm breathing/sway, head nestling, and Mother's comforting back-pat; added `HeroRig.tickTime()` and `CharacterAnimator.layer(..., dt)` damping.
+   - Expanded `boss_ignis_rex` in `BossRig.ts` to a 9-bone articulated dragon skeleton (`wing.L/R`, `neck` -> `head`, `arm.L/R`, `leg.L/R`, `tail`) with per-bone damped Euler smoothing and distinct poses (`idle`, `run`, `fly`, `attack1` claw slash, `attack2` tail whip, `heavy_attack` dive-slam, `cast_prep`/`cast_release` breath/roar/meteors/lightning, `recover`).
+   - Wired jaw-origin breath emission (`BossRig.mouthWorld()`), smooth turning, and pose triggers in `BossIgnisRex.ts`.
+
+2. Bugfix — Parents (`npc_father`, `npc_mother`) sinking underground & vanishing in Ending Scene:
+   - Diagnosed 3 compounding causes: routing NPCs through hero leg-IK `HeroRig.update()` (empty `blocks` & stale `pelvisY = 0` vs terrain `y ~ 4.0`), cumulative `hips.position.y -= dip` in `HeroRig.hug()`, and `HeroRig.social()` not resetting `hips.position` / `hipComp`.
+   - Fixed by routing NPCs exclusively through `HeroRig.social(state, t, gaze, moveSpeed)` with upward-only walk bob (`>= 0.47`), A-pose arm swing, zero pelvis drop during `hug()`, bind-pose-calibrated arm lifts (`mother +0.68`, `father +0.44`, `hero -0.18`), continuous `finish(dt)` damping in `NpcAnimator.ts`, and refined 3-way hug coordinates in `StoryDirector.ts`.
+
+3. Bugfix — Final Boss Ignis Rex invisible:
+   - Diagnosed `story.dragonAshed` staying `true` across `StoryDirector.enterJourneyAtZone()`, `BossRig` shader uniform `uDissolve` staying at `1.0` across resets/replays, and missing root transform sync on reset/pre-engage.
+   - Added `BossRig.reset()` (zeroes `uDissolve`/`uDeathAgony`/`uJawOpen`/`uCoreOverload`/`uRage`/`uTurn` and bone rotations) + finite guards + `skin.updateWorldMatrix(true, true)` before `skin.bind()`.
+   - Updated `BossIgnisRex.resetFight()` and `positionForClimax()`, `StoryDirector.enterJourneyAtZone()` and `triggerParentsSacrificeClimax()`, `EnemyBase.ts` (`BossRig.attach` before `ProceduralAnimator`), and `src/main.ts` (`F9` `setOutroDragon` wiring & Zone 4 climb visibility `player.position.y > 40`).
+
+4. Git Pull, Conflict Resolution, Verification & Push:
+   - Merged latest `origin/main` (audio updates & F10 SFX board) cleanly with local animation and bugfix changes.
+   - Verified with `npm run build` (`tsc --noEmit && vite build`) and `./scripts/check-logs.sh`.

@@ -55,6 +55,8 @@ export class PlayerController implements StoryPlayer {
 
   // Resources
   difficulty: Difficulty = 'EMBERBOUND';
+  /** Set during father's training so the lesson stays forgiving on every difficulty. */
+  lenientParry = false;
   bossesDefeated = 0;
   level = 1;
   levelDamageMult = 1.0;
@@ -754,7 +756,7 @@ export class PlayerController implements StoryPlayer {
       // Allow deflect cancel from recovery!
       if (this.attackPhase === 'RECOVERY') this.attackPhase = 'NONE';
       if (this.attackPhase === 'NONE') {
-        this.parryWindowTimer = cfg.parryWindowSec;
+        this.parryWindowTimer = this.lenientParry ? 0.25 : cfg.parryWindowSec;
         this.parryFlickTimer = 0.16;
         this.animator.setPose('parry', 0.22);
       }

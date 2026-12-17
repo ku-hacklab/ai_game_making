@@ -5,6 +5,7 @@ import { bus, type TelegraphColor } from '../core/EventBus';
 const _target = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _side = new THREE.Vector3();
+import { PathTrail } from './PathTrail';
 
 /** Camera-facing quad: billboarding is done in the vertex shader so no per-frame CPU work. */
 const BILLBOARD_VERT = /* glsl */ `
@@ -110,7 +111,7 @@ export class DualWispGuide {
   private readonly star: THREE.Mesh;
   private readonly motes: THREE.Points;
   private readonly moteData: Float32Array;
-  private readonly guideRibbon: THREE.Mesh;
+  private readonly path: PathTrail;
   private readonly graceDome: THREE.Mesh;
   private readonly crackDome: THREE.Mesh;
   private readonly pointLight: THREE.PointLight; // Non-shadow warm fill only!
@@ -127,7 +128,8 @@ export class DualWispGuide {
   private readonly lastHero = new THREE.Vector3();
   private readonly shoulderSide = 1;
 
-  constructor(scene: THREE.Scene, textures: BakedTextures) {
+  constructor(scene: THREE.Scene, textures: BakedTextures, heightAt: (x: number, z: number, y: number) => number) {
+    this.path = new PathTrail(textures.softParticle, heightAt);
     const flameUniforms = (seed: number, core: number, outer: number) => ({
       uTime: { value: 0 }, uSeed: { value: seed }, uFlare: { value: 0 }, uIntensity: { value: 1 },
       uCore: { value: new THREE.Color(core) }, uOuter: { value: new THREE.Color(outer) },
@@ -160,14 +162,6 @@ export class DualWispGuide {
     this.pointLight = new THREE.PointLight(0xffdca0, 1.2, 12, 1.8);
     this.pointLight.castShadow = false;
 
-    const ribbonGeo = new THREE.PlaneGeometry(0.32, 6.5, 1, 8);
-    ribbonGeo.rotateX(-Math.PI / 2);
-    ribbonGeo.translate(0, 0, 3.25);
-    this.guideRibbon = new THREE.Mesh(ribbonGeo, new THREE.MeshBasicMaterial({
-      color: 0xffe29a, map: textures.softParticle, transparent: true, opacity: 0.42,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
-    }));
-
     const domeGeo = new THREE.SphereGeometry(3.2, 32, 20);
     this.graceDome = new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({
       color: 0xffe08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
@@ -180,7 +174,7 @@ export class DualWispGuide {
     }));
     this.crackDome.visible = false;
 
-    this.group.add(this.wisp, this.flame, this.star, this.motes, this.pointLight, this.guideRibbon, this.graceDome, this.crackDome);
+    this.group.add(this.wisp, this.flame, this.star, this.motes, this.pointLight, this.path.group, this.graceDome, this.crackDome);
     this.group.visible = false;
     scene.add(this.group);
 
@@ -262,7 +256,7 @@ export class DualWispGuide {
     this.climaxPos.copy(pos);
     this.graceDome.visible = false;
     this.crackDome.visible = false;
-    this.guideRibbon.visible = false;
+    this.path.stop();
     this.star.visible = false;
   }
 
@@ -285,7 +279,6 @@ export class DualWispGuide {
     this.climaxMode = false;
     this.graceDome.visible = false;
     this.crackDome.visible = false;
-    this.guideRibbon.visible = true;
   }
 
   update(dt: number, heroPos: THREE.Vector3, heroYaw = 0, heroVel?: THREE.Vector3): void {
@@ -347,19 +340,7 @@ export class DualWispGuide {
     this.pointLight.color.setHex(flare > 0.05 ? FLARE_HEX[this.flareKind] : 0xffdca0);
     this.updateMotes(dt, 1);
 
-    // Pathfinding light ribbon toward the next objective
-    _dir.subVectors(this.objectivePos, heroPos);
-    const dist = _dir.length();
-    if (dist > 8) {
-      this.guideRibbon.visible = true;
-      this.guideRibbon.position.set(heroPos.x, heroPos.y + 1.4, heroPos.z);
-      const yaw = Math.atan2(_dir.x, _dir.z);
-      const pitch = -Math.asin(THREE.MathUtils.clamp(_dir.y / Math.max(dist, 0.01), -0.8, 0.8));
-      this.guideRibbon.rotation.set(pitch, yaw, 0, 'YXZ');
-      (this.guideRibbon.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.18 * (0.5 + 0.5 * Math.sin(this.time * 3.1));
-    } else {
-      this.guideRibbon.visible = false;
-    }
+    this.path.update(dt, this.time, heroPos, this.objectivePos);
 
     if (this.graceTimer > 0) {
       this.graceTimer = Math.max(0, this.graceTimer - dt);

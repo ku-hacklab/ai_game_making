@@ -15,6 +15,8 @@ export interface ParentKey {
   yaw: number;
   /** Talking gesture until the next key. */
   talk?: boolean;
+  /** Seated on a stool until the next key. */
+  sit?: boolean;
 }
 
 /**
@@ -24,9 +26,9 @@ export interface ParentKey {
  */
 export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
   mother: [
-    { t: 0.0, x: 2.15, z: 0.5, yaw: -Math.PI * 0.5 },
-    { t: 1.0, x: 2.15, z: 0.5, yaw: -Math.PI * 0.5, talk: true },
-    { t: 3.8, x: 2.15, z: 0.5, yaw: -Math.PI * 0.5 },
+    { t: 0.0, x: 1.9, z: 0.38, yaw: -Math.PI * 0.5, sit: true },
+    { t: 1.0, x: 1.9, z: 0.38, yaw: -Math.PI * 0.5, talk: true, sit: true },
+    { t: 3.8, x: 1.9, z: 0.38, yaw: -Math.PI * 0.5, sit: true },
     { t: 5.6, x: 2.15, z: 0.5, yaw: -Math.PI * 0.75 },
     { t: 6.5, x: 1.95, z: -0.9, yaw: Math.PI },
     { t: 7.8, x: 1.8, z: -2.75, yaw: -0.7 },
@@ -38,9 +40,9 @@ export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
     { t: 99, x: 4.4, z: -10.6, yaw: Math.PI * 0.94 },
   ],
   father: [
-    { t: 0.0, x: 0.75, z: -0.95, yaw: -0.5 },
-    { t: 5.3, x: 0.75, z: -0.95, yaw: -0.5, talk: true },
-    { t: 5.9, x: 0.75, z: -0.95, yaw: Math.PI * 0.85 },
+    { t: 0.0, x: 0.7, z: -0.42, yaw: -0.15, sit: true },
+    { t: 5.3, x: 0.7, z: -0.42, yaw: -0.15, talk: true, sit: true },
+    { t: 5.9, x: 0.75, z: -0.85, yaw: Math.PI * 0.85 },
     { t: 7.1, x: 1.5, z: -3.1, yaw: Math.PI },
     { t: 8.0, x: 1.8, z: -6.2, yaw: Math.PI },
     { t: 9.2, x: 3.0, z: -11.2, yaw: Math.PI * 1.04 },

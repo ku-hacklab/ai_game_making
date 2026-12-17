@@ -16,25 +16,28 @@ export interface DifficultyConfig {
   aetherPerPostureBreak: number;
   parryWindowSec: number;
   bossDamageMult: number;
+  /** Time scale for enemy AI: faster wind-ups, recoveries and movement above 1. */
+  foeSpeed: number;
 }
 
 export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
   EMBERBOUND: {
     label: 'EMBERBOUND',
-    baseMaxHp: 150,
-    hpPerBoss: 30,
-    baseFlasks: 4,
-    flaskHealRatio: 0.65,
+    baseMaxHp: 120,
+    hpPerBoss: 20,
+    baseFlasks: 3,
+    flaskHealRatio: 0.5,
     maxStamina: 100,
-    staminaRegen: 34,
-    staminaDelay: 0.45,
+    staminaRegen: 28,
+    staminaDelay: 0.6,
     maxAether: 100,
-    aetherPassiveRegen: 4,
-    aetherPerHit: 9,
-    aetherPerParry: 30,
-    aetherPerPostureBreak: 20,
-    parryWindowSec: 0.18,
-    bossDamageMult: 0.75,
+    aetherPassiveRegen: 3,
+    aetherPerHit: 7,
+    aetherPerParry: 25,
+    aetherPerPostureBreak: 18,
+    parryWindowSec: 0.13,
+    bossDamageMult: 1.15,
+    foeSpeed: 1.2,
   },
   STORY: {
     label: 'STORY',
@@ -52,6 +55,7 @@ export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
     aetherPerPostureBreak: 25,
     parryWindowSec: 0.25,
     bossDamageMult: 0.55,
+    foeSpeed: 1,
   },
 };
 

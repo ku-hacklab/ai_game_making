@@ -126,7 +126,35 @@ export class HeroRig {
         add(limb.arm, arm * (1 - elbow));
         add(limb.elbow, arm * elbow);
       } else if (!hero) {
-        add(this.hips, 1);
+        // Parents: legs drive boots, trousers and skirt. Cloth near the middle is shared by both
+        // legs, so aprons and skirts fold and swing instead of tearing down the centre line.
+        const gap = mother ? 0.07 : 0.035;
+        const hip = smoothstep(y, 0.39, 0.5);
+        const shin = 1 - smoothstep(y, 0.23, 0.31);
+        const foot = 1 - smoothstep(y, 0.065, 0.125);
+        const near = smoothstep(x, 0, foot > 0.5 ? 0.001 : gap);
+        const other = this.limbs[1 - Number(p.getX(i) > 0)];
+        const own = 0.5 + 0.5 * near;
+        if (hip > 0.999) add(this.hips, 1);
+        else if (foot > 0.001) {
+          add(limb.knee, 1 - foot);
+          add(limb.ankle, foot);
+        } else {
+          // Four influences: the two main bones per side, hips blend folded into the thighs.
+          const thigh = (1 - hip) * (1 - shin);
+          const knee = (1 - hip) * shin;
+          if (hip > 0.001) {
+            add(this.hips, hip);
+            add(limb.thigh, thigh * own);
+            add(other.thigh, thigh * (1 - own));
+            add(limb.knee, knee);
+          } else {
+            add(limb.thigh, thigh * own);
+            add(other.thigh, thigh * (1 - own));
+            add(limb.knee, knee * own);
+            add(other.knee, knee * (1 - own));
+          }
+        }
       } else if (y >= 0.49) {
         const spine = smoothstep(y, 0.49, 0.62);
         add(this.hips, 1 - spine);
@@ -150,7 +178,7 @@ export class HeroRig {
     mesh.add(this.hips);
     mesh.bind(new T.Skeleton(this.bones));
     // Bind at the original flared leg centers, then align both links under each hip.
-    for (const { knee, ankle } of this.limbs) {
+    if (hero) for (const { knee, ankle } of this.limbs) {
       knee.position.x = ankle.position.x = 0;
     }
     source.parent!.add(mesh);
@@ -283,6 +311,12 @@ export class HeroRig {
       leg.slope = dt ? damp(leg.slope, slope, 36, dt) : slope;
       return;
     }
+    // NPCs without floorSampler or test blocks already have root.position.y snapped to terrain!
+    if (this.blocks.length === 0) {
+      leg.floor = p.y;
+      leg.slope = 0;
+      return;
+    }
     for (const { bounds: { min, max }, ramp } of this.blocks) {
       // Test the toe as well as the ankle when approaching a riser.
       const toe = ramp ? 0 : 0.105;
@@ -367,6 +401,7 @@ export class HeroRig {
     }
 
     const y = this.root.position.y;
+    if (!Number.isFinite(this.pelvisY) || Math.abs(this.pelvisY - y) > 0.85) this.pelvisY = y;
     this.pelvisY = grounded ? damp(this.pelvisY, Math.min(y, support), 28, dt) : y;
     const walkDrop = 0.035 - 0.029 * Math.cos(2 * tau * this.cycle);
     const runDrop = 0.05 + 0.018 * Math.cos(2 * tau * this.cycle);
@@ -414,7 +449,7 @@ export class HeroRig {
       this.pose(knee, lerp(2 * bend + fold * 0.75, airKnee, this.air));
       // Fixed toe-in offsets cancel the outward angle sculpted into the boots.
       this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32 - fold * 0.35, 0.24 + push * 0.3, this.air),
-        yaw - side * 0.32, -roll);
+        yaw - (this.model === 'hero_boy' ? side * 0.32 : 0), -roll);
 
       // Swing from the shoulder. Flex on the forward stroke, extend behind
       // the body and twist along the forearm so the palms face the thighs.
@@ -423,8 +458,9 @@ export class HeroRig {
       // Arms sweep forward-up on the rise, open out for balance on the fall, brace on landing.
       const sweep = rise * (0.4 + 0.6 * this.takeoff);
       const airArm = lead ? 0.82 - sweep * 0.9 : -0.75 - sweep * 0.75;
+      const armRest = this.model === 'hero_boy' ? 1.37 : this.model === 'npc_mother' ? 0.37 : 0.74;
       this.pose(arm, lerp(0.04 + pump, airArm, this.air) - this.landing * 0.3, 0,
-        -side * (1.37 - 0.035 * breath - this.air * (0.62 - rise * 0.32 + fall * 0.15) - this.landing * 0.25));
+        -side * (armRest - 0.035 * breath - this.air * (0.62 - rise * 0.32 + fall * 0.15) - this.landing * 0.25));
       const flex = 0.26 + 0.04 * breath + move * (0.24 + 0.82 * run - stroke * (0.2 + 0.1 * run)) +
         this.landing * 0.3;
       // Both thumbs point along +Y in the bind mesh. Twist about +X on
@@ -506,24 +542,62 @@ export class HeroRig {
   /** Upper-body bone the seraphic wings ride on (so they bend with the spine). */
   get chestBone(): T.Bone { return this.chest; }
 
+  /** Advances internal animation clock for NPC social/hug breathing when locomotion update() isn't called. */
+  tickTime(dt: number): void {
+    if (Number.isFinite(dt) && dt > 0) this.time += Math.min(dt, 0.1);
+  }
+
   /**
-   * Reunion embrace (Outro Beat 6): arms lift out of the rest pose, reach forward and, as the
-   * weight completes, wrap inward at the elbows and wrists around the person in front while the
-   * chest leans in and the head tilts against them. `limbs[0]` (side -1) is the right arm.
+   * Reunion 3-way family embrace (Outro Beat 6):
+   * - Compensates for each model's bind pose (hero_boy T-pose vs npc_father/npc_mother A-pose)
+   *   so every arm lifts cleanly to shoulder/upper-back height!
+   * - Keeps NPC hips anchored at y >= 0.47 because parent meshes skin y <= 0.46 rigidly to hips
+   *   (prevents feet from ever sinking into the ground).
+   * - w = 0..0.45: opens arms wide in warm welcome while stepping in
+   * - w = 0.45..1.0: pulls tight into a full wrap-around family embrace with gentle breathing sway,
+   *   head nestling, Father leaning tenderly over Hero's shoulder, and Mother's comforting back-pat!
    */
   hug(weight: number, tilt = 1) {
     if (!(weight > 0.001)) return;
     const w = Math.min(1, weight);
-    const wrap = smoothstep(w, 0.35, 1);
-    const breathe = Math.sin(this.time * 2.1) * 0.03;
-    this.blend(this.chest, w, 0.16 + 0.06 * wrap + breathe, 0.05 * tilt * wrap, 0);
-    this.blend(this.head, w, 0.2, 0.18 * tilt, 0.2 * tilt * wrap);
+    const wrap = smoothstep(w, 0.42, 1.0);
+    const open = smoothstep(w, 0.0, 0.48) * (1 - wrap * 0.75);
+    const breathe = Math.sin(this.time * 2.0) * 0.032;
+    const sway = Math.sin(this.time * 1.15) * 0.042 * wrap;
+    const isMom = this.model === 'npc_mother';
+    const isDad = this.model === 'npc_father';
+
+    // Warm forward chest lean + affectionate swaying & head nestling (no pelvis drop on NPCs so feet stay grounded)
+    const chestPitch = (isDad ? 0.30 : isMom ? 0.24 : 0.14) * wrap + 0.06 * open + breathe;
+    const chestYaw = (isMom ? -0.14 : isDad ? 0.14 : 0.0) * wrap;
+    this.blend(this.chest, w, chestPitch, chestYaw, sway);
+    this.blend(
+      this.head,
+      w,
+      (isDad ? 0.28 : isMom ? 0.22 : 0.08) * wrap + breathe * 0.5,
+      (isMom ? -0.20 : isDad ? 0.20 : 0.08 * tilt) * wrap,
+      (isMom ? -0.20 : isDad ? 0.20 : 0.15 * tilt) * wrap + sway * 0.6,
+    );
+
+    // Exact bind-pose Z-roll lift so all 3 models raise arms cleanly to shoulder/upper-back hug height:
+    // mother bind -55° (+0.68 -> -16°), father bind -41° (+0.44 -> -16°), hero bind -4° (-0.18 -> -15°)
+    const liftZ = isMom ? 0.68 : isDad ? 0.44 : -0.18;
+    const pat = isMom ? Math.sin(this.time * 3.2) * 0.14 * wrap : 0;
+
     for (const l of this.limbs) {
-      const s = l.side;
-      // Z roll lifts the arm (rest is -side*1.37), Y swings it forward; elbow/wrist Y curl inward.
-      this.blend(l.arm, w, -0.05, -s * (lerp(0.95, 1.12, wrap) + breathe), -s * lerp(0.55, 0.36 + (s > 0 ? 0.06 : -0.04), wrap));
-      this.blend(l.elbow, w, 0.3, -s * lerp(0.45, 1.4, wrap), 0, 'YXZ');
-      this.blend(l.wrist, w, 0.4, -s * 0.4 * wrap, 0, 'YZX');
+      const s = l.side; // -1 = right arm, +1 = left arm
+      // Stagger left/right arm height slightly so arms layer cleanly around backs without clipping
+      const heightStagger = s > 0 ? 0.08 : -0.06;
+      // Y-swing: -s * angle swings arm FORWARD (+Z); open phase spreads wide, wrap phase pulls tight inward
+      const swingFwd = lerp(0.42, isMom || isDad ? 1.12 : 1.05, wrap) + breathe * 0.4;
+      const armZ = s * (liftZ + heightStagger * wrap - open * 0.08);
+      const armPitch = -0.04 * wrap + (isMom && s < 0 ? pat * 0.28 : 0);
+      this.blend(l.arm, w, armPitch, -s * swingFwd, armZ, 'XYZ');
+
+      // Forearms curl snugly inward around shoulders/back; Mother gently pats Hero's back
+      const elbowCurl = lerp(0.30, isMom || isDad ? 1.42 : 1.35, wrap) + (isMom && s < 0 ? pat : 0);
+      this.blend(l.elbow, w, 0.22, -s * elbowCurl, 0, 'YXZ');
+      this.blend(l.wrist, w, 0.38, -s * 0.42 * wrap, 0, 'YZX');
     }
   }
 
@@ -788,17 +862,63 @@ export class HeroRig {
     bone.quaternion.slerp(this.offset, weight);
   }
 
+  stroll(speed: number, dt: number) {
+    const mom = this.model === 'npc_mother';
+    const run = smoothstep(speed, 2.6, 5);
+    // One full cycle (two steps) covers this much ground.
+    this.cycle = (this.cycle + speed * Math.max(0, dt) / lerp(1.5, 2.9, run)) % 1;
+    // The long skirt takes a shorter stride so the cloth does not stretch.
+    const reach = lerp(0.46, 0.72, run) * (mom ? 0.6 : 1);
+    let height = 0;
+    for (const leg of this.limbs) {
+      const p = tau * this.cycle + (leg.side > 0 ? Math.PI : 0);
+      const thigh = -reach * Math.sin(p) - run * 0.12;
+      // The knee folds only while the foot swings forward.
+      const knee = 0.06 + Math.max(0, Math.cos(p)) * lerp(0.85, 1.45, run) * (mom ? 0.55 : 1) + run * 0.2;
+      this.pose(leg.thigh, thigh);
+      this.pose(leg.knee, knee);
+      this.pose(leg.ankle, -thigh - knee);
+      height = Math.max(height, 0.205 * (Math.cos(thigh) + Math.cos(thigh + knee)));
+    }
+    // Hips follow the longer (supporting) leg, so that foot always rests on the ground.
+    this.hipComp = 0;
+    this.hips.position.set(0, 0.06 + height, -0.01);
+    const swing = Math.sin(tau * this.cycle);
+    this.pose(this.hips, 0, -0.07 * swing, 0);
+    this.pose(this.chest, lerp(0.05, 0.22, run), 0.15 * swing, 0);
+    this.pose(this.head, -lerp(0.04, 0.16, run), -0.08 * swing, 0);
+    const rest = mom ? 0.37 : 0.74;
+    for (const { side, arm, elbow, wrist } of this.limbs) {
+      // Arms swing opposite to the leg on the same side.
+      const s = Math.sin(tau * this.cycle + (side > 0 ? Math.PI : 0));
+      this.pose(arm, s * lerp(0.55, 0.9, run), 0, -side * rest);
+      this.pose(elbow, 0.12, -side * (lerp(0.3, 1.15, run) + 0.3 * Math.max(0, -s)), 0, 'YXZ');
+      this.pose(wrist, 0);
+    }
+  }
+
   social(state: string, t: number, gaze: number) {
     const mom = this.model === 'npc_mother';
     const talk = state === 'talk' ? 1 : 0;
     const guard = state === 'sparring' ? 1 : 0;
     const sway = Math.sin(t * 1.65);
     const breath = Math.sin(t * 2.4);
-    this.pose(this.chest, 0.02 * breath + 0.14 * guard, -0.32 * guard, sway * 0.027);
-    this.pose(this.head, 0.04 * breath + talk * 0.11 * Math.sin(t * 5), gaze + guard * 0.24, -0.03 * sway);
+    const calm = 1 - guard;
+    this.hipComp = 0;
+    this.hips.position.set(0, 0.47, -0.01);
+    this.pose(this.hips, 0, 0, 0);
+    for (const l of this.limbs) {
+      this.pose(l.thigh, 0, 0, 0);
+      this.pose(l.knee, 0);
+      this.pose(l.ankle, 0);
+    }
+    this.pose(this.chest, 0.03 * breath + 0.14 * guard, -0.32 * guard + calm * 0.07 * Math.sin(t * 0.7), sway * 0.045);
+    this.pose(this.head, 0.04 * breath + talk * 0.07 * Math.sin(t * 4),
+      gaze + guard * 0.24 + calm * 0.14 * Math.sin(t * 0.53 + (mom ? 2 : 0)), -0.04 * sway);
     for (const { arm, elbow, wrist, side } of this.limbs) {
       const wave = state === 'wave' && side > 0;
-      const gesture = talk * (0.5 + 0.5 * Math.sin(t * 3 + side));
+      // One hand talks; the other stays down (two alternating hands read as a weighing-scales pose).
+      const gesture = side > 0 ? talk * (0.45 + 0.2 * Math.sin(t * 2.2)) : 0;
       const rest = mom ? 0.37 : 0.74;
       this.pose(arm, -0.06 + 0.04 * breath - gesture * 0.42 - guard * 0.82,
         side * 0.06, wave ? 0.98 : -side * (rest - 0.16 * gesture - 0.19 * guard));
@@ -806,6 +926,51 @@ export class HeroRig {
         wave ? 1.26 + 0.24 * Math.sin(t * 7) : 0, 'YXZ');
       this.pose(wrist, 0, -side * gesture * 0.22, wave ? 0.4 * Math.sin(t * 7 - 0.45) : 0);
     }
+  }
+
+  /** Seated at the supper table. weight 0..1 blends from standing; `eat` moves a spoon hand. */
+  sit(weight: number, t: number, eat: number) {
+    if (weight <= 0.001) return;
+    const w = Math.min(1, weight);
+    this.hips.position.y = lerp(this.hips.position.y, 0.325, w);
+    const bite = eat * smoothstep(Math.sin(t * 1.5), 0.1, 0.9);
+    this.blend(this.chest, w, 0.1 + bite * 0.06, 0, 0);
+    this.blend(this.head, w, 0.06 + bite * 0.1, 0.12 * Math.sin(t * 0.6), 0);
+    const rest = this.model === 'npc_mother' ? 0.37 : 0.74;
+    for (const l of this.limbs) {
+      const s = l.side;
+      const lift = s < 0 ? bite : 0;
+      this.blend(l.thigh, w, -1.4, 0, s * 0.04);
+      this.blend(l.knee, w, 1.5, 0, 0);
+      this.blend(l.ankle, w, -0.1, 0, 0);
+      this.blend(l.arm, w, -0.45 - lift * 0.35, 0, -s * rest);
+      this.blend(l.elbow, w, 0, -s * (1.05 + lift * 0.85), 0, 'YXZ');
+      this.blend(l.wrist, w, 0, 0, 0);
+    }
+  }
+
+  /** Father's sparring swing with the right (club) arm: raise 0..1 winds up, swing 0..1 chops down. */
+  clubStrike(raise: number, swing: number) {
+    if (raise <= 0.001) return;
+    const right = this.limbs[0];
+    this.blend(this.chest, raise, lerp(-0.14, 0.34, swing), lerp(-0.4, 0.34, swing), 0);
+    this.blend(this.head, raise, 0, lerp(0.3, -0.2, swing), 0);
+    this.blend(right.arm, raise, lerp(-2.5, -0.55, swing), 0, 0.85, 'YXZ');
+    this.blend(right.elbow, raise, 0, lerp(1.25, 0.15, swing), 0, 'YXZ');
+    this.blend(right.wrist, raise, lerp(0.5, -0.2, swing), 0, 0);
+    // Free arm points at the target on the wind-up, then pulls back to drive the chop.
+    const left = this.limbs[1];
+    this.blend(left.arm, raise, lerp(-0.9, 0.35, swing), 0, -0.6);
+    this.blend(left.elbow, raise, 0, -lerp(0.25, 1.1, swing), 0, 'YXZ');
+    this.blend(left.wrist, raise, 0, 0, 0);
+    // Staggered stance: the front (left) foot steps in and takes the weight.
+    this.hips.position.y -= raise * lerp(0.012, 0.045, swing);
+    this.blend(left.thigh, raise, lerp(-0.22, -0.55, swing), 0, 0);
+    this.blend(left.knee, raise, lerp(0.22, 0.65, swing), 0, 0);
+    this.blend(left.ankle, raise, lerp(0, -0.1, swing), 0, 0);
+    this.blend(right.thigh, raise, lerp(0.12, 0.3, swing), 0, 0);
+    this.blend(right.knee, raise, lerp(0.3, 0.2, swing), 0, 0);
+    this.blend(right.ankle, raise, lerp(-0.42, -0.5, swing), 0, 0);
   }
 
   reaction(state: string, t: number) {

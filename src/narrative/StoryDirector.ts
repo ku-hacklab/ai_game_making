@@ -4,6 +4,7 @@ import type { TerrainSystem } from '../world/TerrainSystem';
 import type { StoryPlayer, CombatTarget } from '../game/PlayerLike';
 import type { CameraController } from '../combat/CameraController';
 import type { DualWispGuide } from '../entities/DualWispGuide';
+import { TimingCue } from '../ui/TimingCue';
 import type { VFXManager } from '../vfx/VFXManager';
 import { NpcAnimator } from '../entities/NpcAnimator';
 import { BossRig } from '../entities/BossRig';
@@ -49,7 +50,13 @@ const _vfxPos = new THREE.Vector3();
 const _dragonAhead = new THREE.Vector3();
 
 /** Seconds Ignis Rex is on screen in Scene 3 (window shot through the blackout). */
+/** Training swing: wind-up length and how long before impact a press counts (seconds). */
+const TRAIN_WINDUP = 1.2;
+const DODGE_ZONE = 0.35;
+const PARRY_ZONE = 0.25;
 const DRAGON_FLIGHT_TIME = 12.8;
+/** Forward lean of the upright dragon sculpt so it flies on its belly. */
+const DRAGON_TILT = 1.05;
 /**
  * Scene 3 flyover in house-local space (+y up from the room floor, -z out of the front window):
  * dives out of the haze over the village, swoops low past the yard, banks right, climbs and
@@ -126,7 +133,7 @@ export class StoryDirector {
   sparringTarget: CombatTarget | null = null;
   private comboProgress = 0;
   private fatherAttackTimer = 0;
-  private fatherTelegraphMesh: THREE.Mesh;
+  private readonly timingCue = new TimingCue();
   private fatherAttackKind: 'NONE' | 'CRIMSON' | 'GOLD' = 'NONE';
   private fatherWindup = 0;
   private playerDodgedThisSwing = false;
@@ -220,22 +227,6 @@ export class StoryDirector {
     this.dummyPos.y = this.terrain.getTerrainHeight(this.dummyPos.x, this.dummyPos.z);
     this.dummy = new TrainingDummy(this.villageCastGroup, this.dummyPos.x, this.dummyPos.y, this.dummyPos.z);
 
-    // Father telegraph ring (Gold/Crimson)
-    const tGeo = new THREE.RingGeometry(0.65, 1.05, 24);
-    tGeo.rotateX(-Math.PI / 2);
-    this.fatherTelegraphMesh = new THREE.Mesh(
-      tGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffd24c,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    this.fatherTelegraphMesh.visible = false;
-    this.scene.add(this.fatherTelegraphMesh);
     this.scene.add(this.villageCastGroup);
 
     this.spawnPrologueCast();
@@ -282,10 +273,13 @@ export class StoryDirector {
     // Fly around the body's centre, not the feet: the model hangs below a pivot group.
     dInst.root.scale.multiplyScalar(0.62);
     dInst.root.position.y = -4.3;
+    const lean = new THREE.Group();
+    lean.rotation.x = DRAGON_TILT;
+    lean.add(dInst.root);
     this.dragonRig = BossRig.attach('boss_ignis_rex', dInst.root);
     if (this.dragonRig) this.dragonRig.onDownstroke = () => { if (this.cataclysmDragon?.visible) bus.emit('audio:sfx', { name: 'wing_thump' }); };
     this.cataclysmDragon = new THREE.Group();
-    this.cataclysmDragon.add(dInst.root);
+    this.cataclysmDragon.add(lean);
     this.cataclysmDragon.visible = false;
     const o = this.house.origin;
     this.dragonCurve = new THREE.CatmullRomCurve3(
@@ -389,7 +383,7 @@ export class StoryDirector {
     this.motherFlowerSaid = false;
     this.comboProgress = 0;
     this.fatherAttackKind = 'NONE';
-    this.fatherTelegraphMesh.visible = false;
+    this.timingCue.hide();
     if (this.doorBeaconRing) this.doorBeaconRing.visible = false;
     if (this.sparringTarget) this.sparringTarget.alive = false;
 
@@ -594,7 +588,7 @@ export class StoryDirector {
     this.stage = 'PROLOGUE_RETURN_HOME';
     this.stageTimer = 0;
     this.fatherAttackKind = 'NONE';
-    this.fatherTelegraphMesh.visible = false;
+    this.timingCue.hide();
     this.fatherAnim?.setPose('stagger', 0.45);
     this.house.setDoorHighlight(true);
 
@@ -800,6 +794,9 @@ export class StoryDirector {
   enterJourneyAtZone(zoneId: number): void {
     this.cutscene.stop();
     this.stage = 'JOURNEY';
+    this.dragonAshed = false;
+    this.outroDragonRig?.reset();
+    this.hideOutroFx();
     this.house.setRuined(true);
     this.house.setInteriorMode(false);
     this.house.setDoorHighlight(false);
@@ -812,7 +809,7 @@ export class StoryDirector {
     WorldMorphUniforms.uRebirthRadius.value = -10.0;
     this.onStoryMorphTarget?.(1.0);
     if (this.sparringTarget) this.sparringTarget.alive = false;
-    this.fatherTelegraphMesh.visible = false;
+    this.timingCue.hide();
 
     const z = ZONES[Math.min(ZONES.length - 1, Math.max(0, zoneId))];
     const sy = z.id === 4 ? z.shrinePos.y : this.terrain.getTerrainHeight(z.shrinePos.x, z.shrinePos.z);
@@ -960,6 +957,7 @@ export class StoryDirector {
     this.stageTimer = 0;
     this.rebirthHoldProgress = 0;
     this.dragonAshed = false;
+    this.outroDragonRig?.reset();
     this.creditsShown = false;
     this.judgmentPressed = false;
     this.player.controlsLocked = true;
@@ -1276,11 +1274,12 @@ export class StoryDirector {
     // Parents wait in front of the restored home; hero lands at the village gate and walks to them.
     const cz = 136;
     this.hugCenter.set(0, this.terrain.getTerrainHeight(0, cz), cz);
-    this.motherHug.set(-0.4, 0, cz + 0.55);
-    this.fatherHug.set(0.42, 0, cz + 0.6);
+    // Tight, warm 3-way embrace coordinates so all three arms wrap snugly around each other
+    this.motherHug.set(-0.34, 0, cz + 0.42);
+    this.fatherHug.set(0.36, 0, cz + 0.44);
     this.attachParentsToScene();
     this.fatherAnim?.setWeaponVisible(false);
-    for (const [npc, hug, startDx] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+    for (const [npc, hug, startDx] of [[this.motherAnim, this.motherHug, -1.05], [this.fatherAnim, this.fatherHug, 1.1]] as const) {
       if (!npc) continue;
       npc.setSpirit(false);
       npc.shieldBlend = npc.shieldStrain = npc.hugBlend = 0;
@@ -1397,6 +1396,8 @@ export class StoryDirector {
     this.house.update(dt, this.elapsed);
 
     if (this.villageCastGroup.visible) {
+      // Father only carries the club for yard training, never indoors at supper.
+      this.fatherAnim?.setWeaponVisible(this.stage === 'PROLOGUE_YARD_TALK' || this.stage.startsWith('PROLOGUE_TRAIN'));
       if (this.stage === 'PROLOGUE_DRAGON_CS') {
         // Scripted: their place, heading and gestures come from PARENT_PATHS
         this.poseParents(this.cutscene.time);
@@ -1404,6 +1405,7 @@ export class StoryDirector {
         this.fatherAnim?.update(dt);
       } else {
         const hero = this.player.position;
+        for (const npc of [this.motherAnim, this.fatherAnim]) if (npc) npc.sitBlend = npc.eatBlend = 0;
         this.motherAnim?.setGreeting(hero.distanceTo(this.motherAnim.root.position) < 4);
         this.fatherAnim?.setGreeting(hero.distanceTo(this.fatherAnim.root.position) < 4);
         this.motherAnim?.update(dt, hero);
@@ -2147,10 +2149,11 @@ export class StoryDirector {
     const { smoothstep } = THREE.MathUtils;
     this.animateButterflies();
     const c = this.hugCenter;
-    // Descent (0–2.2s)
+    // Descent (0–1.6s) -> Walk home (2.2–6.3s) -> Arms open & 3-way Family Embrace (5.6–7.2s)
     const land = smoothstep(t, 0, 1.6);
-    const walk = smoothstep(t, 2.2, 6.6);
-    const hug = smoothstep(t, 6.4, 7.6);
+    const walk = smoothstep(t, 2.2, 6.3);
+    const openArms = smoothstep(t, 4.6, 5.9);
+    const hug = smoothstep(t, 5.8, 7.2);
     if (t > 1.6 && p.flying) {
       p.flying = false; // wings fold gently on touchdown
       _vfxPos.copy(p.position);
@@ -2163,46 +2166,54 @@ export class StoryDirector {
       this.vfx.fx.burst(_vfxPos, 'HOLY', { count: 50, size: 0.35, life: 1.4, speed: 1.6 });
       this.vfx.fx.trail(_vfxPos, 'ARC', 0.1, { rate: 300, size: 0.25, life: 1.6, jitter: 0.6, smoke: false });
     }
-    const z = THREE.MathUtils.lerp(this.heroHomeStart.z, c.z - 0.05, walk);
+    if (t >= 6.65 && t - dt < 6.65) {
+      // Soft golden-azure warmth burst at the moment all three embrace
+      _vfxPos.set(c.x, c.y + 1.15, c.z + 0.15);
+      this.vfx.fx.burst(_vfxPos, 'HOLY', { count: 36, size: 0.28, life: 1.8, speed: 1.1 });
+      this.vfx.flashSpellLight(_vfxPos, 0xffe296, 12, 16, 0.9);
+    }
+    const z = THREE.MathUtils.lerp(this.heroHomeStart.z, c.z, walk);
     p.position.set(0, this.terrain.getTerrainHeight(0, z) + (1 - land) * 1.5, z);
     p.yaw = 0;
-    const walking = t > 2.4 && walk < 0.985;
-    p.cutsceneWalkSpeed = walking ? 2.6 * (1 - Math.abs(walk - 0.5) * 0.6) : 0;
-    p.cutsceneHug = hug;
+    const walking = t > 2.3 && walk < 0.985;
+    p.cutsceneWalkSpeed = walking ? 2.7 * (1 - Math.abs(walk - 0.5) * 0.55) : 0;
+    p.cutsceneHug = Math.max(hug, 0.38 * openArms);
 
-    // Parents: mother waves as the hero nears, both step in and embrace
-    for (const [npc, target, startX] of [[this.motherAnim, this.motherHug, -0.9], [this.fatherAnim, this.fatherHug, 0.95]] as const) {
+    // Parents: mother waves, then both walk eagerly with real stride steps and wrap around the boy!
+    for (const [npc, target, startX] of [[this.motherAnim, this.motherHug, -1.05], [this.fatherAnim, this.fatherHug, 1.1]] as const) {
       if (!npc) continue;
-      if (t > 2.2 && t < 3.6) npc.setGesture(npc === this.motherAnim ? 'wave' : 'talk');
+      if (t > 2.0 && t < 3.4) npc.setGesture(npc === this.motherAnim ? 'wave' : 'talk');
       else npc.setGesture('idle');
-      // They step forward eagerly to meet the hero, arms lowering and opening to welcome them
-      const step = smoothstep(t, 3.4, 7.0);
+      const step = smoothstep(t, 3.3, 6.4);
       const sx = THREE.MathUtils.lerp(startX, target.x, step);
       const sz = THREE.MathUtils.lerp(c.z + 3.2, target.z, step);
+      const moveSpeed = dt > 0.0001
+        ? Math.hypot(sx - npc.root.position.x, sz - npc.root.position.z) / dt
+        : 0;
       npc.root.position.set(sx, this.terrain.getTerrainHeight(sx, sz), sz);
-      npc.hugBlend = Math.max(hug, 0.45 * smoothstep(t, 3.8, 5.4));
-      npc.update(dt, p.position);
+      npc.hugBlend = Math.max(hug, 0.44 * smoothstep(t, 4.0, 5.6));
+      npc.update(dt, p.position, moveSpeed > 0.08 ? moveSpeed : 0);
     }
 
     this.endingDressing?.update(this.elapsed, 1);
-    // Camera (portrait lens 62° -> 44°): winged descent through the petals -> low follow down the
-    // flower-lined lane -> slow golden backlit rising 360° orbit around the family embrace
-    const fov = THREE.MathUtils.lerp(62, 44, smoothstep(t, 0, 2.8));
+    // Camera (portrait lens 62° -> 42°): winged descent -> follow down lane -> intimate close-up of the
+    // 3-way family embrace (rad 3.2m) -> slow golden backlit rising 360° orbit over the restored village
+    const fov = THREE.MathUtils.lerp(62, 42, smoothstep(t, 0, 3.2));
     if (t < 2.4) {
       _csCamPos.set(2.4, p.position.y + 0.3 - (1 - land) * 0.6, p.position.z + 6.5);
       _csCamLook.set(0, p.position.y + 1.5, p.position.z);
-    } else if (t < 6.5) {
-      const k = smoothstep(t, 2.4, 6.5);
-      _csCamPos.set(2.2 - k * 0.6, p.position.y + 0.85, p.position.z - 4.2 + k * 0.6);
-      _csCamLook.set(0, p.position.y + 1.45, p.position.z + 5);
+    } else if (t < 5.6) {
+      const k = smoothstep(t, 2.4, 5.6);
+      _csCamPos.set(2.2 - k * 0.5, p.position.y + 0.95, p.position.z - 4.0 + k * 0.8);
+      _csCamLook.set(0, p.position.y + 1.4, p.position.z + 4.5);
     } else {
-      this.endingOrbitAngle += dt * 0.34;
-      const a = this.endingOrbitAngle + Math.PI * 0.85;
-      // Slow 360° golden-hour orbit, rising gently over the family and the village
-      const rise = Math.min(this.endingOrbitAngle / (Math.PI * 2), 1);
-      const rad = 7.5 + rise * 5;
-      _csCamPos.set(c.x + Math.sin(a) * rad, c.y + 2.1 + rise * 6, c.z + 0.2 + Math.cos(a) * rad);
-      _csCamLook.set(c.x, c.y + 1.35 + rise * 1.5, c.z + 0.2);
+      this.endingOrbitAngle += dt * 0.32;
+      const a = this.endingOrbitAngle + Math.PI * 0.72;
+      // Hold an intimate 3.2m close-up during the hug, then gently pull back & rise after 4s
+      const pullOut = smoothstep(t, 8.8, 18.0);
+      const rad = THREE.MathUtils.lerp(3.2, 9.2, pullOut);
+      _csCamPos.set(c.x + Math.sin(a) * rad, c.y + 1.55 + pullOut * 5.2, c.z + 0.18 + Math.cos(a) * rad);
+      _csCamLook.set(c.x, c.y + 1.28 + pullOut * 1.1, c.z + 0.18);
     }
     this.camera.setCutscenePose(_csCamPos, _csCamLook, false, 0, fov);
 
@@ -2237,10 +2248,9 @@ export class StoryDirector {
       // Step down from the raised floor to the yard across the threshold
       const out = THREE.MathUtils.smoothstep(o.z - z, 3.3, 4.6);
       const run = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.sin(Math.PI * k) : 0;
-      const stride = t * 10.5 + (who === 'mother' ? 1.3 : 0);
       npc.root.position.set(
         x,
-        THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out) + Math.abs(Math.sin(stride)) * 0.05 * run,
+        THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out),
         z,
       );
       // Turn into the run, then into the pose held at the next key
@@ -2250,8 +2260,11 @@ export class StoryDirector {
         yaw = lerpYaw(lerpYaw(a.yaw, travel, THREE.MathUtils.smoothstep(k, 0, 0.12)), b.yaw, THREE.MathUtils.smoothstep(k, 0.86, 1));
       }
       if (t >= b.t) yaw = b.yaw;
-      npc.root.rotation.set(0.13 * run, yaw, Math.sin(stride) * 0.045 * run, 'YXZ');
+      npc.root.rotation.set(0.05 * run, yaw, 0, 'YXZ');
       npc.setGesture(a.talk && t < b.t ? 'talk' : 'idle');
+      // Seated at supper; rises over the segment that leaves the stool.
+      npc.sitBlend = a.sit ? (b.sit ? 1 : 1 - THREE.MathUtils.smoothstep(t, a.t, a.t + 0.5)) : 0;
+      npc.eatBlend = a.talk ? 0 : npc.sitBlend;
     }
   }
 
@@ -2285,14 +2298,14 @@ export class StoryDirector {
     // Glide on the dive, beat hard while climbing
     const wantAmp = THREE.MathUtils.clamp(0.55 + climb * 3.2, 0.22, 1);
     this.dragonAmp += (wantAmp - this.dragonAmp) * Math.min(1, dt * 1.6);
-    this.dragonPhase += dt * Math.PI * 2 * (0.62 + 0.4 * this.dragonAmp);
+    this.dragonPhase += dt * Math.PI * 2 * (0.5 + 0.3 * this.dragonAmp); // slow beats: a huge body
     const ph = this.dragonPhase;
     // Lift on the downstroke: vertical speed ~ sin(phase), so height ~ -cos(phase)
-    d.position.y -= Math.cos(ph) * 0.75 * this.dragonAmp;
+    d.position.y -= Math.cos(ph) * 0.55 * this.dragonAmp;
     const pitch = -climb * 0.75 + Math.sin(ph + 0.6) * 0.05 * this.dragonAmp;
     const bank = THREE.MathUtils.clamp(-this.dragonTurn * 0.75, -0.65, 0.65) + Math.sin(ph * 0.5) * 0.03;
     d.rotation.set(pitch, heading, bank, 'YXZ');
-    this.dragonRig?.flight(ph, this.dragonAmp, THREE.MathUtils.clamp(this.dragonTurn * 0.6, -0.5, 0.5));
+    this.dragonRig?.flight(ph, this.dragonAmp, THREE.MathUtils.clamp(this.dragonTurn * 0.6, -0.5, 0.5), DRAGON_TILT);
   }
 
   private updateScene3LiveEffects(dt: number, unscaledDt: number): void {
@@ -2327,7 +2340,7 @@ export class StoryDirector {
     }
 
     // Track if player triggered Shift dodge during Father's windup
-    if (isDodgeStep && this.fatherAttackKind !== 'NONE' && this.player.iFrameTimer > 0) {
+    if (isDodgeStep && this.fatherAttackKind !== 'NONE' && this.fatherWindup <= DODGE_ZONE && this.player.iFrameTimer > 0) {
       this.playerDodgedThisSwing = true;
     }
 
@@ -2335,21 +2348,18 @@ export class StoryDirector {
       this.fatherAttackTimer -= dt;
       if (this.fatherAttackTimer <= 0) {
         this.fatherAttackKind = isDodgeStep ? 'CRIMSON' : 'GOLD';
-        this.fatherWindup = 0.72;
+        this.fatherWindup = TRAIN_WINDUP;
         this.playerDodgedThisSwing = false;
-        this.fatherAnim?.setPose('windup', 0.72);
-        this.fatherTelegraphMesh.visible = true;
-        this.fatherTelegraphMesh.position.set(this.fatherYardPos.x, this.fatherYardPos.y + 0.14, this.fatherYardPos.z);
-        const tMat = this.fatherTelegraphMesh.material as THREE.MeshBasicMaterial;
-        tMat.color.setHex(isDodgeStep ? 0xff2c3a : 0xffd24c);
-        tMat.opacity = 0.92;
+        this.fatherAnim?.setPose('windup', TRAIN_WINDUP);
+        this.timingCue.show(isDodgeStep ? '[SHIFT]' : '[RIGHT CLICK]',
+          (isDodgeStep ? DODGE_ZONE : PARRY_ZONE) / TRAIN_WINDUP, isDodgeStep ? '#ff4a52' : '#ffd24c');
         bus.emit('audio:sfx', { name: isDodgeStep ? 'telegraph_crimson' : 'telegraph_gold' });
       }
     } else {
       this.fatherWindup -= dt;
-      this.fatherTelegraphMesh.scale.setScalar(1.0 + (0.72 - Math.max(0, this.fatherWindup)) * 1.55);
+      this.timingCue.set(1 - this.fatherWindup / TRAIN_WINDUP);
       if (this.fatherWindup <= 0) {
-        this.fatherTelegraphMesh.visible = false;
+        this.timingCue.hide();
         this.fatherAnim?.setPose('lunge', 0.35);
         const dist = this.player.position.distanceTo(this.fatherYardPos);
         const result = dist < 6.2
@@ -2364,7 +2374,7 @@ export class StoryDirector {
           } else {
             bus.emit('story:subtitle', {
               speaker: 'Father',
-              text: 'Try again—step closer and tap Shift right as I swing!',
+              text: 'Try again—step closer, and tap Shift when the bar turns red!',
               duration: 3.0,
               color: '#ffe09e',
             });
@@ -2376,7 +2386,7 @@ export class StoryDirector {
           } else {
             bus.emit('story:subtitle', {
               speaker: 'Father',
-              text: 'Do not rush—wait for the golden flash, then parry.',
+              text: 'Do not rush—right-click when the marker is in the gold zone.',
               duration: 3.2,
               color: '#ffe09e',
             });

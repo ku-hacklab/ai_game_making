@@ -34,6 +34,9 @@ import { AudioEngine } from './audio/AudioEngine';
 import { VFXManager } from './vfx/VFXManager';
 import { StoryOverlay } from './ui/StoryOverlay';
 import { Hud } from './ui/Hud';
+import { Tutorial } from './ui/Tutorial';
+import { DIFFICULTY_TABLE } from './combat/CombatConstants';
+import { keepOnBridge, onBridge } from './world/StoneBridge';
 import { HudBridge } from './ui/HudBridge';
 import { Menus } from './ui/Menus';
 import { PerfOverlay } from './ui/PerfOverlay';
@@ -383,6 +386,7 @@ async function bootstrap(): Promise<void> {
   });
 
   const hud = new Hud(canvas, () => inventoryUI.toggle());
+  const tutorial = new Tutorial(document.getElementById('hud')!);
   hudBridge = new HudBridge(hud, inventory);
   inventoryUI = new InventoryUI(inventory, canvas, (open) => {
     hudBridge.setPaused(open);
@@ -395,7 +399,7 @@ async function bootstrap(): Promise<void> {
   syncInventoryToPlayer();
   cameraCtrl = new CameraController(engine.camera, terrain);
   if (import.meta.env.DEV) Object.assign(window, { cameraCtrl });
-  wisps = new DualWispGuide(engine.scene, textures);
+  wisps = new DualWispGuide(engine.scene, textures, (x, z, y) => terrain.getTerrainHeight(x, z, y));
   story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
   if (import.meta.env.DEV) Object.assign(window, { story });
 
@@ -666,6 +670,10 @@ async function bootstrap(): Promise<void> {
     player.unlockedFlight = true;
     player.unlockedTimeReverse = true;
     player.equipWeapon(3);
+    {
+      const limbs = (bossIgnisRex.animator as { limbs?: unknown }).limbs;
+      story.setOutroDragon(bossIgnisRex.animator.root, limbs instanceof BossRig ? limbs : null);
+    }
     bossIgnisRex.positionForClimax();
     story.triggerParentsSacrificeClimax(bossIgnisRex.position);
   }));
@@ -787,7 +795,10 @@ async function bootstrap(): Promise<void> {
       }
 
       player.camPitch = cameraCtrl.pitch;
+      const wasOnBridge = onBridge(player.position);
+      player.lenientParry = story.stage.startsWith('PROLOGUE_TRAIN');
       player.update(dt, input, terrain, _camFwd, targets);
+      if (wasOnBridge && !player.flying) keepOnBridge(player.position);
 
       // Instant Shrine Respawn if hero falls
       if (player.hp <= 0 && (story.stage === 'JOURNEY' || story.stage === 'FREE_ROAM')) {
@@ -840,9 +851,10 @@ async function bootstrap(): Promise<void> {
           (bossMantis.engaged && !bossMantis.defeated) ||
           (bossPhoenix.engaged && !bossPhoenix.defeated) ||
           (bossIgnisRex.engaged && !bossIgnisRex.defeated);
-        enemyMgr.update(dt, activeZone, player, terrain, engine.camera.position, progression.level);
+        const foeDt = dt * DIFFICULTY_TABLE[player.difficulty].foeSpeed;
+        enemyMgr.update(foeDt, activeZone, player, terrain, engine.camera.position, progression.level);
         roamerSpawner.update(
-          dt,
+          foeDt,
           activeZone,
           player,
           terrain,
@@ -853,17 +865,18 @@ async function bootstrap(): Promise<void> {
         );
         lootSystem.update(dt, player);
         chestSystem.update(dt, player.position, !anyBossEngaged);
-        bossFrostfang.updateBoss(dt, player, terrain, interactivity);
-        bossMantis.updateBoss(dt, player, terrain);
-        bossPhoenix.updateBoss(dt, player, terrain);
-        bossIgnisRex.updateBoss(dt, player, terrain, interactivity, worldBuilder);
+        bossFrostfang.updateBoss(foeDt, player, terrain, interactivity);
+        bossMantis.updateBoss(foeDt, player, terrain);
+        bossPhoenix.updateBoss(foeDt, player, terrain);
+        bossIgnisRex.updateBoss(foeDt, player, terrain, interactivity, worldBuilder);
       }
 
       // Spatial streaming for bosses: hide distant bosses outside their active zone to keep Draw Calls < 140!
       bossFrostfang.animator.root.visible = !bossFrostfang.defeated && activeZone === 1;
       bossMantis.animator.root.visible = !bossMantis.defeated && activeZone === 2;
       bossPhoenix.animator.root.visible = !bossPhoenix.defeated && !bossPhoenix.eggActive && activeZone === 3;
-      bossIgnisRex.animator.root.visible = !story.dragonAshed && (activeZone === 4 || story.stage.startsWith('OUTRO_'));
+      bossIgnisRex.animator.root.visible =
+        !story.dragonAshed && (activeZone === 4 || player.position.y > 40 || story.stage.startsWith('OUTRO_'));
 
       spells.update(dt, unscaledDt, elapsed, player, allEnemies, enemyMgr);
       slicer.update(dt, elapsed);
@@ -886,6 +899,11 @@ async function bootstrap(): Promise<void> {
       engine.triggerWaterDrops(0.85);
     }
 
+    // Keep the pathfinder pointed at the current quest target, also after Continue.
+    if (story.stage === 'JOURNEY') {
+      wisps.setObjective(!bossFrostfang.defeated ? ZONES[1].arenaCenter! : !bossMantis.defeated ? ZONES[2].arenaCenter!
+        : !player.unlockedFlight ? worldBuilder.wingPedestalPos : !bossPhoenix.defeated ? ZONES[3].arenaCenter! : ZONES[4].shrinePos);
+    }
     wisps.update(dt, player.position, player.yaw, player.velocity);
     vfx.update(dt, unscaledDt, elapsed);
     audio.update(unscaledDt);
@@ -919,6 +937,18 @@ async function bootstrap(): Promise<void> {
     }
 
     audio.setZone(atmosphere.currentZoneId);
+    tutorial.update(unscaledDt, {
+      stage: story.stage,
+      x: player.position.x,
+      z: player.position.z,
+      hpRatio: player.hp / player.maxHp,
+      flying: player.flying,
+      ice: player.unlockedIce,
+      cleave: player.unlockedCleave,
+      phoenix: player.unlockedPhoenix,
+      flight: player.unlockedFlight,
+      timeReverse: player.unlockedTimeReverse,
+    });
     hudBridge.setZone(ZONES[atmosphere.currentZoneId].name);
     hudBridge.update(unscaledDt, player, engine.camera, spells.getHudState(), cameraCtrl.yaw, mapPoints);
     overlay.update(unscaledDt, engine.camera, player.position);

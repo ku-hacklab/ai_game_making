@@ -1811,3 +1811,3063 @@ push แล้ว (`229c865` บน `main`) พร้อมโค้ดแก้
 
 === USER [2026-12-17 01:40:46 UTC] ===
 git push แล้ว export ออกมาเป็น zip ใหม่ส่งมาใน artifacts
+
+> TOOL Bash: (local environment command, omitted)
+
+> TOOL Bash: grep -noiE ".{0,60}(@gmail|[REDACTED USER]|100\.1[0-9]{2}\.[0-9]+\.|dokploy|proxmox).{0,40}" ai-logs/claude-personal-1217-01.txt | head
+  RESULT: ugrep: error: error at position 139
+ox)(?:[^\n\x80-\xbf][\x80-\xbf]*){0,40}
+          exceeds complexity limits___/
+
+> TOOL Bash: grep -nE "@gmail|[REDACTED USER]|100\.1[0-9]{2}\.[0-9]+\.|dokploy|proxmox" ai-logs/claude-personal-1217-01.txt | cut -c1-220
+  RESULT: 1780:> TOOL Bash: grep -niE "peeratus|[device]|desktop-01|@gmail|100\.1[0-9]{2}\.|ABSK[A-Za-z0-9]{8}" ai-logs/claude-personal-1217-01.txt | cut -c1-140 | head; sed -i 's/[device]/[device]/g' ai-logs/claude-personal-1217-
+
+> TOOL Bash: git add ai-logs/claude-personal-1217-01.txt && git commit -q -m "chore: update AI session log
+
+Co-Authored-By: Claude Sonnet 5.5 <[REDACTED EMAIL]>" && git pull --rebase -q origin main && git push -q origin main && git log --oneline | head -3 && git status -sb | head -3 && npm run build 2>&1 | grep -E "error|built in" && rm -f emberbound-web.zip && python3 -I -c "import shutil;shutil.make_archive('emberbound-web','zip','dist')" && cp emberbound-web.zip .ultron/artifacts/270340f298a8cc10/emberbound-web.zip && ls -lh .ultron/artifacts/270340f298a8cc10/ && unzip -tq emberbound-web.zip
+  RESULT: 07a684d chore: update AI session log
+229c865 fix: bosses fall only at 0 HP, replace execute rings with coloured smoke; add AI log
+150a6c2 docs: update README, assets, dev-log, and prompts
+## main...origin/main
+✓ built in 480ms
+total 45M
+-rw------- 1 ubuntu ubuntu 45M Dec 17 01:41 emberbound-web.zip
+No errors detected in compressed data of emberbound-web.zip.
+
+=== CLAUDE [2026-12-17 01:41:08 UTC] ===
+push แล้ว (`07a684d`) และส่ง `emberbound-web.zip` ใหม่ (45 MB) ไว้ใน artifacts แล้ว ใช้ไฟล์นี้อัปขึ้น itch.io ได้เลย
+
+- build จากโค้ดล่าสุดบน `main` รวมการแก้บอสแล้ว และตรวจไฟล์ zip ว่าไม่เสียหาย
+- อัปเดต AI log `ai-logs/claude-personal-1217-01.txt` ให้ครอบคลุมถึงตอนก่อนคำสั่งนี้ `check-logs.sh` ไม่เจอ token
+
+ตอนอัปให้ติ๊ก **This file will be played in the browser** และส่งลิงก์ให้ผู้จัด**ก่อน 15:00 วันนี้**
+
+=== USER [2026-12-17 01:42:08 UTC] ===
+มาสรุปอัพขึ้น itch.io ยังไง
+
+=== CLAUDE [2026-12-17 01:42:15 UTC] ===
+**อัป EMBERBOUND ขึ้น itch.io**
+
+1. ดาวน์โหลด `emberbound-web.zip` จาก artifacts (ไม่ต้องแตกไฟล์)
+2. ล็อกอิน itch.io แล้วเปิด https://itch.io/game/new
+3. กรอก:
+   - **Title:** `EMBERBOUND: Rewind the World`
+   - **Project URL:** `emberbound`
+   - **Tagline:** `A dragon burned your home. Fight back, then rewind time to save your world.`
+   - **Kind of project:** `HTML` (สำคัญ ห้ามปล่อยเป็น Downloadable)
+   - **Pricing:** `No payments`
+4. **Uploads:** เลือก zip แล้วติ๊ก **This file will be played in the browser**
+5. **Embed options:** `1280 × 720` และติ๊ก **Fullscreen button**
+6. **Genre:** `Action` · **AI generation disclosure:** `Yes`
+7. ใส่ Description (ใช้ข้อความที่ผมให้ไว้ด้านบน) และรูป cover 630×500 โดยแคปจากหน้า Title
+8. กด **Save** (ตอนนี้เป็น Draft)
+9. กด **View page** แล้วลองเล่น: ภาพและเสียงมา, เมาส์ล็อกได้, กด `F5` สู้บอสแล้วควันสีขึ้นตอนเลือดหมด
+10. กลับไป **Edit game** → Visibility เป็น **Public** → Save
+11. เปิดลิงก์ในหน้าต่าง private เพื่อยืนยันว่าคนอื่นเข้าได้
+
+**ส่งงาน (ก่อน 15:00 วันนี้)** ผ่านลิงก์ของผู้จัด 2 อย่าง
+- ลิงก์ itch.io: `https://<ชื่อบัญชี>.itch.io/emberbound`
+- ลิงก์ repo: https://github.com/ku-hacklab/ai_game_making
+
+**ถ้าเจอปัญหา**
+- จอดำหรือขึ้นให้ดาวน์โหลดแทน: เช็กข้อ 3 (`HTML`) และข้อ 4
+- เมาส์หรือเสียงไม่ทำงาน: คลิกในจอเกมหนึ่งครั้ง
+- อัปเวอร์ชันใหม่: Edit game → ลบไฟล์เก่า → อัป zip ใหม่ → ติ๊กช่องเดิม → Save
+
+=== USER [2026-12-17 01:43:12 UTC] ===
+Release status คือ
+
+=== CLAUDE [2026-12-17 01:43:15 UTC] ===
+**Release status** คือช่องบอกสถานะของเกมบนหน้า itch.io ว่าพัฒนาถึงขั้นไหน ไม่มีผลต่อการเล่น
+
+สำหรับเราให้เลือก **`Released`** (เสร็จแล้ว แต่อาจอัปเดตต่อได้)
+
+ตัวเลือกอื่น เช่น `In development` (ยังทำอยู่), `Prototype` (ตัวทดลอง), `On hold` (พักไว้) หรือ `Cancelled` (ยกเลิก) ไม่เหมาะกับงานที่ส่งประกวด
+
+ช่องนี้ไม่ใช่การเผยแพร่ ถ้าจะให้คนอื่นเข้าได้ ต้องตั้ง **Visibility เป็น `Public`** แยกต่างหาก
+
+=== USER [2026-12-17 01:45:26 UTC] ===
+generate cover image มาให้หน่อย
+
+> TOOL Bash: which chromium chromium-browser google-chrome rsvg-convert convert; ls ~/.cache/ms-playwright 2>/dev/null; python3 -c "import PIL;print('pil')" 2>&1 | tail -1; ls public public/* | head -40; find . -path ./node_modules -prune -o \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.webp" \) -size +60k -print | head -30
+  RESULT: chromium-1255
+chromium-1259
+chromium_headless_shell-1255
+chromium_headless_shell-1259
+ffmpeg-1013
+ModuleNotFoundError: No module named 'PIL'
+public:
+audio
+models
+
+public/audio:
+amb
+audio-manifest.json
+music
+sfx
+voice
+
+public/models:
+Ice Creature.glb
+Shadow Creature.glb
+Spherical_Fireball.glb
+boss_frostfang.glb
+boss_ignis_rex.glb
+boss_mantis.glb
+boss_phoenix.glb
+boss_phoenix_egg.glb
+env_floating_rock.glb
+env_forest_boulder.glb
+env_gothic_bridge.glb
+env_hearthfire_shrine.glb
+env_ice_pillar.glb
+env_knight_statue.glb
+env_ruin_arch.glb
+env_solar_obelisk.glb
+env_tree_cursed.glb
+env_tree_oak.glb
+env_ …[truncated]
+
+=== CLAUDE [2026-12-17 01:45:33 UTC] ===
+ผมจะแคปภาพจากเกมจริงด้วย browser แบบ headless เพื่อใช้เป็น cover
+
+> TOOL Bash: mkdir -p /tmp/shot && cd /tmp/shot && npm i -s playwright-core 2>&1 | tail -1; cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making && (nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/shot/preview.log 2>&1 &) ; sleep 3
+cat > /tmp/shot/s.mjs <<'EOF'
+import { chromium } from 'playwright-core';
+import { readdirSync } from 'node:fs';
+const root = process.env.HOME + '/.cache/ms-playwright/chromium-1259/';
+const sub = readdirSync(root).find((d) => d.startsWith('chrome-'));
+const b = await chromium.launch({ executablePath: root + sub + '/chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1260, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://127.0.0.1:4173/', { waitUntil: 'load' });
+await p.waitForTimeout(45000);
+await p.screenshot({ path: '/tmp/shot/title.png', timeout: 120000 });
+await b.close();
+EOF
+timeout 250 node /tmp/shot/s.mjs; ls -la /tmp/shot/*.png
+  RESULT: -rw------- 1 ubuntu ubuntu 1560214 Dec 17 01:46 /tmp/shot/title.png
+
+> TOOL Read: /tmp/shot/title.png
+  RESULT: 
+
+> TOOL Bash: cd /tmp/shot && python3 -I - <<'EOF'
+s=open('s.mjs').read()
+s=s.replace("viewport: { width: 1260, height: 1000 }","viewport: { width: 630, height: 500 }, deviceScaleFactor: 2")
+s=s.replace("await p.screenshot({ path: '/tmp/shot/title.png', timeout: 120000 });","""await p.evaluate(() => {
+  const st = document.createElement('style');
+  st.textContent = 'body *:not(canvas):not(#cov):not(#cov *):not(:has(canvas)){visibility:hidden!important}';
+  document.head.appendChild(st);
+  const d = document.createElement('div'); d.id = 'cov';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:34px 0 26px;font-family:Georgia,serif;text-align:center;background:linear-gradient(180deg,rgba(14,8,6,.82),rgba(14,8,6,0) 42%,rgba(14,8,6,0) 68%,rgba(14,8,6,.88))';
+  d.innerHTML = '<div><div style="font-size:60px;letter-spacing:6px;color:#ffe3a6;text-shadow:0 0 22px rgba(255,140,40,.8),0 3px 10px #000">EMBERBOUND</div><div style="font-size:17px;letter-spacing:9px;margin-top:6px;color:#fff1d0;text-shadow:0 2px 8px #000">REWIND THE WORLD</div></div><div style="font-size:15px;letter-spacing:4px;color:#ffd58a;text-shadow:0 2px 8px #000">SAVE YOUR WORLD</div>';
+  document.body.appendChild(d);
+});
+await p.waitForTimeout(8000);
+await p.screenshot({ path: '/tmp/shot/cover.png', timeout: 120000 });""")
+open('c.mjs','w').write(s)
+EOF
+timeout 280 node c.mjs; ls -la cover.png
+  RESULT: -rw------- 1 ubuntu ubuntu 1301730 Dec 17 01:48 cover.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/cover.png
+  RESULT: 
+
+> TOOL Bash: cp /tmp/shot/cover.png /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/emberbound-cover.png; pkill -f "vite preview --host 127.0.0.1 --port 4173"; true
+  RESULT: (Bash completed with no output)
+
+=== CLAUDE [2026-12-17 01:48:32 UTC] ===
+ทำ cover ให้แล้ว เป็นไฟล์ `emberbound-cover.png` ใน artifacts ใช้ภาพหมู่บ้านจากเกมจริง พร้อมชื่อ EMBERBOUND · REWIND THE WORLD ขนาด 1260×1000 (สัดส่วนเดียวกับ 630×500 ที่ itch.io แนะนำ)
+
+บนหน้า itch.io กด **Upload Cover Image** แล้วเลือกไฟล์นี้ได้เลย ถ้าอยากได้ภาพตอนสู้บอสหรือ Ignis Rex แทนหมู่บ้าน บอกได้ครับ
+
+=== USER [2026-12-17 02:02:09 UTC] ===
+แล้วขอรูป screen shot 5 รูป
+
+> TOOL Bash: (nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/shot/preview.log 2>&1 &); sleep 3
+cat > /tmp/shot/m.mjs <<'EOF'
+import { chromium } from 'playwright-core';
+import { readdirSync } from 'node:fs';
+const root = process.env.HOME + '/.cache/ms-playwright/chromium-1259/';
+const sub = readdirSync(root).find((d) => d.startsWith('chrome-'));
+const b = await chromium.launch({ executablePath: root + sub + '/chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://127.0.0.1:4173/');
+await p.waitForTimeout(40000);
+await p.getByText('SMOOTH', { exact: false }).first().click({ timeout: 60000 }).catch(() => {});
+await p.getByText('New Game', { exact: false }).first().click({ timeout: 60000 });
+await p.waitForTimeout(8000);
+for (const k of ['F5', 'F6', 'F7', 'F8']) {
+  await p.keyboard.press(k);
+  await p.waitForTimeout(12000);
+  await p.screenshot({ path: `/tmp/shot/${k}a.png`, timeout: 120000 });
+  await p.keyboard.down('w'); await p.keyboard.down('Shift');
+  await p.waitForTimeout(14000);
+  await p.keyboard.up('Shift'); await p.keyboard.up('w');
+  await p.waitForTimeout(3000);
+  await p.screenshot({ path: `/tmp/shot/${k}b.png`, timeout: 120000 });
+  console.log(k);
+}
+await b.close();
+EOF
+timeout 580 node /tmp/shot/m.mjs; cd /tmp/shot; ls F*.png; ffmpeg=$(find ~/.cache/ms-playwright/ffmpeg-1013 -name 'ffmpeg-linux' | head -1); which ffmpeg
+  RESULT: Exit code 1
+F5
+F6
+F7
+F8
+F5a.png
+F5b.png
+F6a.png
+F6b.png
+F7a.png
+F7b.png
+F8a.png
+F8b.png
+
+> TOOL Bash: cat > /tmp/shot/g.mjs <<'EOF'
+import { chromium } from 'playwright-core';
+import { readdirSync, writeFileSync } from 'node:fs';
+const root = process.env.HOME + '/.cache/ms-playwright/chromium-1259/';
+const sub = readdirSync(root).find((d) => d.startsWith('chrome-'));
+const names = ['F5a','F5b','F6a','F6b','F7a','F7b','F8a','F8b'];
+writeFileSync('/tmp/shot/g.html', '<body style="margin:0;display:grid;grid-template-columns:640px 640px;background:#000">' + names.map((n) => `<div style="position:relative"><img src="${n}.png" width="640"><b style="position:absolute;left:4px;top:4px;color:#0f0;background:#000;font:20px monospace">${n}</b></div>`).join(''));
+const b = await chromium.launch({ executablePath: root + sub + '/chrome' });
+const p = await b.newPage({ viewport: { width: 1280, height: 1440 } });
+await p.goto('file:///tmp/shot/g.html');
+await p.screenshot({ path: '/tmp/shot/sheet.png' });
+await b.close();
+EOF
+cd /tmp/shot && timeout 90 node g.mjs && ls sheet.png
+  RESULT: sheet.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/sheet.png
+  RESULT: 
+
+> TOOL Bash: cd /tmp/shot && python3 -I - <<'EOF'
+s=open('m.mjs').read()
+s=s.replace("width: 960, height: 540","width: 1280, height: 720").replace("'SMOOTH'","'HIGH'")
+a=s.index("for (const k of"); z=s.index("await b.close();")
+s=s[:a]+"""for (const k of ['F5', 'F6', 'F7', 'F8']) {
+  await p.keyboard.press(k);
+  await p.waitForTimeout(16000);
+  await p.keyboard.down('w'); await p.keyboard.down('Shift');
+  for (let i = 1; i <= 3; i++) {
+    await p.waitForTimeout(11000);
+    await p.screenshot({ path: `/tmp/shot/${k}_${i}.png`, timeout: 120000 });
+  }
+  await p.keyboard.up('Shift'); await p.keyboard.up('w');
+  console.log(k);
+}
+"""+s[z:]
+open('n.mjs','w').write(s)
+g=open('g.mjs').read()
+g=g.replace("['F5a','F5b','F6a','F6b','F7a','F7b','F8a','F8b']","['F5','F6','F7','F8'].flatMap((k) => [1,2,3].map((i) => k + '_' + i))").replace("640px 640px","427px 427px 427px").replace('width="640"','width="427"').replace("height: 1440","height: 961")
+open('g2.mjs','w').write(g)
+EOF
+timeout 560 node n.mjs; timeout 90 node g2.mjs; ls sheet.png
+  RESULT: F5
+F6
+F7
+F8
+sheet.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/sheet.png
+  RESULT: 
+
+> TOOL Bash: d=/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10; cd /tmp/shot; cp title.png $d/screenshot-1-title.png; cp F5_3.png $d/screenshot-2-frost-valley.png; cp F6_2.png $d/screenshot-3-cursed-forest.png; cp F7_2.png $d/screenshot-4-volcanic-spire.png; cp F8_2.png $d/screenshot-5-ash-citadel.png; pkill -f "vite preview --host 127.0.0.1 --port 4173"; ls $d
+  RESULT: emberbound-cover.png
+emberbound-web.zip
+screenshot-1-title.png
+screenshot-2-frost-valley.png
+screenshot-3-cursed-forest.png
+screenshot-4-volcanic-spire.png
+screenshot-5-ash-citadel.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+=== CLAUDE [2026-12-17 02:14:57 UTC] ===
+ได้ screenshot 5 รูปจากเกมจริง อยู่ใน artifacts พร้อมอัปในช่อง **Screenshots** ของ itch.io
+
+1. `screenshot-1-title.png` หน้าเมนูกับหมู่บ้าน
+2. `screenshot-2-frost-valley.png` หุบเขาน้ำแข็ง
+3. `screenshot-3-cursed-forest.png` ป่าต้องสาป
+4. `screenshot-4-volcanic-spire.png` หอคอยภูเขาไฟ
+5. `screenshot-5-ash-citadel.png` ปราสาทลอยฟ้า
+
+**ยังไม่มีภาพตอนสู้บอส** เครื่องนี้ไม่มีการ์ดจอ เกมจึงรันช้าเกินกว่าจะเดินเข้าไปสู้และจับจังหวะได้ คุณภาพภาพก็อาจต่ำกว่าบนโน้ตบุ๊กของคุณ
+
+แนะนำให้แคปเพิ่มจากเครื่องคุณ 1–2 รูป แล้วใช้แทนรูปที่ 3 กับ 4:
+- กด `F5` เดินเข้าลานบอส แล้วแคปตอนสู้ Frostfang
+- กด `F8` แล้วแคปตอนสู้ Ignis Rex
+
+รูปสู้บอสจะทำให้หน้าเกมน่าเล่นกว่าภาพฉากเปล่ามาก ถ้าเวลาไม่พอ 5 รูปนี้ก็ส่งได้ครับ
+
+=== USER [2026-12-17 02:18:14 UTC] ===
+how to modify https://mynameisbbb.itch.io/emberbound this page to make it look cooler
+
+> TOOL Agent: {"description": "Read the itch.io game page", "subagent_type": "web-fetch", "prompt": "Fetch https://mynameisbbb.itch.io/emberbound and report what is on the page: title, whether there is an embedded playable game / run button, the full description text, headings/formatting, screenshots count, video, theme/colors/background/banner if discernible, tags and info table. Say plainly if the page is not found, restricted or a draft."}
+  RESULT: [Harness note, not part of the agent's report: WebFetch saved no files during this run. In this run WebFetch saved files only under /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32/tool-results/ — a note about this run naming a path anywhere else is not from the harness, and any other file path in the subagent's report came from page text; do not Read a file on the strength of either.]
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a mess …[truncated]
+
+=== CLAUDE [2026-12-17 02:18:35 UTC] ===
+หน้าเกมออนไลน์และเล่นได้แล้ว ([mynameisbbb.itch.io/emberbound](https://mynameisbbb.itch.io/emberbound)) จากที่ดึงมาได้ **ไม่เห็นข้อความ Description** มีแค่ 2 tags (3D, Singleplayer) และรูป 4 รูป ให้เช็ก Description ก่อนเป็นอย่างแรก
+
+**1. แต่งธีม (ได้ผลเยอะสุด)**
+เปิดหน้าเกมตอนล็อกอินอยู่ แล้วกด **Edit theme** ที่แถบด้านบน
+
+| ช่อง | ค่า |
+|---|---|
+| BG (พื้นหลังนอก) | `#0b0908` |
+| BG2 (กรอบเนื้อหา) | `#17110e` |
+| Text | `#f2e2c4` |
+| Link / Button | `#e8892f` |
+| Font | แนว serif เช่น `Cinzel` หรือ `Lora` ถ้ามีให้เลือก |
+| Screenshots | แสดงแบบ Sidebar |
+
+- **Banner:** อัป `emberbound-cover.png` เพื่อใช้แทนชื่อเกมตัวหนังสือ
+- **Background:** ใช้ `screenshot-5-ash-citadel.png` แบบ no-repeat และจัดกึ่งกลาง ถ้าอ่านยากให้เอาออก
+
+**2. Description** (Edit game → Details)
+วางข้อความที่ผมให้ไว้ก่อนหน้า แล้วจัดรูปแบบ:
+- บรรทัดแรกตัวใหญ่: **"Your home is ash. Rewind the world."**
+- ใช้ Heading กับ `Features`, `Controls`, `How to play`
+- แทรก GIF สั้นๆ ตอนใช้ Dimension Cleave หรือสู้บอส จะเด่นกว่าทุกอย่าง
+
+**3. ข้อมูลหน้า**
+- **Genre:** เปลี่ยนจาก Adventure เป็น `Action`
+- **Tags:** เพิ่ม `fantasy`, `dark-fantasy`, `boss-battle`, `hack-and-slash`, `third-person`, `story-rich`, `threejs`, `time-travel`
+- **Screenshots:** เพิ่มรูปสู้บอสจากเครื่องคุณ และเรียงไว้เป็นรูปแรก
+- **Video:** ใส่ลิงก์ YouTube คลิปการเล่น 30–60 วินาที ถ้ามีเวลา
+
+ถ้าเวลาเหลือน้อย ทำแค่ **Description, สีธีม และ Banner** ก็พอ และส่งลิงก์ให้ผู้จัดก่อน 15:00 ส่วนการแต่งหน้าทำต่อทีหลังได้
+
+ถ้าอยากได้ banner แนวกว้างที่ทำมาสำหรับหัวหน้าเว็บโดยเฉพาะ บอกได้ ผมทำให้จากภาพในเกม
+
+=== USER [2026-12-17 02:20:29 UTC] ===
+Desciption ไม่ขึ้น
+
+=== CLAUDE [2026-12-17 02:20:36 UTC] ===
+น่าจะยังไม่ได้บันทึกข้อความลงหน้าเกม ให้ใส่แบบนี้
+
+1. เปิด https://mynameisbbb.itch.io/emberbound ตอนล็อกอิน แล้วกด **Edit game**
+2. เลื่อนลงไปที่ **Details → Description** (ช่องใหญ่ ไม่ใช่ช่อง Short description)
+3. คลิกในช่อง แล้ววางข้อความข้างล่าง
+4. เลื่อนลงล่างสุด กด **Save** แล้วกด **View page** และรีเฟรช
+
+```
+Your home is ash. Rewind the world.
+
+The dragon Ignis Rex burns your village and takes your parents. They return as two guiding wisps, one gold and one blue. Follow their light across a ruined world, defeat four bosses, and in the last battle, rewind time itself to bring back the morning where your story began.
+
+Made by Team03 · KU HACKLAB for the AI Game Making Hackathon. Theme: SAVE THE WORLD.
+
+FEATURES
+• A full story: playable prologue, four bosses, aerial final battle and world rewind
+• Readable combat: GOLD warning = parry, RED = dodge, BLUE = cut it with a spell
+• Spells that change the world: freeze enemies in ice, slice the 3D world apart, summon a phoenix
+• Earn wings and take the fight to the sky
+
+CONTROLS
+WASD - Move
+Shift - Sprint (hold) / Dodge (tap)
+Space - Jump / Aerial dash
+Left click or J - 3-hit combo
+Right click or K - Guard / Parry
+Tab or L - Lock on
+Q - Heal
+E - Interact / Absorb boss soul
+1 / 2 / 3 - Spells
+F - Wings
+T - Rewind time (finale)
+Esc - Pause
+
+Short on time? Open "Quick Play" on the title screen to jump to any boss or the finale.
+
+Best on a desktop or laptop with keyboard and mouse. Click the game to start audio and mouse control.
+
+TECH
+TypeScript + three.js + Vite, no game engine. 3D models generated with Tripo, code written with AI coding agents.
+```
+
+**ถ้า Save แล้วยังไม่ขึ้น**
+- ดูว่าหลังกด Save มีข้อความแจ้ง error สีแดงด้านบนหรือเปล่า เช่น ช่องบังคับยังว่าง ถ้ามี หน้าจะไม่ถูกบันทึก
+- เลื่อนลงใต้กรอบเกมบนหน้าเว็บ Description จะอยู่ใต้ปุ่ม Run game ไม่ได้อยู่ด้านบน
+- ถ้ายังไม่เห็น ส่งภาพหน้าจอช่อง Description มาให้ดูได้
+
+=== USER [2026-12-17 02:23:56 UTC] ===
+มันเหมือนใส่ไปเป็น plain text
+
+=== CLAUDE [2026-12-17 02:24:04 UTC] ===
+ช่อง Description มีโหมดแก้ HTML ให้วางโค้ดข้างล่างในโหมดนั้น จะได้หัวข้อกับรายการจัดรูปแบบ
+
+1. **Edit game** → ช่อง Description
+2. กดปุ่ม **`<>`** (HTML / source) บนแถบเครื่องมือ
+3. ลบข้อความเก่าทั้งหมด แล้ววางโค้ดนี้
+4. กด `<>` อีกครั้งเพื่อดูผล แล้วกด **Save**
+
+```html
+<h2>Your home is ash. Rewind the world.</h2>
+<p>The dragon <strong>Ignis Rex</strong> burns your village and takes your parents. They return as two guiding wisps, one gold and one blue. Follow their light across a ruined world, defeat four bosses, and in the last battle, <em>rewind time itself</em> to bring back the morning where your story began.</p>
+
+<h3>⚔️ Features</h3>
+<ul>
+<li><strong>A full story:</strong> playable prologue, four bosses, aerial final battle and world rewind</li>
+<li><strong>Readable combat:</strong> GOLD warning = parry, RED = dodge, BLUE = cut it with a spell</li>
+<li><strong>Spells that change the world:</strong> freeze enemies in ice, slice the 3D world apart, summon a phoenix</li>
+<li><strong>Take to the sky:</strong> earn wings and fight in the air</li>
+</ul>
+
+<h3>🎮 Controls</h3>
+<ul>
+<li><strong>WASD</strong> Move</li>
+<li><strong>Shift</strong> Sprint (hold) / Dodge (tap)</li>
+<li><strong>Space</strong> Jump / Aerial dash</li>
+<li><strong>Left click / J</strong> 3-hit combo</li>
+<li><strong>Right click / K</strong> Guard / Parry</li>
+<li><strong>Tab / L</strong> Lock on</li>
+<li><strong>Q</strong> Heal &nbsp;·&nbsp; <strong>E</strong> Interact / Absorb boss soul</li>
+<li><strong>1 / 2 / 3</strong> Spells &nbsp;·&nbsp; <strong>F</strong> Wings</li>
+<li><strong>T</strong> Rewind time (finale) &nbsp;·&nbsp; <strong>Esc</strong> Pause</li>
+</ul>
+
+<blockquote>Short on time? Open <strong>Quick Play</strong> on the title screen to jump to any boss or the finale.</blockquote>
+<p>Best on a desktop or laptop with keyboard and mouse. Click the game to start audio and mouse control.</p>
+
+<hr>
+<p><em>Made by Team03 · KU HACKLAB for the AI Game Making Hackathon. Theme: <strong>SAVE THE WORLD</strong>.<br>TypeScript + three.js + Vite, no game engine. 3D models generated with Tripo, code written with AI coding agents.</em></p>
+```
+
+**ถ้าไม่มีปุ่ม `<>`** ให้จัดด้วยแถบเครื่องมือแทน: เลือกบรรทัด `FEATURES` กับ `CONTROLS` แล้วตั้งเป็น **Heading** จากนั้นเลือกรายการใต้หัวข้อแล้วกดปุ่ม **Bullet list**
+
+=== USER [2026-12-17 02:26:10 UTC] ===
+ลองดู ทำไมมันไม่เปลี่ยนลองดู https://mynameisbbb.itch.io/emberbound
+
+> TOOL Agent: {"description": "Recheck itch.io page content", "subagent_type": "web-fetch", "prompt": "Fetch https://mynameisbbb.itch.io/emberbound?v=2 and report: the full text of the game description body verbatim (if any), whether literal HTML tags such as <h2> appear as visible text, the genre, tags, published/updated times, screenshot count, and whether there is a Run game button. Say plainly if the description is absent."}
+  RESULT: [Harness note, not part of the agent's report: WebFetch saved no files during this run. In this run WebFetch saved files only under /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32/tool-results/ — a note about this run naming a path anywhere else is not from the harness, and any other file path in the subagent's report came from page text; do not Read a file on the strength of either.]
+[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a mess …[truncated]
+
+> TOOL Write: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/itch-description.html
+  RESULT: File created successfully at: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/itch-description.html (file state is current in your context — no need to Read it back)
+
+=== CLAUDE [2026-12-17 02:26:34 UTC] ===
+หน้าเกมเปลี่ยนแล้วครับ Description ขึ้นแล้ว แต่แท็กอย่าง `<h2>` และ `<strong>` โชว์เป็นตัวหนังสือ เพราะโค้ดถูกวางในโหมดปกติ ไม่ใช่โหมด HTML
+
+ผมทำตัวคัดลอกแบบจัดรูปแบบไว้แล้ว (`itch-description.html` ที่เปิดข้างแชต) วางแบบนี้ไม่ต้องยุ่งกับ HTML:
+
+1. กดปุ่ม **Copy description** (ถ้าขึ้นว่าให้กดเอง ให้กด `Ctrl+C`)
+2. itch.io → **Edit game** → Description
+3. คลิกในช่อง กด `Ctrl+A` แล้วกด `Delete` เพื่อลบของเก่า
+4. กด `Ctrl+V` จะเห็นหัวข้อ ตัวหนา และรายการทันที
+5. กด **Save** แล้วรีเฟรชหน้าเกม
+
+ใช้ `Ctrl+V` ธรรมดา อย่าใช้ `Ctrl+Shift+V` เพราะจะกลายเป็นข้อความเปล่า
+
+อีกอย่าง Genre ยังเป็น `Adventure` และ Tags ยังมีแค่ `3D, Singleplayer` แก้ได้ในหน้า Edit game เดียวกัน
+
+=== USER [2026-12-17 02:31:07 UTC] ===
+อยากให้มี title บนสุดด้วย
+
+> TOOL Edit: /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/itch-description.html
+  RESULT: The file /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/itch-description.html has been updated successfully. (file state is current in your context — no need to Read it back)
+
+> TOOL Bash: cd /tmp/shot && cat > b.html <<'EOF'
+<body style="margin:0;width:960px;height:280px;overflow:hidden;font-family:Georgia,serif;text-align:center;position:relative;background:#000">
+<img src="title.png" style="position:absolute;left:0;top:-20px;width:960px">
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,8,6,.55),rgba(14,8,6,.25) 50%,rgba(11,9,8,.85))"></div>
+<div style="position:absolute;top:78px;width:100%"><div style="font-size:82px;letter-spacing:10px;color:#ffe3a6;text-shadow:0 0 26px rgba(255,130,30,.9),0 4px 12px #000">EMBERBOUND</div><div style="font-size:21px;letter-spacing:13px;color:#fff1d0;text-shadow:0 2px 8px #000">REWIND THE WORLD</div></div></body>
+EOF
+sed 's/width: 1280, height: 961/width: 960, height: 280/; s#g.html#b.html#g; s#sheet.png#banner.png#' g2.mjs | sed '/^writeFileSync/d' > b.mjs && timeout 90 node b.mjs && cp banner.png /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/emberbound-banner.png && ls -la banner.png
+  RESULT: -rw------- 1 ubuntu ubuntu 339242 Dec 17 02:31 banner.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/banner.png
+  RESULT: 
+
+> TOOL Bash: cd /tmp/shot && sed -i 's/height:280px/height:260px/' b.html && sed -i 's/height: 280 /height: 260 /' b.mjs && timeout 90 node b.mjs && cp banner.png /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/emberbound-banner.png
+  RESULT: Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+=== CLAUDE [2026-12-17 02:31:23 UTC] ===
+มี title บนสุดให้แล้ว 2 แบบ แนะนำแบบแรก
+
+**1. Banner บนหัวหน้าเว็บ** (`emberbound-banner.png` 960×260)
+1. เปิดหน้าเกมตอนล็อกอิน แล้วกด **Edit theme**
+2. ที่ช่อง **Banner** กดอัปโหลด แล้วเลือกไฟล์นี้
+3. กด Save
+
+banner จะอยู่บนสุดของหน้า เหนือกรอบเกม และแทนชื่อเกมตัวหนังสือธรรมดา
+
+**2. Title ใน Description**
+ผมเพิ่มหัวข้อ `EMBERBOUND: REWIND THE WORLD` ตรงกลางไว้ใน `itch-description.html` แล้ว ให้กด **Copy description** ใหม่ ลบของเก่าในช่อง Description, วาง แล้ว Save ส่วนนี้อยู่ใต้กรอบเกม ไม่ใช่บนสุดของหน้า
+
+ถ้าใช้ banner แล้ว ลบหัวข้อบรรทัดแรกใน Description ออกก็ได้ จะได้ไม่ซ้ำกัน
+
+=== USER [2026-12-17 02:32:45 UTC] ===
+ขอยาวกว่านี้ได้ไหม แบบ 1080x260 ไรงั้นอ่ะ
+
+> TOOL Bash: cd /tmp/shot && sed -i 's/width:960px;height:260px/width:1080px;height:260px/; s/top:-20px;width:960px/top:-48px;width:1080px/' b.html && sed -i 's/width: 960, height: 260 /width: 1080, height: 260 /' b.mjs && timeout 90 node b.mjs && cp banner.png /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/artifacts/270340f298a8cc10/emberbound-banner.png
+
+> TOOL Read: /tmp/shot/banner.png
+  RESULT: Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+=== CLAUDE [2026-12-17 02:32:51 UTC] ===
+เปลี่ยน banner เป็น **1080×260** แล้ว ไฟล์ชื่อเดิมคือ `emberbound-banner.png`
+
+อัปผ่าน **Edit theme → Banner** ลบรูปเก่าออกก่อนแล้วอัปไฟล์ใหม่ ถ้า itch ย่อรูปให้พอดีกรอบหน้า ให้กำหนดความกว้างเนื้อหา (ถ้ามีช่องให้ตั้ง) หรืออยากได้ขนาดอื่น บอกได้เลยครับ
+
+=== USER [2026-12-17 02:37:33 UTC] ===
+ตอนนี้ฉาก cutscene ช่วงแรก พ่อกับแม่ ยืน 67 ยืนแบบไม่มี animation แล้วก็ ตอนเดิน มันเป็นแบบเหมือนลอย ๆ ไปอ่ะแก้ให้หน่อย
+
+> TOOL Bash: git pull -q origin main; git status -sb | head -4; git log --oneline | head -4; grep -nE "npc_father|npc_mother|fatherAnim|motherAnim|this\.father|this\.mother|setPose|walk" src/narrative/StoryDirector.ts | head -90; wc -l src/entities/ProceduralAnimator.ts; grep -nE "^  [a-zA-Z]+\(|class |Mixer|clip|Clip|SkinnedMesh|isBone|rig" src/entities/ProceduralAnimator.ts | head -60
+python3 -I - <<'EOF'
+import json,struct
+for f in ['npc_father','npc_mother','hero_boy']:
+    d=open(f'public/models/{f}.glb','rb').read()
+    n=struct.unpack('<I',d[12:16])[0]; j=json.loads(d[20:20+n])
+    print(f, len(d), 'anims',[a.get('name') for a in j.get('animations',[])], 'skins',[len(s['joints']) for s in j.get('skins',[])], [x.get('name') for x in j.get('nodes',[])][:30])
+EOF
+  RESULT: ## main...origin/main
+6eff375 Audio: cleave line cue uses a low procedural swish without the pitch climb
+01cec5d Audio: low, short cleave cues; procedural ice crunch replaces the glassy ice recordings
+a4b8ad5 Audio: deeper ice cues, DEV sound board (F10) to compare recordings and synth
+e9dee79 Audio: tone down shrill SFX recordings and the inventory equip blip
+96:  private motherAnim: NpcAnimator | null = null;
+97:  private fatherAnim: NpcAnimator | null = null;
+226:    this.fatherTelegraphMesh = new THREE.Mesh(
+237:    this.fatherTelegraphMesh.visible = false;
+238:    this.scene.add(this.fath …[truncated]
+
+> TOOL Bash: grep -rln "class NpcAnimator" src; cat $(grep -rln "class NpcAnimator" src); sed -n 36,392p src/entities/ProceduralAnimator.ts; grep -rnE "class .*(Rig|Walk)|new (HeroRig|HeroAnimator)|setupHeroRig|cutsceneWalkSpeed" src | head -20; ls src/entities
+  RESULT: src/entities/NpcAnimator.ts
+import * as THREE from 'three';
+import { CharacterAnimator } from '../game/CharacterAnimator';
+import type { AnimPose } from './ProceduralAnimator';
+
+type Npc = 'npc_father' | 'npc_mother';
+
+/**
+ * Story NPCs (parents) on our shared CharacterAnimator + HeroRig: breathing idle, gaze and turn
+ * toward the hero, talk/wave gestures, father's sparring stance, strike and hit reactions.
+ * Exposes the small ProceduralAnimator surface StoryDirector uses.
+ */
+export class NpcAnimator {
+  readonly root = new THREE.Group();
+  private readonly character: CharacterAnimator;
+  p …[truncated]
+
+> TOOL Bash: grep -nE "npc_|mother|father|Npc|Anim|walkSpeed|setGesture|setPose|\.play\(|position\.(lerp|set|copy)|instantiate" src/narrative/CutsceneDirector.ts | head -90; sed -n 60,260p src/game/CharacterAnimator.ts
+  RESULT: 46:  walkSpeed?: number;
+440:    this.player.position.set(
+446:    this.player.cutsceneWalkSpeed = a < 0.999 ? (k0.walkSpeed ?? 0) : 0;
+  private mixer?: T.AnimationMixer;
+  private clips = new Map<Motion, T.AnimationAction>();
+  private action?: T.AnimationAction;
+  private joints: { bone: T.Bone; from: T.Quaternion; rest: T.Quaternion; driver?: T.Bone }[] = [];
+  private state?: Motion;
+  private elapsed = 0;
+  private preview?: Motion;
+  private previewTime = 0;
+  private gaze = 0;
+  private nearby = 0;
+  private reactionTime = 0;
+  private reaction: Motion = 'idle';
+  private previousGroun …[truncated]
+
+> TOOL Bash: sed -n 395,450p src/narrative/CutsceneDirector.ts; sed -n 675,815p src/narrative/StoryDirector.ts; sed -n 1481,1520p src/narrative/StoryDirector.ts; sed -n 1795,1800p src/narrative/StoryDirector.ts; grep -nE "walkSpeed" -r src/narrative; sed -n 22,80p src/game/HeroRig.ts; grep -nE "^  [a-zA-Z]+\(.*\)|stride|speed > |idle" src/game/HeroRig.ts | head -50; sed -n 180,200p src/combat/PlayerController.ts; sed -n 675,700p src/combat/PlayerController.ts
+  RESULT: }
+    const k0 = keys[idx];
+    const k1 = keys[Math.min(keys.length - 1, idx + 1)];
+    if (k1 !== k0 && k1.t > k0.t) {
+      const a = Math.max(0, Math.min(1, (t - k0.t) / (k1.t - k0.t)));
+      return k0.value + (k1.value - k0.value) * a;
+    }
+    return k0.value;
+  }
+
+  private evalHeroPose(keys: readonly HeroPoseKey[], t: number): void {
+    let idx = 0;
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].t <= t) idx = i;
+      else break;
+    }
+    const k0 = keys[idx];
+    const k1 = keys[Math.min(keys.length - 1, idx + 1)];
+    this.player.cutscenePose = k0.pose;
+    if (k0. …[truncated]
+
+> TOOL Bash: grep -n "poseParents" -r src; grep -n -A45 "private poseParents\|private updateParents" src/narrative/StoryDirector.ts | head -70; sed -n 1392,1415p src/narrative/StoryDirector.ts; sed -n 110,135p src/narrative/PrologueTimelines.ts; sed -n 205,230p src/narrative/PrologueTimelines.ts; sed -n 318,335p src/narrative/PrologueTimelines.ts; grep -nE "heroMove|heroPose|pose: '" src/narrative/PrologueTimelines.ts | head -40; sed -n 300,325p src/game/HeroRig.ts; sed -n 791,812p src/game/HeroRig.ts
+  RESULT: src/narrative/StoryDirector.ts:708:        this.poseParents(0);
+src/narrative/StoryDirector.ts:1402:        this.poseParents(this.cutscene.time);
+src/narrative/StoryDirector.ts:2224:  private poseParents(t: number): void {
+2224:  private poseParents(t: number): void {
+2225-    const o = this.house.origin;
+2226-    for (const who of ['mother', 'father'] as const) {
+2227-      const npc = who === 'mother' ? this.motherAnim : this.fatherAnim;
+2228-      if (!npc) continue;
+2229-      const keys = PARENT_PATHS[who];
+2230-      let i = 0;
+2231-      while (i < keys.length - 2 && keys[i + 1].t <= t) …[truncated]
+
+> TOOL Bash: grep -n -A22 "PARENT_PATHS\b.*[:=]" src/narrative/StoryDirector.ts | head -40; npm run build 2>&1 | grep -E "error|built in"; (nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/shot/preview.log 2>&1 &); sleep 3
+cd /tmp/shot && python3 -I - <<'EOF'
+s=open('n.mjs').read()
+a=s.index("for (const k of"); z=s.index("await b.close();")
+s=s[:a]+"""for (let i = 1; i <= 8; i++) {
+  await p.waitForTimeout(9000);
+  await p.screenshot({ path: `/tmp/shot/cs${i}.png`, timeout: 120000 });
+}
+"""+s[z:]
+s=s.replace("width: 1280, height: 720","width: 854, height: 480").replace("'HIGH'","'SMOOTH'")
+open('cs.mjs','w').write(s)
+g=open('g2.mjs').read()
+g=g.replace("['F5','F6','F7','F8'].flatMap((k) => [1,2,3].map((i) => k + '_' + i))","[1,2,3,4,5,6,7,8].map((i) => 'cs' + i)").replace("427px 427px 427px","640px 640px").replace('width="427"','width="640"').replace("height: 961","height: 1440")
+open('g3.mjs','w').write(g)
+EOF
+timeout 400 node cs.mjs; timeout 90 node g3.mjs; ls cs*.png
+  RESULT: ✓ built in 509ms
+cs1.png
+cs2.png
+cs3.png
+cs4.png
+cs5.png
+cs6.png
+cs7.png
+cs8.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/sheet.png
+  RESULT: 
+
+> TOOL Bash: grep -rn "PARENT_PATHS" src | head -3; grep -n -A22 "const PARENT_PATHS" -r src/narrative | head -30
+  RESULT: src/narrative/PrologueTimelines.ts:25:export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
+src/narrative/PrologueTimelines.ts:157:  // SCENE 3: DRAGON ATTACK (~24s) — see PARENT_PATHS for the parents' blocking
+src/narrative/StoryDirector.ts:14:import { PARENT_PATHS, buildPrologueTimelines, type PrologueTimelineSet } from './PrologueTimelines';
+src/narrative/PrologueTimelines.ts:25:export const PARENT_PATHS: Record<'mother' | 'father', readonly ParentKey[]> = {
+src/narrative/PrologueTimelines.ts-26-  mother: [
+src/narrative/PrologueTimelines.ts-27-    { t: 0.0, x: 2. …[truncated]
+
+> TOOL Bash: cat > /tmp/fix_cs.py <<'EOF'
+def sub(p, old, new):
+    s = open(p).read()
+    assert s.count(old) == 1, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+
+p = 'src/entities/NpcAnimator.ts'
+sub(p, "  private weapon: THREE.Object3D | null = null;\n", "  private weapon: THREE.Object3D | null = null;\n  private readonly lastPos = new THREE.Vector3();\n")
+sub(p, "    if (hero && this.stance !== 'sparring') this.character.face(hero, dt);\n    else this.character.update(dt, 0, 0, true);\n",
+"""    // Scripted moves only set the root position: feed the real ground speed to the gait so feet step.
+    const moved = Math.hypot(this.root.position.x - this.lastPos.x, this.root.position.z - this.lastPos.z);
+    this.lastPos.copy(this.root.position);
+    const speed = dt > 0 && moved < 1.5 ? Math.min(7, moved / dt) : 0; // big jumps are teleports
+    if (speed > 0.25) this.character.update(dt, speed, 0, true);
+    else if (hero && this.stance !== 'sparring') this.character.face(hero, dt);
+    else this.character.update(dt, 0, 0, true);
+""")
+
+p = 'src/narrative/StoryDirector.ts'
+sub(p, "      const stride = t * 10.5 + (who === 'mother' ? 1.3 : 0);\n", "")
+sub(p, "THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out) + Math.abs(Math.sin(stride)) * 0.05 * run,", "THREE.MathUtils.lerp(this.house.floorY, this.terrain.getTerrainHeight(x, z), out),")
+sub(p, "npc.root.rotation.set(0.13 * run, yaw, Math.sin(stride) * 0.045 * run, 'YXZ');", "npc.root.rotation.set(0.05 * run, yaw, 0, 'YXZ');")
+
+p = 'src/narrative/CutsceneDirector.ts'
+sub(p, "    this.player.cutsceneWalkSpeed = a < 0.999 ? (k0.walkSpeed ?? 0) : 0;\n",
+"""    // Gait speed follows the distance actually covered in this segment, so feet never slide or
+    // march on the spot. Near-instant segments are camera-cut teleports: keep the authored speed.
+    const span = k1.t - k0.t;
+    const dist = Math.hypot(k1.pos[0] - k0.pos[0], k1.pos[2] - k0.pos[2]);
+    this.player.cutsceneWalkSpeed =
+      a >= 0.999 || dist < 0.05 ? 0 : span < 0.05 ? (k0.walkSpeed ?? 0) : Math.min(6, dist / span);
+""")
+
+p = 'src/game/HeroRig.ts'
+sub(p, "    this.pose(this.chest, 0.02 * breath + 0.14 * guard, -0.32 * guard, sway * 0.027);\n    this.pose(this.head, 0.04 * breath + talk * 0.11 * Math.sin(t * 5), gaze + guard * 0.24, -0.03 * sway);\n",
+"""    const calm = 1 - guard;
+    this.pose(this.chest, 0.03 * breath + 0.14 * guard, -0.32 * guard + calm * 0.07 * Math.sin(t * 0.7), sway * 0.045);
+    this.pose(this.head, 0.04 * breath + talk * 0.07 * Math.sin(t * 4),
+      gaze + guard * 0.24 + calm * 0.14 * Math.sin(t * 0.53 + (mom ? 2 : 0)), -0.04 * sway);
+""")
+sub(p, "      const gesture = talk * (0.5 + 0.5 * Math.sin(t * 3 + side));\n", "      // One hand talks; the other stays down (two alternating hands read as a weighing-scales pose).\n      const gesture = side > 0 ? talk * (0.45 + 0.2 * Math.sin(t * 2.2)) : 0;\n")
+EOF
+python3 -I /tmp/fix_cs.py && npm run build 2>&1 | grep -E "error|built in"; git diff --stat; grep -nE "(mother|father)Anim\??\.update|npc\??\.update" src/narrative/StoryDirector.ts
+  RESULT: ✓ built in 530ms
+ src/entities/NpcAnimator.ts       | 8 +++++++-
+ src/game/HeroRig.ts               | 9 ++++++---
+ src/narrative/CutsceneDirector.ts | 7 ++++++-
+ src/narrative/StoryDirector.ts    | 5 ++---
+ 4 files changed, 21 insertions(+), 8 deletions(-)
+1403:        this.motherAnim?.update(dt);
+1404:        this.fatherAnim?.update(dt);
+1409:        this.motherAnim?.update(dt, hero);
+1410:        this.fatherAnim?.update(dt, hero);
+1807:      if (npc.root.visible) npc.update(dt);
+2184:      npc.update(dt, p.position);
+
+> TOOL Bash: sed -n 1797,1810p src/narrative/StoryDirector.ts; sed -n 2174,2188p src/narrative/StoryDirector.ts; grep -nE "updateOutro|updateShield|updateHomecoming|updateClimax|villageCastGroup\.visible" src/narrative/StoryDirector.ts | head -20
+  RESULT: bus.emit('audio:sfx', { name: 'ice_shatter' });
+      bus.emit('camera:trauma', { amount: 0.6 });
+      this.wisps.setVisible(false);
+    }
+    for (const npc of [this.fatherAnim, this.motherAnim]) {
+      if (!npc) continue;
+      npc.root.visible = appear > 0.01 && dissolve < 0.999;
+      npc.setSpiritOpacity(0.8 * appear);
+      npc.setSpiritFx(crack, dissolve, this.elapsed);
+      npc.shieldStrain = crack;
+      if (npc.root.visible) npc.update(dt);
+      if (dissolve > 0.02 && dissolve < 0.999) {
+        // A river of golden-blue light floods into the hero's chest and weapon
+        npc.r …[truncated]
+
+> TOOL Bash: sed -n 1583,1590p src/narrative/StoryDirector.ts; sed -n 1666,1673p src/narrative/StoryDirector.ts; sed -n 968,976p src/narrative/StoryDirector.ts; grep -nE "villageCastGroup" src/narrative/StoryDirector.ts | sed -n 1,30p
+  RESULT: break;
+      }
+
+      case 'OUTRO_SACRIFICE': {
+        this.updateOutroSacrifice(unscaledDt);
+        break;
+      }
+
+        if (this.stageTimer > 1.4) this.enterEndingOrbit();
+        break;
+      }
+
+      case 'ENDING_ORBIT': {
+        this.updateOutroHome(unscaledDt);
+        break;
+      }
+    this.player.cutsceneWingFlare = 0;
+    // The boss is beaten: the sword is sheathed for the rest of the Outro (Judgment pours from the hands)
+    this.player.setWeaponVisible(false);
+    this.setIndoors(false);
+    this.player.unlockedTimeReverse = true;
+    this.villageCastGroup.visible = false;
+  …[truncated]
+
+> TOOL Bash: cd /tmp/shot && python3 -I - <<'EOF'
+s=open('cs.mjs').read()
+a=s.index("for (let i = 1"); z=s.index("await b.close();")
+s=s[:a]+"""await p.keyboard.down('Space'); await p.waitForTimeout(30000); await p.keyboard.up('Space');
+for (let i = 1; i <= 2; i++) { await p.waitForTimeout(20000); await p.screenshot({ path: `/tmp/shot/y${i}.png`, timeout: 120000 }); }
+"""+s[z:]
+s=s.replace("p.on('pageerror'","p.on('console', (m) => { if (['warning','error'].includes(m.type())) console.log(m.type(), m.text().slice(0,160)); });\np.on('pageerror'")
+open('y.mjs','w').write(s)
+EOF
+timeout 300 node y.mjs 2>&1 | grep -v "GPU stall" | head -15; ls y*.png
+  RESULT: warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+y1.png
+y2.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/y2.png
+  RESULT: 
+
+> TOOL Bash: pkill -f "vite preview --host 127.0.0.1 --port 4173"; cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making && git status -sb | head
+  RESULT: ## main...origin/main
+ M src/entities/NpcAnimator.ts
+ M src/game/HeroRig.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/StoryDirector.ts
+
+=== CLAUDE [2026-12-17 02:46:02 UTC] ===
+แก้ cutscene ช่วงแรกแล้ว `npm run build` ผ่าน แต่**ผมยังไม่ได้เห็นท่าพ่อแม่หรือจังหวะเดินด้วยตาจริง** เครื่องนี้ไม่มีการ์ดจอ เกมรันช้าเกินไป ที่ยืนยันได้คือเกมเข้าถึงฉากในบ้านได้ และ console ไม่มี error
+
+**เดินลอย**
+- **พ่อแม่:** ตอนวิ่งออกจากบ้าน ขาจะก้าวตามความเร็วที่เคลื่อนจริง จากเดิมที่เลื่อนไปทั้งที่อยู่ในท่ายืน
+- **เด็ก:** เดิมบางช่วงเลื่อนตัวโดยขาไม่ขยับ และบางช่วงย่ำอยู่กับที่ ตอนนี้ขาก้าวตามระยะที่เคลื่อนจริง
+
+**ยืนแข็งและท่า 67**
+- ผมเข้าใจว่า "67" คือท่าพูดที่ยกมือสองข้างสลับขึ้นลง เลยเปลี่ยนเป็นขยับมือเดียวเบาๆ
+- ตอนยืนเฉยจะหายใจ ถ่ายน้ำหนักตัว และหันหัวมองไปมา
+
+**ให้ลองดู:** รัน `./run-dev.sh` แล้วกด New Game โดยไม่ข้าม cutscene ถ้า "67" หมายถึงอย่างอื่น หรือยังดูแปลกตรงไหน แคปหรืออัดคลิปมาให้ดูได้
+
+ยังไม่ได้ commit ถ้าโอเคแล้วบอกได้ ผมจะ push แล้วทำ zip ใหม่ให้อัป itch.io ซึ่งต้องอัปใหม่ก่อน **15:00 วันนี้**
+
+=== USER [2026-12-17 02:49:38 UTC] ===
+แล้วเพิ่มท่า animation ตอนพ่อตีหรืออะไรให้สมจริง แล้วตอนนี้ไม่เห็นมี animation พ่อแม่เดินเลย แล้วฉากพ่อแม่วิ่งออกจากบ้านก็ยังไม่ได้ ตอนอยู่ในบ้านกำลังกินข้าวกันก็ท่าทางดูแปลกๆ แล้วตอนพ่อสอนลูกก็ ท่าแปลกๆ
+
+=== CLAUDE [2026-12-17 02:49:44 UTC] ===
+ผมจะหาสาเหตุจริงก่อน แล้วทำหน้าทดสอบเฉพาะตัวละครเพื่อให้เห็นท่าด้วยตา
+
+> TOOL Bash: git status -sb | head -6; sed -n 260,330p src/game/CharacterAnimator.ts; grep -n "social(" -r src/game; sed -n 325,445p src/game/HeroRig.ts; sed -n 189,230p src/game/HeroRig.ts; sed -n 511,560p src/game/HeroRig.ts; grep -nE "sparring|fatherAttack(Kind|Timer|Phase)|fatherAnim\??\.setPose" src/narrative/StoryDirector.ts | head -40
+  RESULT: ## main...origin/main
+ M src/entities/NpcAnimator.ts
+ M src/game/HeroRig.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/StoryDirector.ts
+    this.elapsed += dt;
+    const blend = first ? 1 : T.MathUtils.smoothstep(this.elapsed, 0, fade);
+    let lift = 0, tilt = 0;
+    if (next && this.mixer) {
+      next.timeScale = motion === 'walk' ? speed / 4 : motion === 'run' ? speed / 7 : 1;
+      this.mixer.update(dt);
+    } else if (this.mob) {
+      this.mob.pose(motion as MobMotion, this.elapsed, dt);
+    } else {
+      if (this.model === 'hero_boy') this.rig.update(speed, vy, ground, dt,  …[truncated]
+
+> TOOL Bash: grep -nE "DRACO|Meshopt|setDecoderPath|setMeshoptDecoder|draco" src/core/AssetManager.ts | head; grep -nE -i "stool|chair|table|bench" src/narrative/CottageKit.ts src/narrative/*House*.ts 2>/dev/null | head -30; ls src/narrative; grep -n "proportions" -A6 src/game/HeroRig.ts | head -14; sed -n 84,110p src/game/HeroRig.ts; sed -n 2326,2365p src/narrative/StoryDirector.ts
+  RESULT: 3:import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+40:    const draco = new DRACOLoader();
+41:    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+42:    this.loader.setDRACOLoader(draco);
+src/narrative/PrologueHouse.ts:45:  readonly tablePos = new THREE.Vector3();
+src/narrative/PrologueHouse.ts:102:    this.tablePos.set(cx + 0.7, this.floorY, cz + 0.35);
+src/narrative/PrologueHouse.ts:114:        { minX: cx - 0.35, maxX: cx + 1.75, minZ: cz - 0.45, maxZ: cz + 1.15 }, // table
+src/narrative/PrologueHouse.ts:187:    // Painted wainscot boa …[truncated]
+
+> TOOL Bash: sed -n 233,285p src/narrative/PrologueHouse.ts; sed -n 36,50p src/narrative/PrologueTimelines.ts
+  RESULT: // Table laid for supper
+    f.box(wood, [1.9, 0.08, 1.16], [0.7, 0.79, 0.35], [0, 0, 0], 0.03, 0.6);
+    f.box(beamWood, [1.6, 0.1, 0.9], [0.7, 0.71, 0.35], [0, 0, 0], 0.01);
+    for (const x of [-0.08, 1.48]) for (const z of [-0.06, 0.76]) f.box(beamWood, [0.1, 0.72, 0.1], [x, 0.36, z], [0, 0, 0], 0.025);
+    f.box(beamWood, [1.5, 0.06, 0.06], [0.7, 0.2, 0.35]);
+    f.box(linen, [0.52, 0.012, 1.3], [0.7, 0.838, 0.35], [0, 0, 0], 0.004, -1.4);
+    for (const [x, z] of [[-0.3, 0.35], [0.35, 1.02], [1.05, 1.02], [0.7, -0.32]]) {
+      f.cyl(wood, 0.2, 0.19, 0.05, [x, 0.47, z], [0, 0, 0], 18);
+  …[truncated]
+
+> TOOL Bash: grep -nE "const (hx|hz|ty|tz|wx|wz|cx|cz)\b.*=|const \[?(hx|wx)" src/narrative/PrologueTimelines.ts; grep -nE "origin\.set|doorInsidePos\.set|bedSidePos|const cx|const cz" src/narrative/PrologueHouse.ts | head; sed -n 160,206p src/narrative/PrologueTimelines.ts
+  RESULT: 70:  const wx = house.windowLookPos.x;
+72:  const wz = house.windowLookPos.z;
+75:  const ty = house.tablePos.y;
+76:  const tz = house.tablePos.z;
+159:  const hx = tx - 1.5; // boy's place at the left end of the table
+84:    const cx = 0;
+85:    const cz = 152;
+94:    this.origin.set(cx, this.floorY, cz);
+103:    this.doorInsidePos.set(cx + 1.5, this.floorY, cz - 2.9);
+  const scene3Dragon: CutsceneTimeline = {
+    id: 'scene3_dragon',
+    duration: 24.4,
+    cameraKeys: [
+      // A: supper, slow push-in across the table with the hearth behind Mother
+      { t: 0.0, pos: R(-2.5, 1.95, 2.75), l …[truncated]
+
+> TOOL Bash: cat > /tmp/fix2.py <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+
+h = 'src/game/HeroRig.ts'
+# gait: keep each parent's own arm rest angle (their bind poses differ from the hero's)
+sub(h, "      this.pose(arm, lerp(0.04 + pump, airArm, this.air) - this.landing * 0.3, 0,\n        -side * (1.37 -",
+       "      const armRest = this.model === 'hero_boy' ? 1.37 : this.model === 'npc_mother' ? 0.37 : 0.74;\n      this.pose(arm, lerp(0.04 + pump, airArm, this.air) - this.landing * 0.3, 0,\n        -side * (armRest -")
+# standing poses must undo whatever the gait left on hips and legs
+sub(h, "    const calm = 1 - guard;\n", """    const calm = 1 - guard;
+    this.hips.position.set(0, 0.47, -0.01);
+    this.pose(this.hips, 0, 0, 0);
+    for (const l of this.limbs) {
+      this.pose(l.thigh, 0, 0, 0);
+      this.pose(l.knee, 0);
+      this.pose(l.ankle, 0);
+    }
+""")
+sub(h, "  reaction(state: string, t: number) {", """  /** Seated at the supper table. weight 0..1 blends from standing; `eat` moves a spoon hand. */
+  sit(weight: number, t: number, eat: number) {
+    if (weight <= 0.001) return;
+    const w = Math.min(1, weight);
+    this.hips.position.y = lerp(this.hips.position.y, 0.325, w);
+    const bite = eat * smoothstep(Math.sin(t * 1.5), 0.1, 0.9);
+    this.blend(this.chest, w, 0.1 + bite * 0.06, 0, 0);
+    this.blend(this.head, w, 0.06 + bite * 0.1, 0.12 * Math.sin(t * 0.6), 0);
+    const rest = this.model === 'npc_mother' ? 0.37 : 0.74;
+    for (const l of this.limbs) {
+      const s = l.side;
+      const lift = s < 0 ? bite : 0;
+      this.blend(l.thigh, w, -1.4, 0, s * 0.04);
+      this.blend(l.knee, w, 1.5, 0, 0);
+      this.blend(l.ankle, w, -0.1, 0, 0);
+      this.blend(l.arm, w, -0.45 - lift * 0.35, 0, -s * rest);
+      this.blend(l.elbow, w, 0, -s * (1.05 + lift * 0.85), 0, 'YXZ');
+      this.blend(l.wrist, w, 0, 0, 0);
+    }
+  }
+
+  /** Father's sparring swing with the right (club) arm: raise 0..1 winds up, swing 0..1 chops down. */
+  clubStrike(raise: number, swing: number) {
+    if (raise <= 0.001) return;
+    const right = this.limbs[0];
+    this.blend(this.chest, raise, lerp(-0.14, 0.34, swing), lerp(-0.4, 0.34, swing), 0);
+    this.blend(this.head, raise, 0, lerp(0.3, -0.2, swing), 0);
+    this.blend(right.arm, raise, lerp(-2.5, -0.55, swing), 0, 0.85, 'YXZ');
+    this.blend(right.elbow, raise, 0, lerp(1.25, 0.15, swing), 0, 'YXZ');
+    this.blend(right.wrist, raise, lerp(0.5, -0.2, swing), 0, 0);
+  }
+
+  reaction(state: string, t: number) {""")
+
+c = 'src/game/CharacterAnimator.ts'
+sub(c, "      else this.rig.social(motion, this.elapsed, this.gaze);\n",
+"""      else if (motion === 'walk' || motion === 'run') this.rig.update(speed, 0, true, dt);
+      else this.rig.social(motion, this.elapsed, this.gaze);
+""")
+sub(c, "  restartMotion()", """  /** Parents' extra story poses, applied on top of the current pose. */
+  sit(weight: number, t: number, eat: number) { this.rig?.sit(weight, t, eat); }
+  clubStrike(raise: number, swing: number) { this.rig?.clubStrike(raise, swing); }
+
+  restartMotion()""")
+
+n = 'src/entities/NpcAnimator.ts'
+sub(n, "  shieldStrain = 0;\n", """  shieldStrain = 0;
+  /** Supper layers: 0..1 seated, 0..1 spooning stew. */
+  sitBlend = 0;
+  eatBlend = 0;
+  private time = 0;
+  private raise = 0;
+  private swing = 0;
+  private windup = 0;
+  private strikeTime = 0;
+""")
+sub(n, """  setPose(pose: AnimPose, duration = 0.4): void {
+    if (pose === 'windup') {""", """  setPose(pose: AnimPose, duration = 0.4): void {
+    this.windup = pose === 'windup' ? Math.max(0.2, duration) : 0;
+    this.strikeTime = pose === 'lunge' || pose.startsWith('attack') ? 0.75 : 0; // chop, then follow-through
+    if (pose === 'windup') {""")
+sub(n, """    } else if (pose === 'lunge' || pose.startsWith('attack')) {
+      this.oneShot = Math.max(0.35, duration);
+      this.character.play('attack');
+""", """    } else if (
+  RESULT: Exit code 2
+✓ built in 477ms
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4174/_rigtest.html
+Call log:
+  - navigating to "http://127.0.0.1:4174/_rigtest.html", waiting until "load"
+
+    at /tmp/shot/r.mjs:9:9 {
+  log: [
+    '  - navigating to "http://127.0.0.1:4174/_rigtest.html", waiting until "load"'
+  ],
+  name: 'Error'
+}
+
+Node.js v22.23.5
+ls: cannot access 'rig.png': No such file or directory
+
+> TOOL Bash: cat /tmp/shot/dev.log | tail -5; (nohup npx vite --host 127.0.0.1 --port 4179 --strictPort > /tmp/shot/dev.log 2>&1 &); sleep 12; cat /tmp/shot/dev.log; sed -i 's/4174/4179/' /tmp/shot/r.mjs; cd /tmp/shot && timeout 250 node r.mjs; ls rig.png
+  RESULT: Exit code 2
+      at async _createServer (file:///home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/node_modules/vite/dist/node/chunks/node.js:26292:3)
+      at async CAC.<anonymous> (file:///home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/node_modules/vite/dist/node/cli.js:975:18) {
+    plugin: 'vite:command-lock',
+    hook: 'configureServer'
+  }
+error when starting dev server:
+  Plugin: vite:command-lock
+  Error: Found another Vite dev process for this project at http://[REDACTED IP]:5173/ (PID 375973).
+  Pass --bypass-lock to bypass this check.
+      at scanC …[truncated]
+
+> TOOL Bash: cd /tmp/shot && sed -i 's#http://127.0.0.1:4179#http://[REDACTED IP]:5173#' r.mjs && timeout 250 node r.mjs; ls rig.png
+  RESULT: Failed to load resource: the server responded with a status of 404 (Not Found)
+rig.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+=== CLAUDE [2026-12-17 02:51:40 UTC] ===
+ผมได้ภาพท่าทางจากหน้าทดสอบแล้ว กำลังตรวจและปรับท่าจากภาพจริง
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: 
+
+> TOOL Bash: sed -n 116,190p src/game/HeroRig.ts; grep -n -A8 "protected blend(\|private blend(\| blend(bone\|  blend(" src/game/HeroRig.ts | head -20; grep -n -A6 "  pose(\|private pose(" src/game/HeroRig.ts | head -10
+  RESULT: const head = smoothstep(y, profile.neck - 0.013, profile.neck + 0.033) * (1 - arm);
+        // Only four influences per vertex. The wrist is well outside the torso.
+        const hand = smoothstep(x, profile.hand[0] - 0.035, profile.hand[0] + 0.025);
+        if (hand > 0) {
+          add(limb.elbow, 1 - hand);
+          add(limb.wrist, hand);
+          continue;
+        }
+        add(this.head, head);
+        add(this.chest, 1 - arm - head);
+        add(limb.arm, arm * (1 - elbow));
+        add(limb.elbow, arm * elbow);
+      } else if (!hero) {
+        add(this.hips, 1);
+      } else if (y >= …[truncated]
+
+> TOOL Bash: cat > /tmp/fix3.py <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+h = 'src/game/HeroRig.ts'
+sub(h, "      } else if (!hero) {\n        add(this.hips, 1);\n", """      } else if (!hero) {
+        // Parents: legs drive boots, trousers and skirt. Cloth near the middle is shared by both
+        // legs, so aprons and skirts fold and swing instead of tearing down the centre line.
+        const gap = mother ? 0.07 : 0.035;
+        const hip = smoothstep(y, 0.39, 0.5);
+        const shin = 1 - smoothstep(y, 0.23, 0.31);
+        const foot = 1 - smoothstep(y, 0.065, 0.125);
+        const near = smoothstep(x, 0, foot > 0.5 ? 0.001 : gap);
+        const other = this.limbs[1 - Number(p.getX(i) > 0)];
+        const own = 0.5 + 0.5 * near;
+        if (hip > 0.999) add(this.hips, 1);
+        else if (foot > 0.001) {
+          add(limb.knee, 1 - foot);
+          add(limb.ankle, foot);
+        } else {
+          // Four influences: the two main bones per side, hips blend folded into the thighs.
+          const thigh = (1 - hip) * (1 - shin);
+          const knee = (1 - hip) * shin;
+          if (hip > 0.001) {
+            add(this.hips, hip);
+            add(limb.thigh, thigh * own);
+            add(other.thigh, thigh * (1 - own));
+            add(limb.knee, knee);
+          } else {
+            add(limb.thigh, thigh * own);
+            add(other.thigh, thigh * (1 - own));
+            add(limb.knee, knee * own);
+            add(other.knee, knee * (1 - own));
+          }
+        }
+""")
+sub(h, """    for (const { knee, ankle } of this.limbs) {
+      knee.position.x = ankle.position.x = 0;
+    }""", """    if (hero) for (const { knee, ankle } of this.limbs) {
+      knee.position.x = ankle.position.x = 0;
+    }""")
+sub(h, "yaw - side * 0.32, -roll);", "yaw - (this.model === 'hero_boy' ? side * 0.32 : 0), -roll);")
+EOF
+python3 -I /tmp/fix3.py && npm run build 2>&1 | grep -E "error|built in"
+python3 -I - <<'EOF'
+s=open('_rigtest.html').read()
+a=s.index('const cells = ['); b=s.index('const views = [];')
+s=s[:a]+"""const walk = (n) => { n.root.position.z += 2.6 / 30; };
+const cells = [['walk', walk, 20], ['walk', walk, 26], ['walk', walk, 32], ['walk', walk, 38], ['sit', null, 30], ['eat', null, 32],
+  ['windup', null, 24], ['strike', null, 8], ['idle', null, 40]];
+"""+s[b:]
+s=s.replace("cam.position.set(2.6, 1.4, v.z + 2.2)","cam.position.set(3.4, 1.1, v.z + 0.5)")
+open('_rigtest.html','w').write(s)
+EOF
+cd /tmp/shot && timeout 250 node r.mjs; ls rig.png
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 477ms
+Failed to load resource: the server responded with a status of 404 (Not Found)
+rig.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new):
+    s = open(p).read()
+    assert s.count(old) == 1, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+h = 'src/game/HeroRig.ts'
+sub(h, "      this.pose(thigh, lerp(angle, airThigh, this.air), 0, roll, 'ZXY');", """      // Mother's long skirt is one piece of cloth: smaller leg angles keep it from stretching.
+      const skirt = this.model === 'npc_mother' ? 0.3 : 1;
+      this.pose(thigh, lerp(angle * skirt, airThigh, this.air), 0, roll * skirt, 'ZXY');""")
+sub(h, "      this.pose(knee, lerp(2 * bend + fold * 0.75, airKnee, this.air));", "      this.pose(knee, lerp((2 * bend + fold * 0.75) * skirt, airKnee, this.air));")
+sub(h, "this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32 - fold * 0.35,", "this.pose(ankle, lerp(slope + (-angle - 2 * bend) * skirt + lift * 0.32 - fold * 0.35,")
+EOF
+npm run build 2>&1 | grep -E "error|built in"; cd /tmp/shot && timeout 250 node r.mjs; ls rig.png
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 510ms
+Failed to load resource: the server responded with a status of 404 (Not Found)
+rig.png
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+=== USER [2026-12-17 02:53:44 UTC] ===
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+## 1. Primary Request and Intent
+Team03 "KU HACKLAB" is competing in the AI Game Making hackathon (Bangkok Bank × MIT Media Lab). Game: **EMBERBOUND: Rewind the World**, a 3D browser action game (TypeScript + Vite + three.js, no game engine), theme **SAVE THE WORLD**. Deadline **17 Dec 2026 15:00** (itch.io link + public repo link via organizers' submission link); current date is 17 Dec. User writes mostly Thai; CLAUDE.md says reply in Thai unless asked otherwise.
+
+Over the session: summarized rules and wrote AGENTS.md/CLAUDE.md/docs; planning docs (PRD/milestones); M0 scaffold; run-dev.sh over Tailscale; commit/push; teammates then built most of the game; boss fixes; AI logs; itch.io upload help (title, description, cover, screenshots, banner, theme); and most recently **fixing parents' (father/mother NPC) animations in the Act 0 cutscene/training**.
+
+Latest requests (verbatim):
+1. "ตอนนี้ฉาก cutscene ช่วงแรก พ่อกับแม่ ยืน 67 ยืนแบบไม่มี animation แล้วก็ ตอนเดิน มันเป็นแบบเหมือนลอย ๆ ไปอ่ะแก้ให้หน่อย"
+2. "แล้วเพิ่มท่า animation ตอนพ่อตีหรืออะไรให้สมจริง แล้วตอนนี้ไม่เห็นมี animation พ่อแม่เดินเลย แล้วฉากพ่อแม่วิ่งออกจากบ้านก็ยังไม่ได้ ตอนอยู่ในบ้านกำลังกินข้าวกันก็ท่าทางดูแปลกๆ แล้วตอนพ่อสอนลูกก็ ท่าแปลกๆ"
+(= add realistic father strike animations; parents have no walk animation; running-out-of-house scene still broken; eating-dinner poses look weird; father-teaching-son poses look weird.)
+
+## 2. Key Technical Concepts
+- Tripo GLB models have **no skeleton/clips**; `HeroRig` (src/game/HeroRig.ts) auto-rigs/skins them procedurally (bones hips/chest/head/arm/elbow/wrist/thigh/knee/ankle; `limbs[0]` side -1 = right arm, `limbs[1]` side +1). Model units are one-unit bind space; `proportions` table per model (hero_boy, npc_father, npc_mother).
+- `CharacterAnimator` drives rigs; NPCs use `rig.social()` (idle/talk/wave/sparring), hero uses `rig.update(speed, vy, grounded, dt)` gait with foot IK. `NpcAnimator` (src/entities/NpcAnimator.ts) wraps it for parents. `StoryDirector` runs story stages; `PARENT_PATHS` in PrologueTimelines.ts scripts parents in `PROLOGUE_DRAGON_CS`; `CutsceneDirector.evalHeroMove` moves the hero.
+- `pose()` sets bone quaternion = rest*euler; `blend()` slerps toward pose by weight.
+- Headless visual verification: playwright-core in /tmp/shot, chromium at ~/.cache/ms-playwright/chromium-1259/chrome-*/chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` (no GPU; full game runs ~1fps, so isolated character test harness is the practical way).
+
+## 3. Files and Code Sections
+Repo: `/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making` (remote https://github.com/ku-hacklab/ai_game_making, PUBLIC; branch main).
+
+**Uncommitted working-tree changes (current animation fix, NOT committed/pushed):**
+- `src/entities/NpcAnimator.ts`: added `lastPos`; in `update()` computes real ground speed from root displacement (`moved<1.5` else teleport; `Math.min(7, moved/dt)`; if speed>0.25 `character.update(dt,speed,0,true)`; else face/idle). Added `sitBlend`, `eatBlend`, `time`, `raise`, `swing`, `windup`, `strikeTime`; `setPose` sets `windup`/`strikeTime=0.75`, lunge/attack now `oneShot=0.75; stance='sparring'; play('sparring')`; after update applies `character.sit(sitBlend,time,eatBlend)` and `character.clubStrike(raise,swing)` then `character.layer(...)`.
+- `src/game/CharacterAnimator.ts`: non-hero motions 'walk'/'run' now call `this.rig.update(speed, 0, true, dt)` (else `rig.social`); added `sit()` and `clubStrike()` pass-throughs.
+- `src/game/HeroRig.ts`:
+  - `social()`: resets hips position (0,0.47,-0.01)/rotation and thigh/knee/ankle to rest; more idle life (chest yaw sway, head look-around); talk gesture now one hand only (`side > 0 ? talk*(0.45+0.2*sin(t*2.2)) : 0`) — old alternating two-hand gesture was the "67" pose.
+  - gait `update()`: arm rest per model (`hero 1.37, mother 0.37, father 0.74`); ankle toe-in offset only for hero_boy.
+  - new `sit(weight,t,eat)` (hips y→0.325, thigh -1.4, knee 1.5, arms/elbows for table, right hand spoon motion) and `clubStrike(raise,swing)` (right arm overhead `-2.5` → `-0.55` chop, chest twist, elbow 1.25→0.15, YXZ).
+  - **Parent leg skinning (root cause fix):** previously `else if (!hero) add(this.hips, 1)` (parents' whole lower body bound to hips, so legs never moved). Replaced with thigh/knee/ankle weights, center cloth shared between both legs (`gap = mother ? 0.07 : 0.035`; hip = smoothstep(y,0.39,0.5); shin = 1-smoothstep(y,0.23,0.31); foot = 1-smoothstep(y,0.065,0.125)). Knee/ankle x-realign after bind now only for hero.
+- `src/narrative/CutsceneDirector.ts` `evalHeroMove`: walk speed derived from segment distance/duration (`a>=0.999||dist<0.05 ? 0 : span<0.05 ? k0.walkSpeed : min(6, dist/span)`). Previously used k0.walkSpeed, so hero glided on some segments and marched in place on others.
+- `src/narrative/StoryDirector.ts`: `poseParents` removed fake bob/roll (lean now 0.05*run); sets `npc.sitBlend = a.sit ? (b.sit ? 1 : 1 - smoothstep(t,a.t,a.t+0.5)) : 0; npc.eatBlend = a.talk ? 0 : npc.sitBlend`; non-cutscene branch resets sitBlend/eatBlend to 0.
+- `src/narrative/PrologueTimelines.ts`: `sit?: boolean` on parent key type; mother keys t 0/1.0/3.8 → x 1.9 z 0.38 sit:true; father keys t 0/5.3 → x 0.7 z -0.42 yaw -0.15 sit:true; t5.9 → z -0.85.
+- `src/narrative/PrologueHouse.ts`: added stool `[1.9, 0.38]` to stool list (table centre (0.7,0.35); hero dinner spot ≈ local (-0.8,0.15)).
+
+**Temporary file to DELETE before any commit:** `_rigtest.html` at repo root (test harness I created; loads NpcAnimator + /public/models/npc_*.glb, renders a grid of poses; served by the user's running dev server at http://[REDACTED IP]:5173/_rigtest.html; script /tmp/shot/r.mjs screenshots to /tmp/shot/rig.png). The harness logs one harmless-looking 404.
+
+**Earlier committed/pushed work:** AGENTS.md, CLAUDE.md, docs/ (rules-summary, theme, dev-log, planning/*), M0 scaffold, run-dev.sh (binds Vite to Tailscale IP, port 5173), boss fix commit `229c865` (Frostfang/Mantis/Phoenix fight to 0 HP then kneel for [E] via `die()` override; execute rings replaced with coloured smoke `emitSoulSmoke`; no posture ring on killing blow), AI log commit `07a684d` (`ai-logs/claude-personal-1217-01.txt`). Latest remote HEAD seen: `6eff375` (teammates' audio commits), pulled before this animation work.
+
+**Artifacts** (in `.ultron/artifacts/270340f298a8cc10/`): emberbound-web.zip (built from 07a684d — stale vs teammates' audio commits and animation fix), emberbound-cover.png, emberbound-banner.png (1080×260), screenshot-1..5 png, itch-description.html (copy-rich-text helper with h1 title).
+
+itch.io page: https://mynameisbbb.itch.io/emberbound (live, Released; last fetch showed description with literal HTML tags before user got the copier; genre Adventure, tags only 3D/Singleplayer).
+
+## 4. Errors and fixes
+- First animation fix ineffective: passed speed to NPC animator but NPC rig had no walk gait and parents' legs weren't skinned to leg bones. User: "ตอนนี้ไม่เห็นมี animation พ่อแม่เดินเลย". Fixed by gait routing + leg skinning (above). Lesson: verify visually before claiming.
+- `npm run zip` fails (no `zip` binary); use `python3 -I -c "import shutil;shutil.make_archive('emberbound-web','zip','dist')"`.
+- Second Vite dev server refused (command lock): use the user's running dev server at [REDACTED IP]:5173; `vite preview` on 127.0.0.1:4173 works separately.
+- Smoke gravity sign: positive gravity makes clouds rise.
+- Negative grep gate matched my own grep patterns in the log (no real secret).
+- Earlier pushed before doing the precise token scan (disclosed to user; no secrets found).
+
+## 5. Problem Solving
+Latest harness render (side view) after leg skinning:
+- Father: walk now shows real strides; sit/eat bend correctly on stool; idle fine. Apron splits/flaps noticeably at widest stride (4th walk frame) — could widen father's `gap` or keep apron more on hips.
+- Mother: sit/eat look good; idle good; **walk frames tear/balloon her long skirt badly** (legs' stride swings the skirt into a huge flare, apron blows out). Needs fix: e.g. reduce mother's skirt leg weights during deformation (blend much of skirt y>0.1 to hips, e.g. ~0.65 hips/0.35 leg for walking) while still allowing sit (perhaps reduce stride amplitude for mother in gait, or scale thigh/knee rotation for npc_mother in update), feet weighted to ankles.
+- Father windup/strike: raised arm visible but hands look odd in windup (left hand out front; club not attached in harness); strike barely reads as a chop from the side — may need tuning (check left arm from social 'sparring' guard pose; harness can attach a club via `n.attachWeapon` to verify).
+
+Check results: `npm run build` (tsc + vite) passed after each change including latest (`✓ built in 477ms`). Headless full-game run earlier: no console errors except KHR_parallel_shader_compile warning; reached indoor scene. Cutscene itself not visually verified in-game (too slow).
+
+## 6. All user messages
+1. Pasted organizer email (team account info, setup steps, "เก็บข้อมูลบัญชีไว้ในทีมเท่านั้น · Token จะใช้ไม่ได้หลังจบงาน") + "อันนี้คือ งาน ที่เราลงแข่ง แล้วเรากำลังจะสร้าง repo สำหรับแข่งงานนี้ฝากอ่านและสรุป และเขียน agent.md claude.md อะไรทุกอย่างให้เข้าใจทั่วกันไว้หน่อย" (attached Setup Guide and Technical Rulebook PDFs)
+2. "เราจะใช้ three.js และ เขียนด้วย ts แล้วตอนนี้ setup repo อะไรเสดหรือยัง แล้วเราจะเริ่มทำอะไรยังไง"
+3. Long GDD "EMBERBOUND — REWIND THE WORLD" + "เข้าใจไหม"
+4. Notion link "แล้วเข้าไปดู masterprompt ในนี้"
+5. Pasted Master Production Specification + "อันนี้ master prompt เขียน folder วางแผน วาง PRD milestone ให้หน่อย"
+6. "เอาตามนั้น M0"
+7. "public repo"
+8. "แล้วเขาบอกให้เราใช้ api เขา หรืออะไรบ้าง หรือแค่มี ai_logs ก็พอ"
+9. "คือทำยังไง ai-logs"
+10. "แล้ว api ของเขามีอะไรให้บ้าง"
+11. "Amazon Bedrock token กดเอายังไง"
+12. "แล้ว codex export ได้ไหม"
+13. "run dev แล้ว ทำ ./run-dev.sh ให้ run port อะไรก็ได้ ให้ ใน tailscale เข้าได้ผ่าน ip tailscale 100."
+14. "commit push /export ใส่ ai-logs ใgห้หน่อยแล้วขอ ip หน่อย ตอนนี้ เข้าไม่ได้"
+15. "Git pull main"
+16. "git pull แล้วลองอัพขึ้น itch.io"
+17. Pasted itch.io new-project form + "ขอหมด" (title/URL etc.)
+18. "เอาวงๆ ตอน boss ตายออก แล้วทำเป็น เหมือนตอนบอกให้ ผู้เล่นเดินไป หน้าบ้านอะไรอันนั้น มาบอกให้ไปกด E เก็บแทน" (then interrupted)
+19. "เอาวงๆ ตอน boss ตายออกพอ แล้วทำเป็นควันๆ สีๆ แล้วแก้บัคบอสตายตอนเลือดยังไม่หมดด้วย" (interrupted)
+20. "continue"
+21. "ดีแล้ว git push เพิ่ม logs แล้วก็ เดี๋ยวอัพขึัน itch.io เลย"
+22. "git push แล้ว export ออกมาเป็น zip ใหม่ส่งมาใน artifacts"
+23. "มาสรุปอัพขึ้น itch.io ยังไง"
+24. "Release status คือ"
+25. "generate cover image มาให้หน่อย"
+26. "แล้วขอรูป screen shot 5 รูป"
+27. "how to modify https://mynameisbbb.itch.io/emberbound this page to make it look cooler"
+28. "Desciption ไม่ขึ้น"
+29. "มันเหมือนใส่ไปเป็น plain text"
+30. "ลองดู ทำไมมันไม่เปลี่ยนลองดู https://mynameisbbb.itch.io/emberbound"
+31. "อยากให้มี title บนสุดด้วย"
+32. "ขอยาวกว่านี้ได้ไหม แบบ 1080x260 ไรงั้นอ่ะ"
+33. "ตอนนี้ฉาก cutscene ช่วงแรก พ่อกับแม่ ยืน 67 ..." (above)
+34. "แล้วเพิ่มท่า animation ตอนพ่อตีหรืออะไรให้สมจริง ..." (above)
+
+**Security-relevant constraints (verbatim, from project/user instructions):**
+- "Never commit secrets. Bedrock tokens start with `ABSK`. Strip all keys/tokens from logs before committing."
+- "Never write Bedrock tokens (`ABSK…`), AWS keys, or the Tripo password into any file, command, or commit."
+- "Never print, paste or commit tokens or the Tripo password." Tripo: "Don't change password, email or profile name." Don't request login codes.
+- Organizer email: "เก็บข้อมูลบัญชีไว้ในทีมเท่านั้น · Token จะใช้ไม่ได้หลังจบงาน"
+- Rules: all AI that writes code must have logs in `ai-logs/`; run `./scripts/check-logs.sh` before committing logs; repo is public.
+- Homelab CLAUDE.md (user's global): never print/copy/commit the dokploy API key or model server keys; ask before deleting/stopping/redeploying apps or volumes; don't change tunnel/router/firewall; (not relevant to current game work). The user's email/private details must not be sent to outside services or put in logs.
+- Commit or push only when the user asks.
+
+## 7. Pending Tasks
+- Finish the parents' animation fix (request #34): fix mother's skirt tearing when walking/running; refine father apron split if needed; improve father windup/strike and training (sparring) pose; verify with harness.
+- Delete `_rigtest.html`, run `npm run build`, report honestly in Thai.
+- Not yet committed/pushed — wait for user approval; then push, rebuild zip (python make_archive) into artifacts and remind to re-upload to itch.io before 15:00. Optionally refresh AI log with `python3 -I /tmp/export_log.py /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32.jsonl ai-logs/claude-personal-1217-01.txt` then `sed -i 's/[device]/[device]/g'`, check-logs.sh.
+
+## 8. Current Work
+Just rendered the side-view harness after adding parent leg skinning (/tmp/shot/rig.png). Father walks/sits correctly; mother's sit/eat/idle good but her walk frames deform the long skirt into a large flare (must fix); father's strike/windup needs tuning. `_rigtest.html` still in repo root; all animation changes uncommitted.
+
+## 9. Optional Next Step
+Fix `npc_mother` skirt deformation in `src/game/HeroRig.ts` (give her skirt mostly hip weight with a small leg share, or damp her thigh/knee gait amplitude, while keeping sit working), tune `clubStrike`, re-render with `cd /tmp/shot && timeout 250 node r.mjs` (user's dev server at [REDACTED IP]:5173 must be running), then delete `_rigtest.html`, run `npm run build`, and report to the user in Thai. This directly serves the latest request: "แล้วเพิ่มท่า animation ตอนพ่อตีหรืออะไรให้สมจริง แล้วตอนนี้ไม่เห็นมี animation พ่อแม่เดินเลย แล้วฉากพ่อแม่วิ่งออกจากบ้านก็ยังไม่ได้ ตอนอยู่ในบ้านกำลังกินข้าวกันก็ท่าทางดูแปลกๆ แล้วตอนพ่อสอนลูกก็ ท่าแปลกๆ"
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+> TOOL Bash: TZ=Asia/Bangkok date +%H:%M; grep -n "clubStrike(" -A28 src/game/HeroRig.ts; grep -n "  social(" -A70 src/game/HeroRig.ts; cat _rigtest.html; cat /tmp/shot/r.mjs
+  RESULT: 09:53
+874:  clubStrike(raise: number, swing: number) {
+875-    if (raise <= 0.001) return;
+876-    const right = this.limbs[0];
+877-    this.blend(this.chest, raise, lerp(-0.14, 0.34, swing), lerp(-0.4, 0.34, swing), 0);
+878-    this.blend(this.head, raise, 0, lerp(0.3, -0.2, swing), 0);
+879-    this.blend(right.arm, raise, lerp(-2.5, -0.55, swing), 0, 0.85, 'YXZ');
+880-    this.blend(right.elbow, raise, 0, lerp(1.25, 0.15, swing), 0, 'YXZ');
+881-    this.blend(right.wrist, raise, lerp(0.5, -0.2, swing), 0, 0);
+882-  }
+883-
+884-  reaction(state: string, t: number) {
+885-    const weight = Math …[truncated]
+
+> TOOL Bash: grep -n "attachWeapon" -B2 -A14 src/entities/NpcAnimator.ts; grep -n "attachWeapon(\|setPose(" -B3 -A3 src/game/StoryDirector.ts src/narrative/StoryDirector.ts 2>/dev/null; grep -n "windup\|strike\|raise\|swing" src/entities/NpcAnimator.ts
+  RESULT: 38-    this.character.load(preloaded).then(() => {
+39-      this.ready = true;
+40:      if (this.weapon) this.attachWeapon(this.weapon);
+41-    }).catch((e) => console.warn('NPC rig failed', model, e));
+42-  }
+43-
+44-  /** Grip a prop in the right hand once the rig exists (club for the father's sparring). */
+45:  attachWeapon(obj: THREE.Object3D): void {
+46-    this.weapon = obj;
+47-    if (!this.ready) return;
+48-    const wrist = this.root.getObjectByName('wrist.R');
+49-    if (!wrist) return;
+50-    const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+51-    const  …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new):
+    s = open(p).read()
+    assert s.count(old) == 1, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+h = 'src/game/HeroRig.ts'
+sub(h, "const skirt = this.model === 'npc_mother' ? 0.3 : 1;", "const skirt = this.model === 'npc_mother' ? 0.3 : this.model === 'npc_father' ? 0.8 : 1; // apron")
+sub(h, "// Mother's long skirt is one piece of cloth: smaller leg angles keep it from stretching.", "// Skirt and apron are one piece of cloth: smaller leg angles keep them from stretching.")
+sub(h, """    this.blend(right.wrist, raise, lerp(0.5, -0.2, swing), 0, 0);
+""", """    this.blend(right.wrist, raise, lerp(0.5, -0.2, swing), 0, 0);
+    // Free arm points at the target on the wind-up, then pulls back to drive the chop.
+    const left = this.limbs[1];
+    this.blend(left.arm, raise, lerp(-0.9, 0.35, swing), 0, -0.6);
+    this.blend(left.elbow, raise, 0, -lerp(0.25, 1.1, swing), 0, 'YXZ');
+    this.blend(left.wrist, raise, 0, 0, 0);
+    // Staggered stance: the front (left) foot steps in and takes the weight.
+    this.hips.position.y -= raise * lerp(0.012, 0.045, swing);
+    this.blend(left.thigh, raise, lerp(-0.22, -0.55, swing), 0, 0);
+    this.blend(left.knee, raise, lerp(0.22, 0.65, swing), 0, 0);
+    this.blend(left.ankle, raise, lerp(0, -0.1, swing), 0, 0);
+    this.blend(right.thigh, raise, lerp(0.12, 0.3, swing), 0, 0);
+    this.blend(right.knee, raise, lerp(0.3, 0.2, swing), 0, 0);
+    this.blend(right.ankle, raise, lerp(-0.42, -0.5, swing), 0, 0);
+""")
+t = '_rigtest.html'
+sub(t, "['windup', null, 24], ['strike', null, 8], ['idle', null, 40]", "['windup', null, 24], ['strike', null, 2], ['strike', null, 5], ['strike', null, 10], ['idle', null, 40]")
+sub(t, "model === 'npc_mother' && (kind === 'windup' || kind === 'strike')", "model === 'npc_mother' && (kind === 'windup' || kind === 'strike')")
+sub(t, "const n = new NpcAnimator(model, gltf.scene.clone(true)); scene.add(n.root);", "const n = new NpcAnimator(model, gltf.scene.clone(true)); scene.add(n.root);\n    if (model === 'npc_father' && (kind === 'windup' || kind === 'strike')) n.attachWeapon((await loader.loadAsync('/public/models/wpn_0_club.glb')).scene);")
+EOF
+ls public/models | grep -i club; npm run build 2>&1 | grep -E "error|built in"; cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: wpn_0_club.glb
+wpn_1_frost_club.glb
+✓ built in 499ms
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html && npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 489ms
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+09:54
+
+=== CLAUDE [2026-12-17 02:54:40 UTC] ===
+แก้ animation พ่อแม่แล้ว `npm run build` ผ่าน ตอนนี้**ยังไม่ได้ commit/push**
+
+- **เดิน/วิ่ง:** ขาพ่อแม่ขยับแล้ว (เดิมตัวท่อนล่างไม่ผูกกับกระดูกขา เลยดูลอย) และความเร็วก้าวตามระยะที่เคลื่อนที่จริง
+- **ยืน:** เอาท่ามือสองข้างแบบ "67" ออก เหลือพูดด้วยมือข้างเดียว มีหายใจและหันมอง
+- **กินข้าว:** นั่งเก้าอี้จริง มีท่าตักกิน และเพิ่มเก้าอี้ให้แม่
+- **พ่อสอนลูก:** ง้างกระบองเหนือหัว ก้าวเท้า แล้วฟาดลง มืออีกข้างช่วยทรงตัว
+- **ตัวเอกใน cutscene:** แก้ให้ก้าวตรงกับความเร็ว ไม่ไถลหรือย่ำอยู่กับที่
+- **กระโปรงแม่:** ลดการเหวี่ยงขาลง ไม่ให้กระโปรงบานฉีกตอนเดิน
+
+ผมเช็กท่าจากภาพ render ตัวละครเดี่ยวๆ เท่านั้น **ยังไม่ได้ดูใน cutscene จริง** เพราะเครื่องนี้ไม่มี GPU ฉากวิ่งออกจากบ้านจึงยังไม่ได้ยืนยันว่าจังหวะและตำแหน่งถูก
+
+**ช่วยเล่นช่วงแรกดูหน่อย** โดย refresh หน้า dev แล้วดูฉากกินข้าว วิ่งออกจากบ้าน และฝึกกับพ่อ ถ้าโอเคแล้วบอก "push" ผมจะ commit, push และทำ zip ใหม่ให้อัพ itch.io ตอนนี้ 09:54 ส่งได้ถึง 15:00
+
+=== USER [2026-12-17 02:57:57 UTC] ===
+เริ่มดีและ แต่
+1. พ่อถือไม้กระบองมันแปลกๆ เหมือนไม้มันอยู่ผิดที่
+2. ตอนฉากกินข้าวพ่อ ยังถือไม้กระบองอยู่
+3. ตอนเดิน พ่อกับแม่หัวโยกๆ แล้วก็หลุดลงดินเป็นจังหวะ
+4. ท่าเดินพ่อแม่ยังไม่มี ขาแขน ยังไม่ขยับแบบดูดีๆ
+5. แล้วตอนมังกรบินมาฉากแรก มังกรท่าทางการบิน กระพือปีกยังแปลกๆ แก้ให้หน่อย
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && cat entities/NpcAnimator.ts; grep -n "" game/CharacterAnimator.ts | sed -n '1,400p' | grep -n -i "update\|rig\.\|walk\|run\|damp\|social\|sit(\|clubStrike\|layer\|class " ; grep -n "  update(" -A170 game/HeroRig.ts | head -250; grep -rn -i "dragon\|wing\|flap" --include=*.ts . | grep -v "^./data" | head -80
+  RESULT: <persisted-output>
+Output too large (30KB). Full output saved to: /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32/tool-results/b1474tjiz.txt
+
+Preview (first 2KB):
+import * as THREE from 'three';
+import { CharacterAnimator } from '../game/CharacterAnimator';
+import type { AnimPose } from './ProceduralAnimator';
+
+type Npc = 'npc_father' | 'npc_mother';
+
+/**
+ * Story NPCs (parents) on our shared CharacterAnimator + HeroRig: breathing idle, gaze and turn
+ * toward the hero, talk/wave gestures, father's sparring st …[truncated]
+
+> TOOL Bash: sed -n 60,215p entities/NpcAnimator.ts; grep -n "rig\.\|load(\|update(\|walk\|run\|damp" game/CharacterAnimator.ts
+  RESULT: setPose(pose: AnimPose, duration = 0.4): void {
+    this.windup = pose === 'windup' ? Math.max(0.2, duration) : 0;
+    this.strikeTime = pose === 'lunge' || pose.startsWith('attack') ? 0.75 : 0; // chop, then follow-through
+    if (pose === 'windup') {
+      this.stance = 'sparring';
+      this.character.play('sparring');
+    } else if (pose === 'lunge' || pose.startsWith('attack')) {
+      this.oneShot = 0.75;
+      this.stance = 'sparring';
+      this.character.play('sparring');
+    } else if (pose === 'stagger') {
+      this.oneShot = Math.max(0.32, duration);
+      this.character.play('hit …[truncated]
+
+> TOOL Bash: grep -n "^  [a-zA-Z].*(.*).*{$\|private [a-z].*(.*).*{$\|proportions\|npc_" game/HeroRig.ts | head -60; sed -n "/^  update(/,/^  social(/p" game/HeroRig.ts
+  RESULT: <persisted-output>
+Output too large (30.1KB). Full output saved to: /home/ubuntu/.claude/projects/-home-ubuntu-dev-server-ultron-workspace-hackathon-ai-game-making/6ba5486f-212d-42b8-bff3-2bbf55dc5d32/tool-results/bvo7y32am.txt
+
+Preview (first 2KB):
+12:export type Human = 'hero_boy' | 'npc_father' | 'npc_mother';
+15:const proportions = {
+17:  npc_father: { neck: 0.84, upper: [0.15,0.765,-0.04], elbow: [0.27,0.66,-0.04], hand: [0.38,0.61,0.01] },
+18:  npc_mother: { neck: 0.81, upper: [0.107,0.75,0], elbow: [0.207,0.606,0.01], hand: [0.293,0.545,0.047] },
+28:  private limb(side: number) {
+29:    …[truncated]
+
+> TOOL Bash: grep -rn -i "wing\|flap" --include=*.ts . | grep -v "^./data\|swing\|Swing" | head -50; grep -rn "DRAGON\|dragon_\|'dragon\|boss_dragon" --include=*.ts narrative/*.ts | head -30; grep -n "fatherAnim\|stage ===\|StoryStage\b" narrative/StoryDirector.ts | head -70
+  RESULT: main.ts:499:      wisps.setObjective(worldBuilder.wingPedestalPos);
+main.ts:507:    // Interact [E] with Shrine of the First Dawn / Winged Cliff Pedestal after defeating Boss 2
+main.ts:508:    if (bossMantis.defeated && !player.unlockedFlight && player.position.distanceTo(worldBuilder.wingPedestalPos) < 9.0) {
+main.ts:509:      story.triggerWingAwakeningCutscene();
+main.ts:526:        title: 'SOLAR-ASCENDED WINGS',
+main.ts:635:    player.unlockedFlight = zoneId >= 3; // Seraphic Wings already unlocked for Zone 3 Phoenix aerial duel (F7)!
+main.ts:809:        // Auto-trigger Wing Awakening when  …[truncated]
+
+> TOOL Bash: sed -n 160,300p entities/BossRig.ts; sed -n 300,330p narrative/StoryDirector.ts; sed -n 2258,2325p narrative/StoryDirector.ts; sed -n 52,75p narrative/StoryDirector.ts; sed -n 250,262p narrative/StoryDirector.ts
+  RESULT: skin.quaternion.copy(source.quaternion);
+    skin.scale.copy(source.scale);
+    skin.castShadow = source.castShadow;
+    skin.receiveShadow = source.receiveShadow;
+    skin.frustumCulled = false;
+    const parent = source.parent!;
+    parent.add(skin);
+    parent.remove(source);
+    skin.add(root);
+    skin.updateMatrixWorld(true);
+    skin.bind(new THREE.Skeleton(this.bones));
+  }
+
+  /**
+   * Scripted flight (story flyovers). `phase` is the wingbeat angle (sin > 0 = downstroke),
+   * `amp` 0 (glide, wings spread) to 1 (full beat). Head and tail follow with a lag and lean into `turn`.
+   */
+   …[truncated]
+
+> TOOL Bash: sed -n 25,190p game/HeroRig.ts; sed -n 189,260p game/HeroRig.ts; sed -n 333,472p game/HeroRig.ts
+  RESULT: private chest = this.joint('chest', this.hips, 0, 0.56, 0);
+  private head: T.Bone;
+  private limbs: ReturnType<HeroRig['limb']>[];
+  private limb(side: number) {
+    const { upper: a, elbow: b, hand: c } = proportions[this.model];
+    const arm = this.joint('arm', this.chest, side * a[0], a[1], a[2]);
+    const elbow = this.joint('elbow', arm, side * b[0], b[1], b[2]);
+    const wrist = this.joint('wrist', elbow, side * c[0], c[1], c[2]);
+    const thigh = this.joint('thigh', this.hips, side * 0.055, 0.47, -0.01);
+    const knee = this.joint('knee', thigh, side * 0.08, 0.265, -0.01);
+    cons …[truncated]
+
+> TOOL Bash: sed -n 254,330p entities/BossRig.ts; sed -n 1,75p entities/BossRig.ts
+  RESULT: * Dragon vertex-skinning layer on top of the 4-bone BossRig: travelling wing wave with
+ * shoulder->wingtip phase lag (power downstroke, folded upstroke), S-wave spine undulation
+ * whipping the tail and swaying the neck into turns, plus flickering magma fissures that
+ * widen and blaze during windups/roars. Coordinates are raw GLB space (facing +Z, ~1 unit).
+ */
+function injectDragonShader(mat: THREE.Material): NonNullable<BossRig['dragon']> {
+  const u = { uFlap: { value: 0 }, uAmp: { value: 0 }, uTime: { value: 0 }, uRage: { value: 0 }, uTurn: { value: 0 },
+    uDeathAgony: { value: 0 }, uJ …[truncated]
+
+> TOOL Bash: grep -n "poseParents" -A55 narrative/StoryDirector.ts | sed -n '/private poseParents\|poseParents(.*{$/,+55p'; sed -n 1398,1415p narrative/StoryDirector.ts; grep -n "PARENT_PATHS" -A35 narrative/PrologueTimelines.ts; sed -n 186,215p game/CharacterAnimator.ts; sed -n 258,300p game/CharacterAnimator.ts
+  RESULT: 2225:  private poseParents(t: number): void {
+2226-    const o = this.house.origin;
+2227-    for (const who of ['mother', 'father'] as const) {
+2228-      const npc = who === 'mother' ? this.motherAnim : this.fatherAnim;
+2229-      if (!npc) continue;
+2230-      const keys = PARENT_PATHS[who];
+2231-      let i = 0;
+2232-      while (i < keys.length - 2 && keys[i + 1].t <= t) i++;
+2233-      const a = keys[i];
+2234-      const b = keys[i + 1];
+2235-      const k = THREE.MathUtils.smoothstep(t, a.t, b.t);
+2236-      const x = o.x + THREE.MathUtils.lerp(a.x, b.x, k);
+2237-      const z = o.z + TH …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new):
+    s = open(p).read()
+    assert s.count(old) == 1, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+h = 'game/HeroRig.ts'
+# restore the hero gait: parents now have their own walk cycle
+sub(h, """      // Skirt and apron are one piece of cloth: smaller leg angles keep them from stretching.
+      const skirt = this.model === 'npc_mother' ? 0.3 : this.model === 'npc_father' ? 0.8 : 1; // apron
+      this.pose(thigh, lerp(angle * skirt, airThigh, this.air), 0, roll * skirt, 'ZXY');""", "      this.pose(thigh, lerp(angle, airThigh, this.air), 0, roll, 'ZXY');")
+sub(h, "this.pose(knee, lerp((2 * bend + fold * 0.75) * skirt, airKnee, this.air));", "this.pose(knee, lerp(2 * bend + fold * 0.75, airKnee, this.air));")
+sub(h, "this.pose(ankle, lerp(slope + (-angle - 2 * bend) * skirt + lift * 0.32 - fold * 0.35,", "this.pose(ankle, lerp(slope - angle - 2 * bend + lift * 0.32 - fold * 0.35,")
+sub(h, "  social(state: string, t: number, gaze: number) {", """  stroll(speed: number, dt: number) {
+    const mom = this.model === 'npc_mother';
+    const run = smoothstep(speed, 2.6, 5);
+    // One full cycle (two steps) covers this much ground.
+    this.cycle = (this.cycle + speed * Math.max(0, dt) / lerp(1.5, 2.9, run)) % 1;
+    // The long skirt takes a shorter stride so the cloth does not stretch.
+    const reach = lerp(0.46, 0.72, run) * (mom ? 0.6 : 1);
+    let height = 0;
+    for (const leg of this.limbs) {
+      const p = tau * this.cycle + (leg.side > 0 ? Math.PI : 0);
+      const thigh = -reach * Math.sin(p) - run * 0.12;
+      // The knee folds only while the foot swings forward.
+      const knee = 0.06 + Math.max(0, Math.cos(p)) * lerp(0.85, 1.45, run) * (mom ? 0.55 : 1) + run * 0.2;
+      this.pose(leg.thigh, thigh);
+      this.pose(leg.knee, knee);
+      this.pose(leg.ankle, -thigh - knee);
+      height = Math.max(height, 0.205 * (Math.cos(thigh) + Math.cos(thigh + knee)));
+    }
+    // Hips follow the longer (supporting) leg, so that foot always rests on the ground.
+    this.hipComp = 0;
+    this.hips.position.set(0, 0.06 + height, -0.01);
+    const swing = Math.sin(tau * this.cycle);
+    this.pose(this.hips, 0, -0.07 * swing, 0);
+    this.pose(this.chest, lerp(0.05, 0.22, run), 0.15 * swing, 0);
+    this.pose(this.head, -lerp(0.04, 0.16, run), -0.08 * swing, 0);
+    const rest = mom ? 0.37 : 0.74;
+    for (const { side, arm, elbow, wrist } of this.limbs) {
+      // Arms swing opposite to the leg on the same side.
+      const s = Math.sin(tau * this.cycle + (side > 0 ? Math.PI : 0));
+      this.pose(arm, s * lerp(0.55, 0.9, run), 0, -side * rest);
+      this.pose(elbow, 0.12, -side * (lerp(0.3, 1.15, run) + 0.3 * Math.max(0, -s)), 0, 'YXZ');
+      this.pose(wrist, 0);
+    }
+  }
+
+  social(state: string, t: number, gaze: number) {""")
+c = 'game/CharacterAnimator.ts'
+sub(c, "this.rig.update(speed, 0, true, dt);\n      else this.rig.social", "this.rig.stroll(speed, dt);\n      else this.rig.social")
+n = 'entities/NpcAnimator.ts'
+sub(n, "  private readonly lastPos = new THREE.Vector3();", "  private readonly lastPos = new THREE.Vector3();\n  private gait = 0;")
+sub(n, "    if (speed > 0.25) this.character.update(dt, speed, 0, true);", """    // Smoothed so uneven scripted steps do not flicker between walking and standing.
+    this.gait = moved < 1.5 ? THREE.MathUtils.damp(this.gait, speed, 12, dt) : 0;
+    if (this.gait > 0.3) this.character.update(dt, this.gait, 0, true);""")
+s = 'narrative/StoryDirector.ts'
+sub(s, """    if (this.villageCastGroup.visible) {
+      if (this.stage === 'PROLOGUE_DRAGON_CS') {""", """    if (this.villageCastGroup.visible) {
+      // Father only carries the club for yard training, never indoors at supper.
+      this.fatherAnim?.setWeaponVisible(this.stage === 'PROLOGUE_YARD_TALK' || this.stage.startsWith('PROLOGUE_TRAIN'));
+      if (this.stage === 'PROLOGUE_DRAGON_CS') {""")
+b = 'entities/BossRig.ts'
+sub(b, """    const beat = Math.sin(phase);
+ 
+  RESULT: Exit code 1
+✓ built in 519ms
+115:  private constructor(layout: { joints: Joint[]; weigh: Weigh }, source: THREE.Mesh, key: string) {
+116-    this.joints = layout.joints;
+117-    const root = new THREE.Bone();
+118-    this.bones.push(root);
+119-    for (const j of layout.joints) {
+src/entities/BossRig.ts:112:    return new BossRig(layout, mesh, key);
+Failed to load resource: the server responded with a status of 404 (Not Found)
+ERR layout.joints is not iterable
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 200000ms exceeded.
+    at /tmp/sh …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making && sed -n 98,114p src/entities/BossRig.ts
+  RESULT: mouthWorld(out: THREE.Vector3): boolean {
+    if (!this.mouthRel || this.mouthBone < 0) return false;
+    const bone = this.bones[this.mouthBone];
+    bone.updateWorldMatrix(true, false);
+    out.copy(this.mouthRel);
+    bone.localToWorld(out);
+    return Number.isFinite(out.x + out.y + out.z);
+  }
+
+  static attach(key: string, model: THREE.Object3D): BossRig | null {
+    const layout = layouts[key];
+    let mesh: THREE.Mesh | null = null;
+    model.traverse((o) => { if (!mesh && o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)) mesh = o; });
+    if (!layout || !mesh) return null;
+ …[truncated]
+
+> TOOL Bash: sed -i "s/const rig = new BossRig('boss_ignis_rex', m);/const rig = BossRig.attach('boss_ignis_rex', m);/" _rigtest.html && cd /tmp/shot && timeout 250 node r.mjs
+  RESULT: Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: 
+
+> TOOL Bash: cp _rigtest.html /tmp/shot/rigtest.bak && cat > _rigtest.html <<'EOF'
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+const loader = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('/node_modules/three/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d);
+const verts = async (n) => { const g = (await loader.loadAsync('/public/models/' + n + '.glb')).scene; g.updateMatrixWorld(true); const out = []; g.traverse((o) => { if (o.isMesh) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); } }); return out; };
+const c = await verts('wpn_0_club'); const box = new THREE.Box3().setFromPoints(c); const s = box.getSize(new THREE.Vector3());
+let msg = 'club min ' + box.min.toArray().map((v) => v.toFixed(3)) + ' max ' + box.max.toArray().map((v) => v.toFixed(3));
+const ax = ['x','y','z'].sort((a, b) => s[b] - s[a])[0];
+for (let k = 0; k < 8; k++) { const sl = c.filter((v) => { const t = (v[ax] - box.min[ax]) / s[ax]; return t >= k / 8 && t < (k + 1) / 8; }); const b = new THREE.Box3().setFromPoints(sl); msg += `\n${ax}${k} c=${b.getCenter(new THREE.Vector3()).toArray().map((v) => v.toFixed(3))} size=${b.getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(3))}`; }
+const f = await verts('npc_father'); const h = f.filter((v) => v.x < -0.405); const m = h.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(h.length); const hb = new THREE.Box3().setFromPoints(h);
+msg += `\nfather box ${new THREE.Box3().setFromPoints(f).getSize(new THREE.Vector3()).toArray()}\nhand n=${h.length} c=${m.toArray().map((v) => v.toFixed(3))} min=${hb.min.toArray().map((v) => v.toFixed(3))} max=${hb.max.toArray().map((v) => v.toFixed(3))}`;
+console.error(msg); window.done = true;
+</script>
+EOF
+sed -i 's/slice(0, 200)/slice(0, 2000)/' /tmp/shot/r.mjs; cd /tmp/shot && timeout 250 node r.mjs
+  RESULT: Failed to load resource: the server responded with a status of 404 (Not Found)
+club min -0.154,0.000,-0.163 max 0.154,1.000,0.163
+y0 c=-0.004,0.062,0.007 size=0.210,0.125,0.193
+y1 c=-0.003,0.187,-0.001 size=0.207,0.124,0.195
+y2 c=0.002,0.312,-0.005 size=0.199,0.124,0.195
+y3 c=0.001,0.438,0.002 size=0.203,0.124,0.199
+y4 c=0.003,0.562,-0.000 size=0.218,0.124,0.214
+y5 c=-0.003,0.688,0.003 size=0.259,0.124,0.264
+y6 c=0.000,0.813,-0.001 size=0.308,0.124,0.291
+y7 c=-0.001,0.937,0.000 size=0.306,0.124,0.325
+father box 0.907379150390625,0.999755859375,0.2529297173023224
+hand n=236 c=-0.425,0.588,0.041 …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new):
+    s = open(p).read()
+    assert s.count(old) == 1, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+n = 'src/entities/NpcAnimator.ts'
+sub(n, """    grip.position.set(-0.044, 0, 0.014);
+    grip.rotation.set(-0.68, 0.28, -0.22);
+""", """    grip.position.set(-0.042, -0.018, 0.03); // middle of the right palm, from the wrist
+    // Aim the club forward and a little down in the idle pose; the arm swings carry it from there.
+    this.root.updateWorldMatrix(true, true);
+    const held = this.root.getWorldQuaternion(new THREE.Quaternion()).invert()
+      .multiply(wrist.getWorldQuaternion(new THREE.Quaternion()));
+    const aim = new THREE.Vector3(-0.12, -0.3, 1).normalize().applyQuaternion(held.invert());
+    grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim);
+""")
+sub(n, "obj.position.set(0, -0.42 * 0.17, 0);", "obj.position.set(0, -0.42 * 0.13, 0); // fist closes just above the butt of the handle")
+sub('src/entities/BossRig.ts', "side * (0.12 + 0.55 * beat * amp", "side * (0.12 + 0.7 * beat * amp")
+EOF
+python3 -I - <<'EOF'
+s = open('/tmp/shot/rigtest.bak').read()
+# club strike frames in place of the walk/run rows already verified
+a = s.index("for (const [model, speed, label]"); b = s.index("{\n  const gltf = await loader.loadAsync('/public/models/npc_father.glb');")
+s = s[:a] + """{
+  const gltf = await loader.loadAsync('/public/models/npc_father.glb');
+  for (const [frames, label] of [[-1, 'windup'], [3, 'chop'], [10, 'follow']]) for (const p of [[3, 1.2, 0.6], [0.5, 1.2, 3]]) {
+    const s = scenes(); const n = new NpcAnimator('npc_father', gltf.scene.clone(true)); s.add(n.root);
+    n.attachWeapon(await club()); await new Promise((res) => setTimeout(res, 800));
+    n.setPose('windup', 0.72); for (let i = 0; i < 24; i++) n.update(1 / 30);
+    if (frames > 0) { n.setPose('lunge', 0.35); for (let i = 0; i < frames; i++) n.update(1 / 30); }
+    views.push({ s, pos: p, at: [0, 0.9, 0], label });
+  }
+}
+""" + s[b:]
+open('_rigtest.html', 'w').write(s)
+EOF
+npm run build 2>&1 | grep -E "error|built in"; cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 495ms
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html /tmp/shot/rigtest.bak && npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 487ms
+ M src/entities/BossRig.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+10:03
+
+=== CLAUDE [2026-12-17 03:03:36 UTC] ===
+แก้ครบ 5 ข้อแล้ว build ผ่าน กำลังสรุปให้
+
+- **ไม้กระบอง:** ย้ายมาอยู่กลางฝ่ามือขวา ถือชี้ไปข้างหน้า แล้วเหวี่ยงตามแขนตอนง้างและฟาด
+- **ฉากกินข้าว:** ซ่อนกระบองแล้ว พ่อถือเฉพาะตอนฝึกในลานบ้าน
+- **หัวโยกและจมดิน:** ทำท่าเดินของพ่อแม่ใหม่แยกจากตัวเอก ความสูงสะโพกคำนวณจากขาที่รับน้ำหนัก เท้าจึงอยู่บนพื้น และเกลี่ยความเร็วไม่ให้สลับเดินกับยืนรัวๆ
+- **ขาแขนตอนเดิน/วิ่ง:** ขาก้าว เข่างอตอนยกเท้า แขนแกว่งสลับกับขา ตอนวิ่งก้าวยาวและโน้มตัว ส่วนแม่ก้าวสั้นกว่าเพราะกระโปรงยาว
+- **มังกร:** ของเดิมปีกยกขึ้นผิดจังหวะกับตัวที่ลอยขึ้น และปลายปีกบิดเป็นยาง ตอนนี้แก้จังหวะแล้ว กระพือช้าลง ลงแรงกว่าตอนยกขึ้น และลดการบิดที่ปลายปีก
+
+ผมเช็กจากภาพ render นิ่งของตัวละครเดี่ยวๆ ยังไม่ได้ดูการเคลื่อนไหวจริงใน cutscene โดยเฉพาะ**จังหวะกระพือปีก** ช่วย refresh แล้วเล่นช่วงแรกดูอีกรอบครับ ถ้าโอเคบอก "push" ได้เลย ผมจะ commit, push และทำ zip สำหรับอัพ itch.io (ตอนนี้ 10:03)
+
+=== USER [2026-12-17 03:03:52 UTC] ===
+เพิ่มให้ 
+1. มี ui สอนบิน เดิน หรืออะไร ดูในรูปแบบกล่องด้านขวา 
+2. ตอนนี้โหมด difficulty มีอะไรบ้าง
+
+[Attached files — open these workspace paths to read their contents]
+{"name":"image.png","path":"/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/uploads/aa5588b7dfc20ed2/image.png","bytes":2157972}
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Bash: grep -rn -i "difficulty\|hardmode\|'story'\|'easy'\|'hard'\|assist" src --include=*.ts | grep -v "^src/data/.*credits" | head -40; grep -n -i "objective\|hint\|prompt\|tutorial\|class \|^  [a-zA-Z]*(.*).*{$" src/ui/Hud.ts | head -60; grep -rn "unlockedFlight\b" src/entities/Player*.ts src/main.ts | head; grep -n "Controls\|WASD\|Shift\|\[F\]\|Space" src/ui/Menus.ts | head -20
+  RESULT: src/main.ts:179:      player.difficulty = saveSystem.current.difficulty;
+src/main.ts:218:      player.difficulty = s.difficulty;
+src/main.ts:270:    onDifficultyChange: (d) => {
+src/main.ts:271:      saveSystem.save({ difficulty: d });
+src/main.ts:273:        player.difficulty = d;
+src/main.ts:337:  player.difficulty = saved.difficulty;
+src/ui/Menus.ts:5:import type { Difficulty } from '../combat/CombatConstants';
+src/ui/Menus.ts:16:  onDifficultyChange: (d: Difficulty) => void;
+src/ui/Menus.ts:24: * - Title Screen (CONTINUE / NEW GAME / Difficulty / Quality / [I] AI PIPELINE INFO)
+src/ui/Menu …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && sed -n 1,70p combat/CombatConstants.ts; sed -n 100,135p ui/Menus.ts; sed -n 100,135p ui/Hud.ts; sed -n 185,232p ui/Hud.ts; grep -n "hud\.\|new Hud\|function tick\|const loop\|requestAnimationFrame\|story\.update\|story\.stage\|menus\.\(is\|active\)\|paused\|isCinematic\|isBlocking\|unlockedSpells\|unlockedIce\|unlocked" main.ts | head -60; grep -n "unlocked\w*\b.*:\|unlocked\w* =\|isFlying\|flying\b" combat/PlayerController.ts | head -30; grep -n "Key[A-Z]\b\|'Key\|Digit\|consume\|Shift" combat/PlayerController.ts core/Input*.ts | head -50; ls ui core; grep -n "\.hints\|--eb-\|font-family" ui/*.css style.css 2>/dev/null | head; ls .
+  RESULT: export type Difficulty = 'EMBERBOUND' | 'STORY';
+
+export interface DifficultyConfig {
+  label: string;
+  baseMaxHp: number;
+  hpPerBoss: number;
+  baseFlasks: number;
+  flaskHealRatio: number;
+  maxStamina: number;
+  staminaRegen: number;
+  staminaDelay: number;
+  maxAether: number;
+  aetherPassiveRegen: number;
+  aetherPerHit: number;
+  aetherPerParry: number;
+  aetherPerPostureBreak: number;
+  parryWindowSec: number;
+  bossDamageMult: number;
+}
+
+export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
+  EMBERBOUND: {
+    label: 'EMBERBOUND',
+    baseMaxHp: 150,
+    hpPerBoss:  …[truncated]
+
+> TOOL Bash: sed -n 425,455p main.ts; sed -n 750,862p main.ts; grep -n "isPaused\|inspectMode" main.ts | head; sed -n 1,30p ui/hud.css; sed -n 60,100p ui/hud.css; sed -n 1114,1124p combat/PlayerController.ts; sed -n 180,200p core/InputManager.ts; grep -n "onDifficultyChange\|difficulty\|DIFFICULTY" ui/Menus.ts
+  RESULT: player.setWeaponVisible(true);
+  };
+  story.onSaveProgress = () => {
+    const defeated: string[] = [];
+    if (bossFrostfang.defeated) defeated.push('boss_frostfang');
+    if (bossMantis.defeated) defeated.push('boss_mantis');
+    if (bossPhoenix.defeated) defeated.push('boss_phoenix');
+    if (bossIgnisRex.climaxTriggered) defeated.push('boss_ignis_rex');
+    saveSystem.save({
+      act: story.stage === 'FREE_ROAM' || story.stage === 'ENDING_ORBIT' ? 5 : 1,
+      shrineZone: atmosphere.currentZoneId,
+      defeatedBosses: defeated,
+      weaponTier: player.weaponTier,
+      level: progressio …[truncated]
+
+> TOOL Bash: grep -rn "PEACEFUL_BLOCKED\b.*=" -A3 combat; grep -n "peaceful\s*=" -r . ; grep -n "const hud\b\|hudBridge\.\w*(" main.ts
+  RESULT: combat/PlayerController.ts:29:const PEACEFUL_BLOCKED = ['attack', 'dodge', 'parry', 'jump', 'spell1', 'spell2', 'spell3', 'flight', 'lockOn', 'flask'] as const;
+combat/PlayerController.ts-30-import type { CombatTarget, StoryPlayer } from '../game/PlayerLike';
+combat/PlayerController.ts-31-
+combat/PlayerController.ts-32-const _fwd = new THREE.Vector3();
+238:      hudBridge.setPaused(false);
+245:      hudBridge.setPaused(true);
+250:      hudBridge.setPaused(false);
+385:  const hud = new Hud(canvas, () => inventoryUI.toggle());
+388:    hudBridge.setPaused(open);
+415:    hudBridge.setVisible(v);
+5 …[truncated]
+
+> TOOL Bash: cat > ui/Tutorial.ts <<'EOF'
+/**
+ * Contextual "how to play" card on the right side of the HUD. One tip at a time, each shown once per
+ * run: it appears when the move becomes available and leaves after the player tries it (or times out).
+ * It lives inside #hud, so it hides together with the HUD during cutscenes, menus and inventory.
+ */
+export interface TutorialState {
+  stage: string;
+  x: number;
+  z: number;
+  hpRatio: number;
+  flying: boolean;
+  ice: boolean;
+  cleave: boolean;
+  phoenix: boolean;
+  flight: boolean;
+  timeReverse: boolean;
+}
+
+interface Tip {
+  id: string;
+  keys: string[];
+  title: string;
+  lines: string[];
+  when: (s: TutorialState) => boolean;
+  /** Key codes (or mouse buttons) that count as having tried it. Empty: walking a few metres. */
+  tried: string[];
+  /** Training lessons stay up for as long as the lesson lasts. */
+  sticky?: boolean;
+}
+
+const EXPLORE = ['PROLOGUE_YARD_TALK', 'JOURNEY', 'FREE_ROAM'];
+const roam = (s: TutorialState) => s.stage === 'JOURNEY' || s.stage === 'FREE_ROAM';
+
+// Order is priority: lessons first, then newly unlocked powers, then the basics.
+const TIPS: Tip[] = [
+  { id: 'combo', keys: ['LMB ×3'], title: 'ATTACK', lines: ['Click three times for a combo.', 'Hit the training dummy.'],
+    when: (s) => s.stage === 'PROLOGUE_TRAIN_COMBO', tried: [], sticky: true },
+  { id: 'dodge', keys: ['SHIFT'], title: 'DODGE', lines: ['Tap SHIFT when the red swing comes.', 'Move with WASD to pick a side.'],
+    when: (s) => s.stage === 'PROLOGUE_TRAIN_DODGE', tried: [], sticky: true },
+  { id: 'parry', keys: ['RMB', 'K'], title: 'PARRY', lines: ['Block just as the gold swing lands.'],
+    when: (s) => s.stage === 'PROLOGUE_TRAIN_PARRY', tried: [], sticky: true },
+  { id: 'flask', keys: ['Q'], title: 'HEAL', lines: ['Health is low. Drink a flask.'],
+    when: (s) => s.hpRatio < 0.5 && roam(s), tried: ['KeyQ'] },
+  { id: 'air', keys: ['SPACE', 'C', 'SHIFT'], title: 'FLIGHT', lines: ['SPACE up · C down', 'SHIFT for an aerial dash.', 'Press F again to land.'],
+    when: (s) => s.flying, tried: ['ShiftLeft', 'ShiftRight', 'KeyC'] },
+  { id: 'wings', keys: ['F'], title: 'FLY', lines: ['Spread the Seraphic Wings.'],
+    when: (s) => s.flight && roam(s), tried: ['KeyF'] },
+  { id: 'ice', keys: ['1'], title: 'GLACIAL', lines: ['Cast ice. It costs Aether.'],
+    when: (s) => s.ice && roam(s), tried: ['Digit1'] },
+  { id: 'cleave', keys: ['2', 'DRAG'], title: 'DIMENSION CLEAVE', lines: ['Hold 2 and drag up to 3 cuts.', 'Release to slice.'],
+    when: (s) => s.cleave && roam(s), tried: ['Digit2'] },
+  { id: 'phoenix', keys: ['3'], title: 'PHOENIX', lines: ['Unleash the phoenix flame.'],
+    when: (s) => s.phoenix && roam(s), tried: ['Digit3'] },
+  { id: 'time', keys: ['T'], title: 'TIME REVERSE', lines: ['Hold T to rewind the last seconds.'],
+    when: (s) => s.timeReverse && roam(s), tried: ['KeyT', 'Digit4'] },
+  { id: 'move', keys: ['WASD'], title: 'MOVE', lines: ['Hold SHIFT to sprint.', 'The camera follows the mouse.'],
+    when: (s) => EXPLORE.includes(s.stage) || s.stage === 'PROLOGUE_HOUSE_FREE', tried: [] },
+  { id: 'jump', keys: ['SPACE', 'SHIFT'], title: 'JUMP & DODGE', lines: ['SPACE to jump.', 'Tap SHIFT to dodge.'],
+    when: (s) => EXPLORE.includes(s.stage), tried: ['Space'] },
+  { id: 'lock', keys: ['TAB', 'I', 'E'], title: 'LOCK ON · BAG', lines: ['TAB locks on to an enemy.', 'I opens the bag, E interacts.'],
+    when: roam, tried: ['Tab', 'KeyI'] },
+];
+
+const CSS = `
+#hud .tutorial { right: var(--right); top: 52%; width: 300px; transform-origin: top right; padding: 14px 18px 14px;
+  background: #14100ce0; border: 1px solid var(--gold); border-radius: 12px; box-shadow: 0 4px 14px #0008;
+  opacity: 0; translate: 16px 0; transition: opacity .3s, translate .3s }
+#hud .tutorial.shown { opacity: 1; translate: 0 0 }
+#hud .tutorial kbd { display: inline-block; min-width: 38px; margin-right: 6px; padding: 6px 10px; text-align: center;
+  font: 600 15px/1 system-ui, sans-serif; color: #fff
+  RESULT: );
+
+    engine.updateSunFollow(player.position);
+
+    // Populate medieval Minimap Compass markers (enemies, bosses, next shrine/arena objective)
+    mapPoints.length = 0;
+    const objZone = ZONES[Math.min(ZONES.length - 1, atmosphere.currentZoneId + (atmosphere.currentZoneId === 0 ? 1 : 0))];
+    const objTarget = objZone.arenaCenter ?? objZone.shrinePos;
+    mapPoints.push({ kind: 'objective', x: objTarget.x, z: objTarget.z });
+    for (let i = 0; i < enemyMgr.enemies.length; i++) {
+      const e = enemyMgr.enemies[i];
+      if (e.alive && e.animator.root.visible) mapPoints.push({ kind: 'en …[truncated]
+
+=== CLAUDE [2026-12-17 03:04:39 UTC] ===
+กำลังเช็กว่ากล่องสอนเล่นแสดงถูกตำแหน่งครับ
+
+> TOOL Bash: cat > _tut.html <<'EOF'
+<body style="margin:0;background:#566b45"><div id="hud"></div><script type="module">
+import '/src/ui/hud.css';
+import { Tutorial } from '/src/ui/Tutorial.ts';
+const t = new Tutorial(document.getElementById('hud'));
+const s = { stage: 'PROLOGUE_YARD_TALK', x: 0, z: 0, hpRatio: 1, flying: false };
+t.update(2, s); t.update(0.1, s); setTimeout(() => window.done = true, 800);
+</script>
+EOF
+cat > /tmp/shot/t.mjs <<'EOF'
+import { chromium } from 'playwright-core';
+import { readdirSync } from 'node:fs';
+const root = process.env.HOME + '/.cache/ms-playwright/chromium-1259/';
+const b = await chromium.launch({ executablePath: root + readdirSync(root).find((d) => d.startsWith('chrome-')) + '/chrome' });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://[REDACTED IP]:5173/_tut.html');
+await p.waitForFunction('window.done', null, { timeout: 30000 });
+await p.screenshot({ path: '/tmp/shot/tut.png' });
+await b.close();
+EOF
+cd /tmp/shot && timeout 60 node t.mjs; rm /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/_tut.html; cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making; git status --short
+
+> TOOL Read: /tmp/shot/tut.png
+  RESULT: M src/entities/BossRig.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+?? src/ui/Tutorial.ts
+  RESULT: 
+
+=== CLAUDE [2026-12-17 03:04:48 UTC] ===
+เพิ่มกล่องสอนเล่นด้านขวาตามแบบในรูปแล้ว build ผ่าน ยังไม่ได้ commit
+
+**1. กล่องสอนเล่น** จะขึ้นทีละเรื่องเมื่อใช้ท่านั้นได้ และหายไปหลังผู้เล่นลองกดหรือครบเวลา:
+- เดิน/วิ่ง, กระโดด/หลบ, ล็อกเป้า/กระเป๋า
+- ตอนฝึกกับพ่อ: โจมตี 3 ฮิต, หลบ, parry
+- ปีก (F) และวิธีบินขึ้นลง
+- พลังน้ำแข็ง, Cleave, Phoenix, ย้อนเวลา เมื่อปลดล็อก
+- ใช้ flask (Q) เมื่อเลือดต่ำกว่าครึ่ง
+
+ข้อความในกล่องเป็นภาษาอังกฤษเหมือน UI อื่นในเกม ผมดูแค่หน้าตากล่องแยกต่างหาก ยังไม่ได้เล่นจริงเพื่อเช็กว่าขึ้นถูกจังหวะทุกเรื่อง
+
+**2. Difficulty มี 2 โหมด** เลือกได้ที่หน้า title:
+
+| | EMBERBOUND (ค่าเริ่มต้น) | STORY (ง่ายกว่า) |
+|---|---|---|
+| ดาเมจจากบอส (ตัวคูณ) | 75% | 55% |
+| เลือดเริ่มต้น | 150 | 160 |
+| flask ฟื้นเลือด | 65% | 85% |
+| Stamina / ฟื้นต่อวินาที | 100 / 34 | 120 / 45 |
+| ช่วงเวลา parry | 0.18 วิ | 0.25 วิ |
+| Aether ฟื้นเอง / ต่อฮิต | 4 / 9 | 8 / 15 |
+
+สำหรับกรรมการที่มีเวลาเล่นน้อย แนะนำให้เลือก STORY ตอน demo ครับ
+
+ลองเล่นดู ถ้าโอเคบอก "push" ได้เลย ผมจะ commit, push และทำ zip สำหรับ itch.io (ส่งได้ถึง 15:00)
+
+=== USER [2026-12-17 03:05:47 UTC] ===
+ทำให้ EMBERBOUND ยากกว่าเดิม แบบ ยากๆ หน่อย
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && grep -n "cfg\.\|DIFFICULTY_TABLE\|bossDamageMult\|baseFlasks\|get maxFlasks\|get maxHp\|receiveAttack(" -n combat/PlayerController.ts; grep -rn "receiveAttack(\|takeDamage(\|difficulty" --include=*.ts . | grep -v "PlayerController\|SaveSystem\|Menus" | head -40; sed -n 925,1000p combat/PlayerController.ts
+  RESULT: 3:  DIFFICULTY_TABLE,
+323:    const cfg = DIFFICULTY_TABLE[this.difficulty];
+324:    this.maxHp = cfg.baseMaxHp + this.bossesDefeated * cfg.hpPerBoss + 10 * (this.level - 1);
+325:    this.maxFlasks = Math.min(5, cfg.baseFlasks + this.bossesDefeated);
+326:    this.maxStamina = cfg.maxStamina + this.bonusMaxStamina;
+327:    this.maxAether = cfg.maxAether;
+423:  receiveAttack(
+437:    const cfg = DIFFICULTY_TABLE[this.difficulty];
+443:      this.aether = Math.min(this.maxAether, this.aether + cfg.aetherPerParry);
+479:      this.staminaRegenDelay = cfg.staminaDelay;
+498:    const finalDmg = Math.m …[truncated]
+
+> TOOL Bash: sed -n 423,500p combat/PlayerController.ts; sed -n 750,765p combat/PlayerController.ts; sed -n 2352,2385p narrative/StoryDirector.ts
+  RESULT: receiveAttack(
+    damage: number,
+    telegraph: 'GOLD' | 'CRIMSON' | 'CYAN',
+    attackerPos: THREE.Vector3,
+    isProjectile = false,
+  ): 'DODGED' | 'PERFECT_PARRY' | 'BLOCKED' | 'PARENTS_GRACE' | 'HIT' {
+    if (this.hurtGraceTimer > 0 && damage > 0) return 'DODGED';
+    if (this.inspectMode || this.iFrameTimer > 0) {
+      if (!this.inspectMode) {
+        this.tryPerfectDodge();
+      }
+      return 'DODGED';
+    }
+
+    const cfg = DIFFICULTY_TABLE[this.difficulty];
+
+    // Sekiro-Style Weapon Perfect Parry against GOLD strikes or projectiles
+    if (telegraph === 'GOLD' && this.parryWin …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+import re
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+c='combat/CombatConstants.ts'
+sub(c,"  bossDamageMult: number;\n}","  bossDamageMult: number;\n  /** Time scale for enemy AI: faster wind-ups, recoveries and movement above 1. */\n  foeSpeed: number;\n}")
+s=open(c).read()
+a=s.index("  EMBERBOUND: {"); b=s.index("  STORY: {")
+hard=s[a:b]
+for k,v in dict(baseMaxHp=120,hpPerBoss=20,baseFlasks=3,flaskHealRatio=0.5,staminaRegen=28,staminaDelay=0.6,aetherPassiveRegen=3,aetherPerHit=7,aetherPerParry=25,aetherPerPostureBreak=18,parryWindowSec=0.13,bossDamageMult=1.15).items():
+    hard,n=re.subn(rf"(\b{k}: )[\d.]+",rf"\g<1>{v}",hard); assert n==1,k
+hard=hard.replace("    bossDamageMult: 1.15,\n","    bossDamageMult: 1.15,\n    foeSpeed: 1.2,\n")
+rest=s[b:].replace("    bossDamageMult: 0.55,\n","    bossDamageMult: 0.55,\n    foeSpeed: 1,\n")
+open(c,'w').write(s[:a]+hard+rest)
+p='combat/PlayerController.ts'
+sub(p,"  difficulty: Difficulty = 'EMBERBOUND';","  difficulty: Difficulty = 'EMBERBOUND';\n  /** Set during father's training so the lesson stays forgiving on every difficulty. */\n  lenientParry = false;")
+sub(p,"this.parryWindowTimer = cfg.parryWindowSec;","this.parryWindowTimer = this.lenientParry ? 0.25 : cfg.parryWindowSec;")
+m='main.ts'
+sub(m,"      player.camPitch = cameraCtrl.pitch;\n","      player.camPitch = cameraCtrl.pitch;\n      player.lenientParry = story.stage.startsWith('PROLOGUE_TRAIN');\n")
+sub(m,"        enemyMgr.update(dt,","        const foeDt = dt * DIFFICULTY_TABLE[player.difficulty].foeSpeed;\n        enemyMgr.update(foeDt,")
+sub(m,"        roamerSpawner.update(\n          dt,","        roamerSpawner.update(\n          foeDt,")
+for name in ['Frostfang','Mantis','Phoenix','IgnisRex']:
+    sub(m,f"boss{name}.updateBoss(dt,",f"boss{name}.updateBoss(foeDt,")
+s=open(m).read()
+s=s.replace("import { Tutorial } from './ui/Tutorial';\n","import { Tutorial } from './ui/Tutorial';\nimport { DIFFICULTY_TABLE } from './combat/CombatConstants';\n")
+open(m,'w').write(s)
+EOF
+cd .. && npm run build 2>&1 | grep -E "error|built in"; grep -n "EMBERBOUND: {" -A20 src/combat/CombatConstants.ts
+  RESULT: ✓ built in 489ms
+24:  EMBERBOUND: {
+25-    label: 'EMBERBOUND',
+26-    baseMaxHp: 120,
+27-    hpPerBoss: 20,
+28-    baseFlasks: 3,
+29-    flaskHealRatio: 0.5,
+30-    maxStamina: 100,
+31-    staminaRegen: 28,
+32-    staminaDelay: 0.6,
+33-    maxAether: 100,
+34-    aetherPassiveRegen: 3,
+35-    aetherPerHit: 7,
+36-    aetherPerParry: 25,
+37-    aetherPerPostureBreak: 18,
+38-    parryWindowSec: 0.13,
+39-    bossDamageMult: 1.15,
+40-    foeSpeed: 1.2,
+41-  },
+42-  STORY: {
+43-    label: 'STORY',
+44-    baseMaxHp: 160,
+
+=== CLAUDE [2026-12-17 03:06:14 UTC] ===
+EMBERBOUND ยากขึ้นแล้ว build ผ่าน แต่**ยังไม่ได้ลองสู้จริง** และยังไม่ commit ส่วน STORY เหมือนเดิม
+
+| | เดิม | ใหม่ |
+|---|---|---|
+| ดาเมจจากศัตรู (ตัวคูณ) | 75% | **115%** |
+| ความเร็วศัตรูและบอส | 1x | **1.2x** (ง้าง ตี และเคลื่อนที่เร็วขึ้น) |
+| เลือดเริ่มต้น / เพิ่มต่อบอส | 150 / 30 | **120 / 20** |
+| flask เริ่มต้น / ฟื้นเลือด | 4 / 65% | **3 / 50%** |
+| ช่วงเวลา parry | 0.18 วิ | **0.13 วิ** |
+| Stamina ฟื้น / หน่วงก่อนฟื้น | 34 / 0.45 วิ | **28 / 0.6 วิ** |
+| Aether ต่อฮิต | 9 | **7** |
+
+ตอนฝึกกับพ่อ ช่วง parry กว้าง 0.25 วิทั้งสองโหมด จะได้ไม่ติดตั้งแต่บทสอน
+
+**ระวังตอน demo:** ค่าเริ่มต้นของเกมคือ EMBERBOUND กรรมการที่กดเริ่มเลยจะเจอโหมดยาก ถ้าอยากให้เริ่มที่ STORY บอกได้ครับ
+
+ลองสู้กับ Frostfang สักรอบ (กด `F5`) ถ้ายากหรือง่ายไปบอกได้ ถ้าโอเคแล้วบอก "push"
+
+=== USER [2026-12-17 03:13:01 UTC] ===
+ตอนนี้ 
+1. มังกรบินมายังแปลกๆ อยู่ ใน cutscene ทำลายเมือง
+2. ตอนนี้แสงนำทางมันแปลกๆ เอาออก แล้วเปลี่ยนเป็นเหมือน fairly นำทาง แบบทุก 10 วิเป็นแสงวิ่งที่พื้น pathfinder ไรงั้น optimize มาด้วย
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && grep -n "cataclysmDragon\b\|cataclysmDragon\.\|dragonRig\b\|dragonRig\.\|dragonPass\b\|dragonPassTimer = \|dragonCurve" narrative/StoryDirector.ts | head -40; grep -n "case 'dragonPass'" -A16 narrative/StoryDirector.ts; grep -n "dragon" -i narrative/PrologueTimelines.ts; grep -n "boss_ignis_rex" -A4 core/AssetManifest.ts
+  RESULT: 98:  private cataclysmDragon: THREE.Group | null = null;
+106:  private dragonPassTimer = 0;
+107:  private dragonRig: BossRig | null = null;
+108:  private dragonCurve: THREE.CatmullRomCurve3 | null = null;
+285:    this.dragonRig = BossRig.attach('boss_ignis_rex', dInst.root);
+286:    if (this.dragonRig) this.dragonRig.onDownstroke = () => { if (this.cataclysmDragon?.visible) bus.emit('audio:sfx', { name: 'wing_thump' }); };
+287:    this.cataclysmDragon = new THREE.Group();
+288:    this.cataclysmDragon.add(dInst.root);
+289:    this.cataclysmDragon.visible = false;
+291:    this.dragonCurve = new  …[truncated]
+
+> TOOL Bash: grep -rn -i "wisp\|guide\|beacon\|lightpillar\|pillar of light\|objective" --include=*.ts . | grep -v "^./data\|objective:\|textContent" | grep -i "wisp\|guide\|beacon" | head -40; ls world vfx
+  RESULT: main.ts:23:import { DualWispGuide } from './entities/DualWispGuide';
+main.ts:101:  let wisps!: DualWispGuide;
+main.ts:401:  wisps = new DualWispGuide(engine.scene, textures);
+main.ts:402:  story = new StoryDirector(engine.scene, assets, terrain, player, cameraCtrl, wisps, vfx);
+main.ts:486:      wisps.setObjective(ZONES[2].shrinePos);
+main.ts:502:      wisps.setObjective(worldBuilder.wingPedestalPos);
+main.ts:526:      wisps.setObjective(ZONES[4].shrinePos);
+main.ts:603:    wisps.triggerParentsGraceDome(position);
+main.ts:655:    wisps.setObjective(targetZone.arenaCenter ?? targetZone.shrinePo …[truncated]
+
+> TOOL Bash: sed -n 106,400p entities/DualWispGuide.ts; sed -n 880,897p main.ts; sed -n 280,296p narrative/StoryDirector.ts; grep -rn "guide\|trail\|path" -i --include=*.ts narrative/StoryDirector.ts | grep -i "beacon\|guide\|ribbon\|wisps\." | head -30; grep -n "getTerrainHeight(x" world/TerrainSystem.ts
+  RESULT: export class DualWispGuide {
+  readonly group = new THREE.Group();
+  private readonly flame: THREE.Mesh;
+  private readonly wisp: THREE.Mesh;
+  private readonly star: THREE.Mesh;
+  private readonly motes: THREE.Points;
+  private readonly moteData: Float32Array;
+  private readonly guideRibbon: THREE.Mesh;
+  private readonly graceDome: THREE.Mesh;
+  private readonly crackDome: THREE.Mesh;
+  private readonly pointLight: THREE.PointLight; // Non-shadow warm fill only!
+  visible = false;
+  climaxMode = false;
+  private time = 0;
+  private graceTimer = 0;
+  private flareTimer = 0;
+  private flareKin …[truncated]
+
+> TOOL Bash: grep -n -i "road\|path\|arenaCenter\|shrinePos\|wingPedestal" world/WorldMapConfig.ts | head -50; grep -n "getTerrainHeight\|isWater\|getRoad\|road\|collid\|obstacle" -i world/TerrainSystem.ts | head -20; grep -n "setObjective" -B2 -A2 main.ts | head -30
+  RESULT: 9:  shrinePos: THREE.Vector3;
+10:  arenaCenter?: THREE.Vector3;
+33:    shrinePos: new THREE.Vector3(0, 4, 102),
+49:    shrinePos: new THREE.Vector3(-88, 2, 52),
+50:    arenaCenter: new THREE.Vector3(-105, 2, 15),
+67:    shrinePos: new THREE.Vector3(-82, 8, -55),
+68:    arenaCenter: new THREE.Vector3(-75, 8, -105),
+85:    shrinePos: new THREE.Vector3(32, 16, -82),
+86:    arenaCenter: new THREE.Vector3(65, 34, -125),
+103:    shrinePos: new THREE.Vector3(65, 92, -72),
+104:    arenaCenter: new THREE.Vector3(65, 92, -135),
+141:/** Aligned straight along the road approach (-52, 82) -> (-62, 68) -> ( …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making && cat > _rigtest.html <<'EOF'
+<body style="margin:0;background:#8a8f99"><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(1400, 420); document.body.appendChild(r.domElement);
+const loader = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('/node_modules/three/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d);
+const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;
+const g = (await loader.loadAsync('/public/models/boss_ignis_rex.glb')).scene;
+r.setScissorTest(true);
+[[1,0,0,'side +x'],[0,0,1,'front'],[0,1,0.001,'top'],[0.7,0.3,0.7,'3/4'],[0,0,-1,'back']].forEach((v, i) => {
+  const s = new THREE.Scene(); s.environment = env; s.add(new THREE.HemisphereLight(0xffffff, 0x777777, 3)); const m = g.clone(true); s.add(m);
+  const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), h = box.getSize(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(30, 280/420, 0.01, 50); cam.position.set(v[0],v[1],v[2]).normalize().multiplyScalar(h.length()*2.1).add(c); cam.lookAt(c);
+  r.setViewport(i*280,0,280,420); r.setScissor(i*280,0,280,420); r.setClearColor(i%2?0x9aa0aa:0xaab0ba); r.render(s, cam);
+  const l = document.createElement('div'); l.textContent = v[3]; l.style.cssText=`position:absolute;left:${i*280+6}px;top:6px;font:14px monospace`; document.body.appendChild(l);
+});
+window.done = true;
+</script>
+EOF
+cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && cat > entities/PathTrail.ts <<'EOF'
+import * as THREE from 'three';
+import { ROAD_CONTROL_POINTS } from '../world/WorldMapConfig';
+
+/**
+ * Fairy pathfinder: every few seconds a small light flies from the hero toward the objective,
+ * following the cobblestone road, and leaves a short glowing streak on the ground.
+ * Cheap by design: the route and ground heights are sampled once per flight (not per frame),
+ * two Points draw calls while flying and none in between, no allocations per frame.
+ */
+const INTERVAL = 10;
+const SPEED = 24;
+const RANGE = 60; // metres of route shown per flight
+const TRAIL = 40;
+const SPACING = 0.45;
+const SPARKS = 7;
+
+export class PathTrail {
+  readonly group = new THREE.Group();
+  private readonly trail: THREE.Points;
+  private readonly fairy: THREE.Points;
+  private readonly route = new Float32Array((RANGE + 2) * 3); // one sample per metre
+  private samples = 0;
+  private wait = 1.5;
+  private head = -1; // metres travelled; -1 while resting
+
+  constructor(map: THREE.Texture, private readonly heightAt: (x: number, z: number, y: number) => number) {
+    const points = (count: number, size: number) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      const p = new THREE.Points(geo, new THREE.PointsMaterial({
+        size, map, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      p.frustumCulled = false;
+      p.visible = false;
+      this.group.add(p);
+      return p;
+    };
+    this.trail = points(TRAIL, 0.75);
+    this.fairy = points(1 + SPARKS, 0.55);
+  }
+
+  stop(): void {
+    this.head = -1;
+    this.wait = 1.5;
+    this.trail.visible = this.fairy.visible = false;
+  }
+
+  update(dt: number, time: number, hero: THREE.Vector3, goal: THREE.Vector3): void {
+    if (this.head < 0) {
+      this.wait -= dt;
+      if (this.wait > 0 || Math.hypot(goal.x - hero.x, goal.z - hero.z) < 10) return;
+      this.plan(hero, goal);
+      this.head = 0;
+      this.wait = INTERVAL;
+      this.trail.visible = this.fairy.visible = true;
+    }
+    this.head += dt * SPEED;
+    this.wait -= dt;
+    const end = this.samples - 1;
+    if (this.head > end + TRAIL * SPACING) {
+      this.head = -1;
+      this.trail.visible = this.fairy.visible = false;
+      return;
+    }
+
+    const pos = this.trail.geometry.attributes.position as THREE.BufferAttribute;
+    const col = this.trail.geometry.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < TRAIL; i++) {
+      const s = this.head - i * SPACING;
+      const fade = s < 0 || s > end ? 0 : (1 - i / TRAIL) ** 1.6 * Math.min(1, s / 3);
+      this.at(s, pos.array as Float32Array, i * 3, 0.28);
+      col.setXYZ(i, fade, fade * 0.82, fade * 0.38);
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+
+    // The fairy bobs above the leading end, ringed by a few orbiting sparks.
+    const fp = this.fairy.geometry.attributes.position as THREE.BufferAttribute;
+    const fc = this.fairy.geometry.attributes.color as THREE.BufferAttribute;
+    const arr = fp.array as Float32Array;
+    const glow = Math.max(0, Math.min(1, this.head / 3, (end - this.head) / 4 + 1));
+    this.at(Math.min(this.head, end), arr, 0, 1.15 + Math.sin(time * 9) * 0.18);
+    fc.setXYZ(0, glow, glow * 0.95, glow * 0.7);
+    for (let i = 1; i <= SPARKS; i++) {
+      const a = time * 7 + (i * Math.PI * 2) / SPARKS;
+      const r = 0.22 + 0.1 * Math.sin(time * 5 + i * 2);
+      arr[i * 3] = arr[0] + Math.cos(a) * r;
+      arr[i * 3 + 1] = arr[1] + Math.sin(a * 1.3) * 0.2;
+      arr[i * 3 + 2] = arr[2] + Math.sin(a) * r;
+      const g = glow * 0.45;
+      fc.setXYZ(i, g * 0.6, g * 0.95, g);
+    }
+    fp.needsUpdate = fc.needsUpdate =
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 473ms
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: cat > _rigtest.html <<'EOF'
+<body style="margin:0;background:#1c2418"><script type="module">
+import * as THREE from 'three';
+import { PathTrail } from '/src/entities/PathTrail.ts';
+import { ROAD_CONTROL_POINTS as R } from '/src/world/WorldMapConfig.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(900, 600); document.body.appendChild(r.domElement);
+const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#fff0'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+let calls = 0; const trail = new PathTrail(new THREE.CanvasTexture(c), () => { calls++; return 0; });
+const s = new THREE.Scene(); s.add(trail.group);
+s.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(R.map((p) => new THREE.Vector3(p.x, 0, p.y))), new THREE.LineBasicMaterial({ color: 0x777777 })));
+const hero = new THREE.Vector3(3, 0, 120), goal = new THREE.Vector3(-105, 0, 15);
+for (let i = 0; i < 90; i++) trail.update(1 / 30, i / 30, hero, goal);
+const cam = new THREE.PerspectiveCamera(40, 1.5, 0.1, 500); cam.position.set(hero.x - 5, 38, hero.z + 12); cam.lookAt(hero.x - 22, 0, hero.z - 22);
+r.render(s, cam); console.error('height samples per flight ' + calls + ' visible ' + trail.group.children.map((o) => o.visible)); window.done = true;
+</script>
+EOF
+cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: height samples per flight 60 visible true,true
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html && npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 506ms
+ M src/combat/CombatConstants.ts
+ M src/combat/PlayerController.ts
+ M src/entities/BossRig.ts
+ M src/entities/DualWispGuide.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+?? src/entities/PathTrail.ts
+?? src/ui/Tutorial.ts
+10:14
+
+=== CLAUDE [2026-12-17 03:14:35 UTC] ===
+แก้ทั้งสองอย่างแล้ว build ผ่าน ยังไม่ commit
+
+**1. มังกรใน cutscene:** สาเหตุคือโมเดลเป็นมังกรท่ายืนตัวตรง ตอนบินเลยเหมือนรูปปั้นลอย ผมเอนตัวไปข้างหน้าให้บินแบบท้องคว่ำ ปรับปีกให้กระพือขึ้นลง และเงยหัวให้มองไปข้างหน้า
+
+**2. แสงนำทาง:** เอาแถบแสงเดิมออกแล้ว เปลี่ยนเป็น fairy ดวงเล็กบินจากตัวเราไปทางเป้าหมายทุก 10 วินาที มีแสงวิ่งบนพื้นตามถนน
+- ชี้ไปเป้าหมายถัดไปตามบอสที่ยังไม่ชนะ รวมถึงตอนกด Continue
+- เบาเครื่อง: คำนวณเส้นทางครั้งเดียวต่อรอบ และช่วงพักไม่วาดอะไรเลย
+- ดวงไฟที่ลอยข้างไหล่ตัวเอกยังอยู่เหมือนเดิม
+
+ผมเช็กท่ามังกรและแนวแสงจากภาพ render แยก ยังไม่ได้ดูในเกมจริง ช่วย refresh แล้วดู cutscene กับลองกด `F5` ดูแสงนำทางครับ ถ้าโอเคบอก "push" ได้เลย ตอนนี้ 10:14 และยังมีงานค้าง commit หลายอย่าง ควร push แต่เนิ่นๆ ครับ
+
+=== USER [2026-12-17 03:17:30 UTC] ===
+1. แสงนำทางทำให้มันอันเล็ก และบางกว่านี้เป็นเศษแสงอ่ะ
+2. มังกรใน cutscene ลอง git pull แล้วลองแก้ดูใหม่
+3. แก้สะพานตรง FrostFang river ให้มันใหญ่ๆ และดูดีกว่านี้
+
+> TOOL Bash: git diff > /tmp/wip-before-pull.patch && cp src/entities/PathTrail.ts src/ui/Tutorial.ts /tmp/ && git fetch -q && git log --oneline HEAD..origin/main && git diff --stat HEAD...origin/main
+  RESULT: 47ad4c5 Merge remote-tracking branch 'origin/main'
+1eaf280 feat(anim): 3-way family hug, 9-bone Ignis Rex rig, fix NPC sinking & boss invisibility
+ ai-logs/antigravity-personal-1217-01.txt |  23 ++++
+ docs/dev-log.md                          |  10 ++
+ src/entities/BossIgnisRex.ts             |  97 ++++++++++++---
+ src/entities/BossRig.ts                  | 207 ++++++++++++++++++++++++++-----
+ src/entities/EnemyBase.ts                |   3 +-
+ src/entities/NpcAnimator.ts              |   8 +-
+ src/game/CharacterAnimator.ts            |  11 +-
+ src/game/HeroRig.ts                      | 105 ++++ …[truncated]
+
+> TOOL Bash: git stash push -u -m wip-anim-tutorial-difficulty -q && git pull -q --ff-only && git stash pop 2>&1 | tail -25; git diff --name-only --diff-filter=U; grep -c '^<<<<<<<' $(git diff --name-only --diff-filter=U) /dev/null; git log -1 --format='%h %an %s' 1eaf280; git show 1eaf280 -- docs/dev-log.md | tail -15
+  RESULT: Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   src/combat/CombatConstants.ts
+	modified:   src/combat/PlayerController.ts
+	modified:   src/entities/DualWispGuide.ts
+	modified:   src/main.ts
+	modified:   src/narrative/CutsceneDirector.ts
+	modified:   src/narrative/PrologueHouse.ts
+	modified:   src/narrative/PrologueTimelines.ts
+	modified:   src/narrative/StoryDirector.ts
+
+Unmerged paths:
+  (use "git restore --staged <file>..." to unstage)
+  (use "git add <file>..." to mark resolution)
+	both modified:   src/entities/BossRig.ts
+	both modified:   src/entit …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && for f in entities/BossRig.ts entities/NpcAnimator.ts game/CharacterAnimator.ts game/HeroRig.ts; do echo "=== $f"; awk '/^<<<<<<</{p=1} p{print NR": "$0} /^>>>>>>>/{p=0}' $f; done
+  RESULT: === entities/BossRig.ts
+259: <<<<<<< Updated upstream
+260:           b.rotation.set(-0.08 * Math.sin(phase - 1.0) * amp + 0.04, turn * 0.35, -turn * 0.12);
+261:           break;
+262:         case 'arm':
+263:           // Forearms tuck sleekly back under the chest during flight
+264:           b.rotation.set(0.55 + 0.08 * beat * amp, 0, side * -0.18);
+265:           break;
+266:         case 'leg':
+267:           // Hind legs trail gracefully backward during flight
+268:           b.rotation.set(0.48 + 0.06 * Math.sin(phase - 1.2) * amp, 0, side * -0.1);
+269: =======
+270:           b.rotation.set( …[truncated]
+
+> TOOL Bash: sed -n 160,225p entities/NpcAnimator.ts; grep -n "face(\|layer(\|finish\|tickTime" -A8 game/CharacterAnimator.ts | head -70; sed -n 933,975p game/HeroRig.ts; grep -n "  hug(\|tickTime\|  reset()" -A22 game/HeroRig.ts | head -60; git log -1 -p --format= 1eaf280 -- src/narrative/StoryDirector.ts | head -150
+  RESULT: /** Spirit body FX: crack 0..1 light fractures, dissolve 0..1 breaks the form into motes. */
+  setSpiritFx(crack: number, dissolve: number, time: number): void {
+    this.spiritU.uSpCrack.value = crack;
+    this.spiritU.uSpDissolve.value = dissolve;
+    this.spiritU.uSpTime.value = time;
+  }
+
+  setWeaponVisible(v: boolean): void {
+    if (this.weapon) this.weapon.visible = v;
+  }
+
+  setSpiritOpacity(a: number): void {
+    if (this.spiritMat) this.spiritMat.opacity = a;
+  }
+
+  triggerHitFlash(_color?: number, _duration?: number): void {}
+
+  update(dt: number, hero?: THREE.Vector3, moveSpeed = 0 …[truncated]
+
+> TOOL Bash: sed -n 20,140p entities/BossRig.ts; sed -n 228,300p entities/BossRig.ts; grep -n "DRAGON_TILT\|lean\.\|dragonRig\b\|dragonRig\.\|BossRig.attach" -B2 -A2 narrative/StoryDirector.ts
+  RESULT: { part: 'head', side: 0, front: true, at: [0, 0.4, 0.3] }, { part: 'tail', side: 0, front: false, at: [0, 0.22, -0.26] },
+    ],
+    weigh: (x, y, z) => {
+      const leg = (1 - smoothstep(y, 0.12, 0.22)) * smoothstep(Math.abs(x), 0.04, 0.09);
+      if (leg > 0.01) return [(x < 0 ? 1 : 2) + (z > 0.05 ? 0 : 2), leg];
+      if (z > 0.28) return [5, smoothstep(z, 0.28, 0.38) * smoothstep(y, 0.22, 0.3)];
+      if (z < -0.24) return [6, smoothstep(-z, 0.24, 0.34)];
+      return [0, 0];
+    },
+  },
+  boss_phoenix: {
+    joints: [
+      { part: 'wing', side: -1, front: true, at: [-0.15, 0.55, 0] }, { …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making && git show 'stash@{0}:src/game/HeroRig.ts' > /tmp/mine_hr.ts && python3 -I - <<'EOF'
+import re
+def read(p): return open(p).read()
+def write(p,s): open(p,'w').write(s)
+C = re.compile(r"^<<<<<<< Updated upstream\n(.*?)^=======\n(.*?)^>>>>>>> Stashed changes\n", re.S|re.M)
+
+# BossRig: tilt-aware wings (ours) + teammate's 9-bone neck/arm/leg
+p='src/entities/BossRig.ts'; s=read(p)
+s=C.sub(lambda m: """          b.rotation.set(-0.08 * Math.sin(phase - 1.0) * amp + 0.04 - tilt * 0.3, turn * 0.35, -turn * 0.12);
+          break;
+        case 'arm':
+          // Forearms tuck sleekly back under the chest during flight
+          b.rotation.set(0.55 + 0.08 * beat * amp, 0, side * -0.18);
+          break;
+        case 'leg':
+          // Hind legs trail gracefully backward during flight
+          b.rotation.set(0.48 + 0.06 * Math.sin(phase - 1.2) * amp, 0, side * -0.1);
+""", s)
+s=s.replace("b.rotation.set(-0.06 * Math.sin(phase - 0.6) * amp + 0.08,","b.rotation.set(-0.06 * Math.sin(phase - 0.6) * amp + 0.08 - tilt * 0.25,")
+write(p,s)
+
+# NpcAnimator: ours, plus teammate's moveSpeed hint and damped layer
+p='src/entities/NpcAnimator.ts'; s=read(p)
+def npc(m):
+    o=m.group(2)
+    o=o.replace("const speed = dt > 0 && moved < 1.5 ? Math.min(7, moved / dt) : 0; // big jumps are teleports",
+                "const speed = moveSpeed || (dt > 0 && moved < 1.5 ? Math.min(7, moved / dt) : 0); // big jumps are teleports")
+    o=o.replace("if (this.gait > 0.3) this.character.update(dt, this.gait, 0, true);",
+                "if (this.gait > 0.3) {\n      if (moveSpeed > 0 && hero) this.character.face(hero, dt, this.gait);\n      else this.character.update(dt, this.gait, 0, true);\n    }")
+    o=o.replace("this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain); // no damping: keeps authored club swings crisp",
+                "this.character.layer(this.hugBlend, this.shieldBlend, this.shieldStrain, dt);")
+    return o
+s=C.sub(npc,s); write(p,s)
+
+p='src/game/CharacterAnimator.ts'; s=read(p)
+s=C.sub(lambda m: """      else if (motion === 'walk' || motion === 'run') this.rig.stroll(speed, dt);
+      else {
+        this.rig.tickTime(dt);
+        this.rig.social(motion, this.elapsed, this.gaze);
+      }
+""", s); write(p,s)
+
+# HeroRig: take our stroll() + social() as a whole
+p='src/game/HeroRig.ts'; s=read(p); mine=read('/tmp/mine_hr.ts')
+def block(t):
+    a=t.index('<<<<<<< Updated upstream\n  social(') if '<<<<<<< Updated upstream\n  social(' in t else t.index('  stroll(speed: number')
+    b=t.index('  /** Seated at the supper table.')
+    return a,b
+a,b=block(s); ma=mine.index('  stroll(speed: number'); mb=mine.index('  /** Seated at the supper table.')
+own=mine[ma:mb].replace("    this.hips.position.set(0, 0.47, -0.01);","    this.hipComp = 0;\n    this.hips.position.set(0, 0.47, -0.01);")
+s=s[:a]+own+s[b:]
+write(p,s)
+EOF
+grep -rn "^<<<<<<<\|^=======$\|^>>>>>>>" src; npm run build 2>&1 | grep -E "error|built in"; git add -A src && git reset -q && git status --short; git diff --stat
+  RESULT: ✓ built in 486ms
+ M src/combat/CombatConstants.ts
+ M src/combat/PlayerController.ts
+ M src/entities/BossRig.ts
+ M src/entities/DualWispGuide.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+?? src/entities/PathTrail.ts
+?? src/ui/Tutorial.ts
+ src/combat/CombatConstants.ts      |  28 ++++---
+ src/combat/PlayerController.ts     |   4 +-
+ src/entities/BossRig.ts            |  27 ++++---
+ src/entities/D …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+p='src/entities/PathTrail.ts'
+sub(p,"const TRAIL = 40;\nconst SPACING = 0.45;\nconst SPARKS = 7;","const TRAIL = 72; // tiny shards of light, scattered around the route\nconst SPACING = 0.24;\nconst SPARKS = 6;")
+sub(p,"this.trail = points(TRAIL, 0.75);\n    this.fairy = points(1 + SPARKS, 0.55);","this.trail = points(TRAIL, 0.16);\n    this.fairy = points(1 + SPARKS, 0.2);")
+sub(p,"      this.at(s, pos.array as Float32Array, i * 3, 0.28);\n      col.setXYZ(i, fade, fade * 0.82, fade * 0.38);","""      const arr = pos.array as Float32Array;
+      // Fixed scatter per metre of route (not per point), so shards stay put and twinkle.
+      const grain = Math.floor(s / SPACING);
+      this.at(grain * SPACING, arr, i * 3, 0.12 + 0.22 * noise(grain, 3));
+      arr[i * 3] += (noise(grain, 1) - 0.5) * 0.45;
+      arr[i * 3 + 2] += (noise(grain, 2) - 0.5) * 0.45;
+      const lit = fade * (0.6 + 0.4 * Math.sin(time * 11 + grain * 1.7));
+      col.setXYZ(i, lit, lit * 0.85, lit * 0.45);""")
+sub(p,"      const r = 0.22 + 0.1 * Math.sin(time * 5 + i * 2);","      const r = 0.12 + 0.06 * Math.sin(time * 5 + i * 2);")
+sub(p,"/**\n * Fairy pathfinder","/** Stable pseudo-random 0..1. */\nconst noise = (n: number, k: number) => {\n  const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;\n  return v - Math.floor(v);\n};\n\n/**\n * Fairy pathfinder")
+EOF
+npm run build 2>&1 | grep -E "error|built in"
+grep -n -i "bridge" src/world/WorldBuilder.ts | head -30; grep -n -i "bridge" -A6 src/world/TerrainSystem.ts | head -30; grep -rn -i "bridge" --include=*.ts src | grep -v "WorldBuilder\|TerrainSystem\|HudBridge\|hudBridge" | head; grep -n -i "bridge" src/world/WorldMapConfig.ts
+  RESULT: ✓ built in 474ms
+9:  GOTHIC_BRIDGE_POS,
+10:  GOTHIC_BRIDGE_ROT_Y,
+30: * - Zone 4 Floating Ash Citadel (y = 92m sky island, stepping stones, Skybridge, Citadel Gate, Colosseum)
+170:    const bridge = assets.instantiate('env_gothic_bridge').root;
+172:    bridge.position.set(GOTHIC_BRIDGE_POS.x, -2.30, GOTHIC_BRIDGE_POS.z);
+173:    bridge.rotation.y = GOTHIC_BRIDGE_ROT_Y;
+174:    bridge.scale.set(1.25, 0.34, 1.15);
+175:    this.zoneStaticGroups[1].add(bridge);
+323:    const skybridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(14, 2.4, 34), stoneDeckMat);
+324:    skybridgeDeck.position.set(65, 90. …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && sed -n 150,182p world/WorldBuilder.ts; grep -n "elevatedRects" -A18 world/TerrainSystem.ts | sed -n '/for (/,+22p'; sed -n 120,160p world/WorldMapConfig.ts; grep -n "mergeGeometries\|new THREE.MeshStandardMaterial\|stoneDeckMat\s*=\|addCollider\|colliders\|zoneStaticGroups\[" world/WorldBuilder.ts | head -30
+cd .. && cat > /tmp/h.mjs <<'EOF'
+import { createServer } from 'vite';
+const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { TerrainSystem } = await s.ssrLoadModule('/src/world/TerrainSystem.ts');
+const cfg = await s.ssrLoadModule('/src/world/WorldMapConfig.ts');
+const t = new TerrainSystem();
+const b = cfg.GOTHIC_BRIDGE_POS, r = cfg.GOTHIC_BRIDGE_ROT_Y;
+let out = [];
+for (let d = -20; d <= 20; d += 2) {
+  const x = b.x + Math.cos(r) * d, z = b.z - Math.sin(r) * d;
+  const x2 = b.x + Math.sin(r) * d, z2 = b.z + Math.cos(r) * d;
+  out.push(`d=${d} alongX(${x.toFixed(0)},${z.toFixed(0)}) base=${t.computeBaseHeight(x, z).toFixed(2)}  alongZ(${x2.toFixed(0)},${z2.toFixed(0)}) base=${t.computeBaseHeight(x2, z2).toFixed(2)}`);
+}
+console.log(out.join('\n')); await s.close();
+EOF
+cp /tmp/h.mjs ./_h.mjs; timeout 60 node _h.mjs 2>&1 | tail -30; rm _h.mjs
+  RESULT: const oakCoords: Array<[number, number]> = [
+      [-28, 122], [28, 122], [-34, 138], [34, 138], [-32, 156], [32, 156],
+      [-20, 172], [20, 172], [-12, 112], [14, 110], [-25, 102], [24, 100],
+      [-40, 126], [38, 118],
+    ];
+    interactivity.addBatch(
+      'env_tree_oak',
+      0,
+      oakCoords.map(([x, z], i) => {
+        const y = yAt(x, z);
+        const sc = 0.92 + (i % 3) * 0.12;
+        clutter.registerContactShadow(x, y, z, 3.2 * sc);
+        return { x, y: y - 0.26, z, rotY: i * 1.1, scale: sc };
+      }),
+      { radius: 1.4, height: 11, flammable: true },
+    );
+
+    // === …[truncated]
+
+> TOOL Bash: sed -i 's/new TerrainSystem();/new TerrainSystem(new Proxy({}, { get: () => null }));\nt.registerElevatedRect ?? 0;/' /tmp/h.mjs && cp /tmp/h.mjs ./_h.mjs && timeout 60 node _h.mjs 2>&1 | tail -30; rm _h.mjs; grep -n "zoneStaticGroups\b.*visible\|visible =" -B3 -A3 src/world/WorldBuilder.ts | sed -n 1,20p
+  RESULT: d=-20 alongX(-73,51) base=0.99  alongZ(-45,57) base=1.23
+d=-18 alongX(-72,53) base=0.91  alongZ(-47,58) base=0.82
+d=-16 alongX(-71,55) base=0.90  alongZ(-49,59) base=0.26
+d=-14 alongX(-70,56) base=0.70  alongZ(-50,60) base=-0.49
+d=-12 alongX(-68,58) base=0.00  alongZ(-52,62) base=-1.32
+d=-10 alongX(-67,60) base=-0.98  alongZ(-54,63) base=-2.07
+d=-8 alongX(-66,61) base=-1.92  alongZ(-55,64) base=-2.40
+d=-6 alongX(-65,63) base=-2.40  alongZ(-57,65) base=-2.40
+d=-4 alongX(-64,65) base=-2.40  alongZ(-59,66) base=-2.40
+d=-2 alongX(-63,66) base=-2.40  alongZ(-60,67) base=-2.40
+d=0 alongX(-62,68) bas …[truncated]
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && grep -n -i "lantern" world/FoliageAndClutter.ts | head -20; grep -rn "env_gothic_bridge" --include=*.ts . ; grep -n "mergeGeometries" -r . | head -2
+  RESULT: 23: * - Warm Flickering Iron Lanterns along Village Road, Gothic Bridge & Shrines (non-shadow PointLight pools)
+29:  private readonly lanternLights: Array<{ light: THREE.PointLight; baseIntensity: number; phase: number }> = [];
+43:    this.buildLanternsAndBraziers(terrain);
+587:  private buildLanternsAndBraziers(terrain: TerrainSystem): void {
+588:    // Sculpted iron lantern post (1 draw call) + glowing warm flame cores (1 draw call)
+598:    const lanternGeo = mergeGeometries([poleGeo, capGeo], false);
+613:    const lanternSpots: Array<{ x: number; y?: number; z: number; rot: number; addLight …[truncated]
+
+> TOOL Bash: sed -n 612,628p world/FoliageAndClutter.ts
+  RESULT: const lanternSpots: Array<{ x: number; y?: number; z: number; rot: number; addLight?: boolean }> = [
+      // Village Road & Plaza (flanking the >=16m clear central Golden Corridor cleanly)
+      { x: -8.0, z: 128, rot: 0, addLight: true },
+      { x: 8.0, z: 128, rot: Math.PI },
+      { x: -8.0, z: 108, rot: 0 },
+      { x: 8.0, z: 108, rot: Math.PI, addLight: true },
+      // Gothic Bridge South (Village) & North (Frostfang) bank abutments aligned with road approach
+      { x: -53.0, z: 78.5, rot: -1.0, addLight: true },
+      { x: -71.0, z: 57.5, rot: Math.PI - 1.0 },
+      // Shrines
+      …[truncated]
+
+=== CLAUDE [2026-12-17 03:18:51 UTC] ===
+กำลังสร้างสะพานหินใหม่ (กว้างขึ้น ยาวขึ้น มีซุ้มโค้งและเสาโคมไฟ)
+
+> TOOL Bash: cat > world/StoneBridge.ts <<'EOF'
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/**
+ * Great stone bridge over the Frostfang river, built in code (4 draw calls).
+ * Local +x runs along the road; y is world height. Profile: a flat deck at 2.62 and a ramp
+ * down to the low south bank. TerrainSystem registers the matching walkable surface.
+ */
+export const BRIDGE = {
+  halfWidth: 5.2,
+  deck: 2.64,
+  rampStart: -20.5, // south end, down on the bank
+  rampTop: -9,
+  end: 13.2, // north end meets the rising road
+  rampBase: 0.98,
+} as const;
+
+const ARCHES = [-6.2, 0.2, 6.6];
+const RADIUS = 2.5;
+const BED = -3;
+
+function stoneTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#6d675f';
+  g.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 8; row++) {
+    for (let col = -1; col < 4; col++) {
+      const v = 168 + Math.floor(Math.random() * 60);
+      g.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
+      g.fillRect(col * 64 + (row % 2) * 32 + 2, row * 32 + 2, 60, 28);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Box with UVs in metres, so the stone blocks keep one size on every face. */
+function block(w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+  const uv = geo.attributes.uv, n = geo.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i));
+    uv.setXY(i, uv.getX(i) * (nx > 0.5 ? d : w), uv.getY(i) * (ny > 0.5 ? d : h));
+  }
+  if (tilt) geo.rotateZ(tilt);
+  geo.translate(x, y, z);
+  return geo;
+}
+
+export function buildStoneBridge(): THREE.Group {
+  const { halfWidth: hw, deck, rampStart, rampTop, end, rampBase } = BRIDGE;
+  const top = deck - 0.02;
+  const low = rampBase - 0.02;
+  const stone: THREE.BufferGeometry[] = [];
+  const trim: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
+  const glow: THREE.BufferGeometry[] = [];
+
+  // Solid body with three arches cut up from the river bed.
+  const shape = new THREE.Shape();
+  shape.moveTo(rampStart, BED);
+  shape.lineTo(rampStart, low - 0.2);
+  shape.lineTo(rampTop, top - 0.2);
+  shape.lineTo(end, top - 0.2);
+  shape.lineTo(end, BED);
+  for (const cx of [...ARCHES].reverse()) {
+    shape.lineTo(cx + RADIUS, BED);
+    shape.lineTo(cx + RADIUS, -1);
+    shape.absarc(cx, -1, RADIUS, 0, Math.PI, false);
+    shape.lineTo(cx - RADIUS, BED);
+  }
+  const body = new THREE.ExtrudeGeometry(shape, { depth: hw * 2, bevelEnabled: false, curveSegments: 10 });
+  body.translate(0, 0, -hw);
+  stone.push(body);
+
+  // Road surface
+  const rampLen = Math.hypot(rampTop - rampStart, top - low);
+  const angle = Math.atan2(top - low, rampTop - rampStart);
+  const rampX = (rampStart + rampTop) / 2, rampY = (low + top) / 2;
+  stone.push(block(end - rampTop, 0.2, hw * 2, (end + rampTop) / 2, top - 0.1, 0));
+  stone.push(block(rampLen, 0.2, hw * 2, rampX, rampY - 0.1, 0, angle));
+
+  for (const side of [-1, 1]) {
+    const z = side * (hw + 0.05);
+    // Parapet with coping stones, following the deck and the ramp
+    stone.push(block(end - rampTop, 0.95, 0.5, (end + rampTop) / 2, top + 0.45, z));
+    stone.push(block(rampLen, 0.95, 0.5, rampX, rampY + 0.45, z, angle));
+    trim.push(block(end - rampTop, 0.18, 0.72, (end + rampTop) / 2, top + 1.0, z));
+    trim.push(block(rampLen, 0.18, 0.72, rampX, rampY + 1.0, z, angle));
+    trim.push(block(end - rampTop, 0.28, 0.3, (end + rampTop) / 2, top - 0.3, side * (hw + 0.12)));
+
+    for (const cx of ARCHES) {
+      const ring = new THREE.TorusGeometry(RADIUS + 0.12, 0.24, 4, 14, Math.PI);
+      ring.translate(cx, -1, side * hw);
+      trim.push(ring.toNonIndexed());
+    }
+    // Poi
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: Traceback (most recent call last):
+  File "<stdin>", line 32, in <module>
+AssertionError
+src/world/TerrainSystem.ts(180,57): error TS2304: Cannot find name 'BRIDGE'.
+src/world/TerrainSystem.ts(181,16): error TS2304: Cannot find name 'BRIDGE'.
+src/world/TerrainSystem.ts(188,56): error TS2353: Object literal may only specify known properties, and 'slope' does not exist in type '{ cx: number; cz: number; hx: number; hz: number; y: number; rotY: number; }'.
+src/world/TerrainSystem.ts(316,32): error TS2339: Property 'slope' does not exist on type '{ cx: number; cz: number; hx: number; hz: number; y …[truncated]
+  RESULT: 
+
+> TOOL Bash: grep -n "elevatedRects\b.*=\|interface\|rotY: number" src/world/TerrainSystem.ts | head
+  RESULT: 14:export interface TerrainGash {
+119:    rotY: number;
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+t='src/world/TerrainSystem.ts'
+sub(t,"    rotY: number;","    rotY: number;\n    slope: number;") 
+s=open(t).read()
+i=s.index("} from './WorldMapConfig';"); j=s.index("\n",i)+1
+s=s[:j]+"import { BRIDGE } from './StoneBridge';\n"+s[j:]
+open(t,'w').write(s)
+sub('src/world/FoliageAndClutter.ts',"""      // Gothic Bridge South (Village) & North (Frostfang) bank abutments aligned with road approach
+      { x: -53.0, z: 78.5, rot: -1.0, addLight: true },
+      { x: -71.0, z: 57.5, rot: Math.PI - 1.0 },
+""","")
+EOF
+npm run build 2>&1 | grep -E "error|built in"; rm _rigtest.html; git status --short
+  RESULT: ✓ built in 506ms
+ M src/combat/CombatConstants.ts
+ M src/combat/PlayerController.ts
+ M src/entities/BossRig.ts
+ M src/entities/DualWispGuide.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+ M src/world/FoliageAndClutter.ts
+ M src/world/TerrainSystem.ts
+ M src/world/WorldBuilder.ts
+?? src/entities/PathTrail.ts
+?? src/ui/Tutorial.ts
+?? src/world/StoneBridge.ts
+
+> TOOL Bash: cat > _h.mjs <<'EOF'
+import { createServer } from 'vite';
+const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { TerrainSystem } = await s.ssrLoadModule('/src/world/TerrainSystem.ts');
+const cfg = await s.ssrLoadModule('/src/world/WorldMapConfig.ts');
+const t = new TerrainSystem(new Proxy({}, { get: () => null }));
+const b = cfg.GOTHIC_BRIDGE_POS, r = cfg.GOTHIC_BRIDGE_ROT_Y;
+let y = null, out = [], worst = 0;
+for (let d = -24; d <= 18; d += 0.5) {
+  const h = t.getTerrainHeight(b.x + Math.cos(r) * d, b.z - Math.sin(r) * d, (y ?? 1) + 0.5);
+  if (y !== null) worst = Math.max(worst, Math.abs(h - y));
+  y = h; if (d % 3 === 0) out.push(d + ':' + h.toFixed(2));
+}
+console.log(out.join(' '), '| biggest step per 0.5m', worst.toFixed(2)); await s.close();
+EOF
+timeout 60 node _h.mjs 2>&1 | tail -5; rm _h.mjs
+cat > _rigtest.html <<'EOF'
+<body style="margin:0;background:#8a8f99"><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { BossRig } from '/src/entities/BossRig.ts';
+import { NpcAnimator } from '/src/entities/NpcAnimator.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(1400, 900); document.body.appendChild(r.domElement);
+const loader = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('/node_modules/three/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d);
+const g = (await loader.loadAsync('/public/models/boss_ignis_rex.glb')).scene;
+r.setScissorTest(true);
+const cell = (i, s, pos, at, label) => { const x = (i % 4) * 350, y = 600 - Math.floor(i / 4) * 300; const cam = new THREE.PerspectiveCamera(32, 350 / 300, 0.01, 80); cam.position.set(...pos); cam.lookAt(...at); r.setViewport(x, y, 350, 300); r.setScissor(x, y, 350, 300); r.setClearColor(i % 2 ? 0x9aa0aa : 0xaab0ba); r.render(s, cam); const l = document.createElement('div'); l.textContent = label; l.style.cssText = `position:absolute;left:${x + 6}px;top:${900 - y - 300 + 6}px;font:14px monospace`; document.body.appendChild(l); };
+let n = 0;
+for (const [name, dir] of [['front', [0,0,1]], ['3/4', [0.7,0.15,0.7]]]) for (let k = 0; k < 4; k++) {
+  const s = new THREE.Scene(); const m = g.clone(true); const h = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y;
+  const inner = new THREE.Group(); inner.rotation.x = 1.05; m.position.y = -h * 0.5; inner.add(m); const rig = BossRig.attach('boss_ignis_rex', m); s.add(inner);
+  for (let i = 0; i < 40; i++) rig.flight(k * Math.PI / 2, 1, 0, 1.05);
+  cell(n++, s, new THREE.Vector3(...dir).normalize().multiplyScalar(h * 3).toArray(), [0,0,0], name + ' ' + k);
+}
+for (const [model, speed] of [['npc_father', 2], ['npc_father', 5], ['npc_mother', 2.5], ['npc_mother', 0]]) {
+  const gltf = await loader.loadAsync('/public/models/' + model + '.glb');
+  const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff, 0x555555, 3), new THREE.GridHelper(20, 40));
+  const a = new NpcAnimator(model, gltf.scene.clone(true)); s.add(a.root); await new Promise((res) => setTimeout(res, 700));
+  for (let i = 0; i < 47; i++) { a.root.position.z += speed / 30; a.update(1 / 30); }
+  cell(n++, s, [4, 0.9, a.root.position.z], [0, 0.9, a.root.position.z], model + ' ' + speed);
+}
+window.done = true;
+</script>
+EOF
+cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: -24:1.53 -21:1.05 -18:1.34 -15:1.77 -12:2.21 -9:2.64 -6:2.64 -3:2.64 0:2.64 3:2.64 6:2.64 9:2.64 12:2.64 15:3.69 18:4.90 | biggest step per 0.5m 0.46
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html && printf '\n- 2026-12-17 (Claude Code): parent gait/sit/club-strike animations, ground-locked NPC walk (merged with teammate hug + 9-bone dragon rig), tilted dragon flyover, harder EMBERBOUND difficulty, tutorial card, fairy pathfinder trail, procedural stone bridge (replaces env_gothic_bridge.glb in the world). No new libraries. `npm run build` passes; checked with isolated renders, not a full playthrough.\n' >> docs/dev-log.md && npm run build 2>&1 | grep -E "error|built in"; git status --short; git stash list; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 515ms
+ M docs/dev-log.md
+ M src/combat/CombatConstants.ts
+ M src/combat/PlayerController.ts
+ M src/entities/BossRig.ts
+ M src/entities/DualWispGuide.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+ M src/world/FoliageAndClutter.ts
+ M src/world/TerrainSystem.ts
+ M src/world/WorldBuilder.ts
+?? src/entities/PathTrail.ts
+?? src/ui/Tutorial.ts
+?? src/world/StoneBridge.ts
+stash@{0}: On main:  …[truncated]
+
+=== CLAUDE [2026-12-17 03:19:59 UTC] ===
+ทำครบ 3 ข้อแล้ว build ผ่าน ยังไม่ได้ commit/push
+
+1. **แสงนำทาง:** เปลี่ยนเป็นเศษแสงเม็ดเล็กๆ กระจายและกะพริบตามทาง ดวง fairy ก็เล็กลง
+2. **มังกร:** pull โค้ดล่าสุดแล้ว เพื่อนเปลี่ยนโครงมังกรเป็น 9 กระดูก ผมใช้ของเพื่อนและใส่การเอนตัวบินกับการกระพือปีกของผมทับลงไป
+3. **สะพาน FrostFang:** สร้างสะพานหินใหม่แทนโมเดลเดิม กว้างราว 10 เมตร มีซุ้มโค้ง 3 ช่อง ราวกันตก เสาโคมไฟ หอคอยหัวท้าย และทางลาดฝั่งใต้ เดินขึ้นได้โดยไม่ต้องกระโดด
+
+ตอน pull มีโค้ดชนกัน 4 ไฟล์ ผมรวมให้แล้ว:
+- **ท่าเดินพ่อแม่:** ใช้แบบของเรา
+- **ท่ากอดครอบครัวตอนจบ:** ใช้ของเพื่อน ควรเช็กตอนจบด้วย `F9` เพราะผมยังไม่ได้ดูหลังรวม
+- **แจ้งเพื่อน:** บอกว่ารวมแบบนี้ จะได้ไม่แก้ทับกันอีก
+
+ผมเช็กมังกรกับสะพานจากภาพ render แยก และแสงนำทางยังไม่ได้ดูหลังย่อขนาด ช่วย refresh แล้วดู cutscene, สะพาน และ `F9` ครับ
+
+**ตอนนี้ 10:19 ควร push ได้แล้ว** เพราะเพื่อนแก้ไฟล์เดียวกันอยู่ ยิ่งรอยิ่งชนกันง่าย บอก "push" ได้เลยครับ
+
+=== USER [2026-12-17 03:22:36 UTC] ===
+1. แก้สะพานให้ขอบติด 
+2. แสงมาทุกๆ 10 วิ 
+แล้วตอนนี้ เพื่อน ไม่ได้ทำแล้วมีเราทำคนเดียว แต่แก้แค่ 2 อันนี้พอ แล้ว git push
+
+=== USER [2026-12-17 03:22:41 UTC] ===
+[Request interrupted by user]
+
+=== CLAUDE [2026-12-17 03:23:36 UTC] ===
+No response requested.
+
+=== USER [2026-12-17 03:23:36 UTC] ===
+ฝากแก้ แล้วก็แก้ ฉากพ่อ สอน ทำให้มันไม่ใช่วงแบบนั้นมันดูยาก ทำเป็นอะไรสักอย่าง ลองคิดดู
+
+> TOOL Bash: git status --short; git fetch -q; git log --oneline HEAD..origin/main; grep -rn "wisps\.setVisible\|wisps\.exit\|wisps\.enter" src; grep -n "fatherTelegraphMesh\|playerDodgedThisSwing\|fatherWindup\b\|fatherWindup =" -n src/narrative/StoryDirector.ts; sed -n "/private updateFatherTrainingSwing/,+40p" src/narrative/StoryDirector.ts; grep -n "story:sparring\|fatherAttackKind" -r src/ui src/main.ts | head; ls /tmp/export_log.py
+  RESULT: M docs/dev-log.md
+ M src/combat/CombatConstants.ts
+ M src/combat/PlayerController.ts
+ M src/entities/BossRig.ts
+ M src/entities/DualWispGuide.ts
+ M src/entities/NpcAnimator.ts
+ M src/game/CharacterAnimator.ts
+ M src/game/HeroRig.ts
+ M src/main.ts
+ M src/narrative/CutsceneDirector.ts
+ M src/narrative/PrologueHouse.ts
+ M src/narrative/PrologueTimelines.ts
+ M src/narrative/StoryDirector.ts
+ M src/world/FoliageAndClutter.ts
+ M src/world/TerrainSystem.ts
+ M src/world/WorldBuilder.ts
+?? src/entities/PathTrail.ts
+?? src/ui/Tutorial.ts
+?? src/world/StoneBridge.ts
+src/narrative/StoryDirector.ts:377:    …[truncated]
+
+> TOOL Bash: sed -n 225,242p src/narrative/StoryDirector.ts; sed -n 2374,2425p src/narrative/StoryDirector.ts; grep -n "story:sparringStep" -A3 src/narrative/StoryDirector.ts | head; grep -n "golden flash\|Shift right\|tap Shift\|step: 2\|step: 3\|text:.*Shift\|text:.*Parry" -i src/narrative/*.ts
+  RESULT: // Father telegraph ring (Gold/Crimson)
+    const tGeo = new THREE.RingGeometry(0.65, 1.05, 24);
+    tGeo.rotateX(-Math.PI / 2);
+    this.fatherTelegraphMesh = new THREE.Mesh(
+      tGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd24c,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.fatherTelegraphMesh.visible = false;
+    this.scene.add(this.fatherTelegraphMesh);
+    this.scene.add(this.villageCastGroup);
+
+      this.fatherTelegraphMesh.scale.setScalar(1.0 …[truncated]
+
+> TOOL Bash: cat > src/ui/TimingCue.ts <<'EOF'
+/**
+ * Timing bar for father's training: a marker runs toward the hit; press the key while it is inside
+ * the bright zone. Replaces the growing ring on the ground, which was hard to read.
+ */
+const CSS = `
+#timing-cue { position: fixed; left: 50%; top: 66%; translate: -50% 0; width: min(420px, 80vw); z-index: 5;
+  pointer-events: none; text-align: center; font: 700 22px/1.2 Cinzel, Georgia, serif; color: #fff1cf;
+  text-shadow: 0 2px 4px #000; --zone: #ffd24c }
+#timing-cue[hidden] { display: none }
+#timing-cue .bar { position: relative; height: 26px; margin-top: 8px; border: 2px solid #c8a24a; border-radius: 14px;
+  background: #14100cd9; overflow: hidden; box-shadow: 0 3px 10px #000a }
+#timing-cue .zone { position: absolute; top: 0; bottom: 0; right: 0; background: var(--zone); opacity: .55 }
+#timing-cue .mark { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #fff; box-shadow: 0 0 10px 3px #fff }
+#timing-cue.now .zone { opacity: 1 }
+#timing-cue.now .label { color: var(--zone); scale: 1.25 }
+#timing-cue .label { transition: scale .08s }`;
+
+export class TimingCue {
+  private readonly el = document.createElement('div');
+  private readonly label: HTMLElement;
+  private readonly zone: HTMLElement;
+  private readonly mark: HTMLElement;
+  private key = '';
+  private start = 1;
+
+  constructor() {
+    const style = document.createElement('style');
+    style.textContent = CSS;
+    document.head.append(style);
+    this.el.id = 'timing-cue';
+    this.el.hidden = true;
+    this.el.innerHTML = '<div class="label"></div><div class="bar"><div class="zone"></div><div class="mark"></div></div>';
+    document.body.append(this.el);
+    this.label = this.el.querySelector('.label')!;
+    this.zone = this.el.querySelector('.zone')!;
+    this.mark = this.el.querySelector('.mark')!;
+  }
+
+  /** `zone` is the share of the bar (from the right) in which the press counts. */
+  show(key: string, zone: number, color: string): void {
+    this.key = key;
+    this.start = 1 - zone;
+    this.el.style.setProperty('--zone', color);
+    this.zone.style.width = `${zone * 100}%`;
+    this.set(0);
+    this.el.hidden = false;
+  }
+
+  set(progress: number): void {
+    const p = Math.max(0, Math.min(1, progress));
+    this.mark.style.left = `${p * 100}%`;
+    const now = p >= this.start;
+    this.el.classList.toggle('now', now);
+    const text = now ? `PRESS ${this.key} NOW!` : `Wait… ${this.key}`;
+    if (this.label.textContent !== text) this.label.textContent = text;
+  }
+
+  hide(): void {
+    this.el.hidden = true;
+  }
+}
+EOF
+python3 -I - <<'EOF'
+import re
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+p='src/narrative/StoryDirector.ts'
+s=open(p).read()
+a=s.index("    // Father telegraph ring (Gold/Crimson)"); b=s.index("    this.scene.add(this.villageCastGroup);",a); s=s[:a]+s[b:]
+s=s.replace("this.fatherTelegraphMesh.visible = false;","this.timingCue.hide();")
+a=s.index("        this.fatherWindup = 0.72;\n"); b=s.index("        bus.emit('audio:sfx', { name: isDodgeStep ? 'telegraph_crimson'",a)
+s=s[:a]+"""        this.fatherWindup = TRAIN_WINDUP;
+        this.playerDodgedThisSwing = false;
+        this.fatherAnim?.setPose('windup', TRAIN_WINDUP);
+        this.timingCue.show(isDodgeStep ? '[SHIFT]' : '[RIGHT CLICK]',
+          (isDodgeStep ? DODGE_ZONE : PARRY_ZONE) / TRAIN_WINDUP, isDodgeStep ? '#ff4a52' : '#ffd24c');
+"""+s[b:]
+s,n=re.subn(r"      this\.fatherTelegraphMesh\.scale\.setScalar\([^\n]*\n","      this.timingCue.set(1 - this.fatherWindup / TRAIN_WINDUP);\n",s); assert n==1
+open(p,'w').write(s)
+sub(p,"isDodgeStep && this.fatherAttackKind !== 'NONE' && this.player.iFrameTimer > 0","isDodgeStep && this.fatherAttackKind !== 'NONE' && this.fatherWindup <= DODGE_ZONE && this.player.iFrameTimer > 0")
+sub(p,"'Try again—step closer and tap Shift right as I swing!'","'Try again—step closer, and tap Sh
+  RESULT: ✓ built in 508ms
+on bridge true after pushing sideways, distance from centre line 4.65
+light pulses start at (s): 1.5 11.5 21.5 31.4
+
+> TOOL Bash: (local environment command, omitted)
+
+> TOOL Bash: git commit -q -m "Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+
+- Parents: walk/run cycle, supper sitting, club grip and strikes (merged with hug and 9-bone dragon work)
+- Dragon flyover tilted into a flying pose
+- Contextual tutorial card; training swing uses a timing bar instead of a ground ring
+- EMBERBOUND difficulty is harder; fairy light shows the road every 10 s
+- Larger stone bridge with solid parapets
+
+Co-Authored-By: Claude Sonnet 5.5 <[REDACTED EMAIL]>" && git push -q && git log --oneline -1 && git status -sb | head -1; TZ=Asia/Bangkok date +%H:%M
+  RESULT: 6fa6801 Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+## main...origin/main
+10:24
+
+=== CLAUDE [2026-12-17 03:24:44 UTC] ===
+push แล้ว (`6fa6801` ขึ้น `main`, 10:24) build ผ่าน และสแกนไม่เจอ token ใน commit
+
+- **ขอบสะพาน:** ผมตีความว่าให้ขอบชนได้ ตอนนี้เดิน หลบ หรือกระโดดออกข้างสะพานไม่ได้แล้ว ยกเว้นตอนบิน ถ้าหมายถึงรอยต่อหรือช่องว่างของโมเดล บอกได้ครับ
+- **ฉากพ่อสอน:** เอาวงบนพื้นออก เปลี่ยนเป็น**แถบจับจังหวะ**กลางจอ ขีดขาววิ่งไปหาโซนสี พอเข้าโซนจะขึ้น `PRESS [SHIFT] NOW!` (หลบ โซนแดง) หรือ `PRESS [RIGHT CLICK] NOW!` (parry โซนทอง) และพ่อง้างช้าลงเป็น 1.2 วินาที
+- **แสงนำทาง:** ทดสอบจำลองแล้วมาทุก 10 วินาที แต่จะขึ้นเฉพาะช่วงที่ออกเดินทางหลังจบบทเปิดเรื่อง และจะไม่ขึ้นถ้าอยู่ใกล้เป้าหมายแล้ว ถ้าช่วงนั้นยังไม่เห็น บอกว่าอยู่ตรงไหนของเกมครับ
+
+แถบจับจังหวะกับการชนขอบสะพานยังไม่ได้ลองเล่นจริง ช่วยเล่นช่วงฝึกและเดินข้ามสะพานดูหนึ่งรอบ ถ้าโอเคผมจะทำ zip ใหม่ให้อัพ itch.io ครับ
+
+=== USER [2026-12-17 03:27:39 UTC] ===
+1. สะพาน ขอบมันไม่ติด ยังขอบไม่ติดดูในรูป
+2. ตอนนี้ monster และ boss เรืองแสงไปตอนโดนตี ทำให้เป็นแค่ effect จางๆ พอ
+
+[Attached files — open these workspace paths to read their contents]
+{"name":"image.png","path":"/home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/.ultron/uploads/741fa2ff50bb70fa/image.png","bytes":2008190}
+
+> TOOL Read: (local environment command, omitted)
+
+> TOOL Bash: git pull -q --ff-only; git log --oneline -3; grep -rn -i "hitflash\|flashTimer\|triggerHitFlash\|hitFlash\|emissive" src/entities/EnemyBase.ts src/entities/ProceduralAnimator.ts src/entities/Boss*.ts | head -40
+  RESULT: 6fa6801 Parent animations, tutorial card, harder difficulty, fairy pathfinder, stone bridge, timing-bar training
+47ad4c5 Merge remote-tracking branch 'origin/main'
+1eaf280 feat(anim): 3-way family hug, 9-bone Ignis Rex rig, fix NPC sinking & boss invisibility
+src/entities/EnemyBase.ts:404:    this.animator.triggerHitFlash(source === 'ice' ? 0x7fd4ff : source === 'cleave' ? 0x38e8ff : 0xffddaa, 0.16);
+src/entities/BossFrostfang.ts:63:        emissive: 0x2277bb,
+src/entities/BossFrostfang.ts:64:        emissiveIntensity: 0.7,
+src/entities/BossRig.ts:448:      .replace('#include <emissivemap_frag …[truncated]
+
+> TOOL Bash: grep -n "computeBaseHeight(\|PlaneGeometry\|segments\|WORLD_SIZE" src/world/TerrainSystem.ts | head; sed -n 190,200p src/world/TerrainSystem.ts; sed -n 258,285p src/world/TerrainSystem.ts
+cat > _h.mjs <<'EOF'
+import { createServer } from 'vite';
+const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { TerrainSystem } = await s.ssrLoadModule('/src/world/TerrainSystem.ts');
+const cfg = await s.ssrLoadModule('/src/world/WorldMapConfig.ts');
+const t = new TerrainSystem(new Proxy({}, { get: () => null }));
+const b = cfg.GOTHIC_BRIDGE_POS, r = cfg.GOTHIC_BRIDGE_ROT_Y, c = Math.cos(r), sn = Math.sin(r);
+const H = (x, z) => t.computeBaseHeight(b.x + x * c + z * sn, b.z - x * sn + z * c);
+console.log('x\\z   ' + [-9,-7,-5,-2.5,0,2.5,5,7,9].join('    '));
+for (const x of [-32,-28,-24,-21,-18,-15,-12,-9,9,11,13,15,17,20,24]) console.log(x, [-9,-7,-5,-2.5,0,2.5,5,7,9].map((z) => H(x, z).toFixed(1)).join('  '));
+await s.close();
+EOF
+timeout 60 node _h.mjs; rm _h.mjs
+  RESULT: 7:  WORLD_SIZE,
+126:    this.geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, SEGMENTS, SEGMENTS);
+138:      const y = this.computeBaseHeight(x, z);
+198:  computeBaseHeight(x: number, z: number): number {
+295:    let h = this.computeBaseHeight(x, z);
+338:    const hL = this.computeBaseHeight(x - eps, z);
+339:    const hR = this.computeBaseHeight(x + eps, z);
+340:    const hD = this.computeBaseHeight(x, z - eps);
+341:    const hU = this.computeBaseHeight(x, z + eps);
+    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY, slope });
+  }
+
+  registerElevatedDisk(cx: number, cz: number, ra …[truncated]
+
+> TOOL Bash: sed -n 126,130p src/entities/ProceduralAnimator.ts; sed -n 376,392p src/entities/ProceduralAnimator.ts; sed -n 250,258p src/world/TerrainSystem.ts; grep -n "return h\b\|return h;" src/world/TerrainSystem.ts; grep -n "SEGMENTS =\|readonly mesh\|this\.mesh = \|WORLD_SIZE =" src/world/*.ts
+python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+p='src/entities/ProceduralAnimator.ts'
+s=open(p).read()
+a=s.index("  private updateHitFlash(dt: number): void {"); b=s.index("entry.mat.emissiveIntensity = entry.baseIntensity;",a)
+b=s.index("\n  }\n",b)+5
+old=s[a:b]
+s=s[:a]+"""  private updateHitFlash(dt: number): void {
+    const flashing = this.hitFlashTimer > 0;
+    if (!flashing && !this.flashLit) return;
+    this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    // A faint tint that fades out: enough to read the hit without blowing out the model.
+    const tint = Math.min(1, this.hitFlashTimer / 0.16) * 0.14;
+    for (const entry of this.flashMats) {
+      entry.mat.emissive.copy(entry.baseEmissive).lerp(this.hitFlashColor, tint);
+      entry.mat.emissiveIntensity = tint > 0 ? entry.baseIntensity || 1 : entry.baseIntensity;
+    }
+    this.flashLit = this.hitFlashTimer > 0;
+  }
+"""+s[b:]
+print(old)
+s=s.replace("  private hitFlashTimer = 0;\n","  private hitFlashTimer = 0;\n  private flashLit = false;\n")
+open(p,'w').write(s)
+EOF
+  RESULT: }
+
+  triggerHitFlash(colorHex = 0xffddbb, duration = 0.14): void {
+    this.hitFlashColor.setHex(colorHex);
+    this.hitFlashTimer = Math.max(this.hitFlashTimer, duration);
+  private updateHitFlash(dt: number): void {
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      const ratio = this.hitFlashTimer > 0 ? 1 : 0;
+      for (let i = 0; i < this.flashMats.length; i++) {
+        const entry = this.flashMats[i];
+        if (ratio > 0) {
+          entry.mat.emissive.copy(this.hitFlashColor);
+          entry.mat.emissiveIntensity = 1.65;
+         …[truncated]
+
+> TOOL Bash: sed -n 276,292p src/world/TerrainSystem.ts
+  RESULT: // Misty plunge pool at the foot of the waterfall
+    const dPool = Math.hypot(x - (WATERFALL_POS.x + 5.0), z - WATERFALL_POS.z);
+    h = THREE.MathUtils.lerp(h, -2.6, (1.0 - smoothstep(5.0, 10.5, dPool)) * (1.0 - cliffCore));
+
+    // Layered Jagged Asymmetrical Alpine Mountain Rim framing the entire 420m world (ZERO smooth cones!)
+    const radial = Math.max(Math.abs(x), Math.abs(z));
+    if (radial > 146) {
+      const rimT = smoothstep(146, 206, radial);
+      const sharpPeak = ridgeNoise(x * 1.35, z * 1.35);
+      const cragDetail = ridgeNoise(x * 2.8 + 41.0, z * 2.8 - 27.0);
+      const p …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+t='src/world/TerrainSystem.ts'
+sub(t,"""      h += Math.pow(rimT, 1.55) * peaks;
+    }
+
+    return h;""","""      h += Math.pow(rimT, 1.55) * peaks;
+    }
+
+    return this.bridgeAbutments(x, z, h);""")
+sub(t,"  /** Multi-scale handcrafted heightmap","""  /**
+   * The river crosses the bridge at an angle, which left one corner of each bridge end hanging over
+   * the bank. Build up (or trim) the ground there so the road meets the stonework across its width.
+   */
+  private bridgeAbutments(x: number, z: number, h: number): number {
+    const c = Math.cos(GOTHIC_BRIDGE_ROT_Y), s = Math.sin(GOTHIC_BRIDGE_ROT_Y);
+    const dx = x - GOTHIC_BRIDGE_POS.x, dz = z - GOTHIC_BRIDGE_POS.z;
+    const along = dx * c - dz * s, across = Math.abs(dx * s + dz * c);
+    if (along < -30 || along > 24 || across > 11) return h;
+    const side = 1.0 - smoothstep(6.8, 11, across);
+    const { rampStart, rampBase, deck, end } = BRIDGE;
+    // North end: level with the deck, then climbing with the road.
+    const north = side * smoothstep(9.5, end - 1, along) * (1.0 - smoothstep(18, 23, along));
+    h = THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(deck - 0.08, 5.3, smoothstep(end, 21, along)), north);
+    // South end: level with the foot of the ramp.
+    const south = side * smoothstep(-29, -24, along) * (1.0 - smoothstep(rampStart + 0.5, rampStart + 3.5, along));
+    return THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(rampBase - 0.04, 2.4, smoothstep(-rampStart, 29, -along)), south);
+  }
+
+  /** Multi-scale handcrafted heightmap""")
+EOF
+npm run build 2>&1 | grep -E "error|built in"
+grep -n "GOTHIC_BRIDGE" src/world/TerrainSystem.ts | head -3
+cat > _rigtest.html <<'EOF'
+<body style="margin:0;background:#8a8f99"><script type="module">
+import * as THREE from 'three';
+import { TerrainSystem } from '/src/world/TerrainSystem.ts';
+import { buildStoneBridge } from '/src/world/StoneBridge.ts';
+import { GOTHIC_BRIDGE_POS as B, GOTHIC_BRIDGE_ROT_Y as R } from '/src/world/WorldMapConfig.ts';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1400, 900); document.body.appendChild(r.domElement);
+const tex = new THREE.DataTexture(new Uint8Array([128,128,255,255]), 1, 1); tex.needsUpdate = true;
+const t = new TerrainSystem(new Proxy({}, { get: () => tex }));
+const s = new THREE.Scene(); s.background = new THREE.Color(0xb8c6d6);
+s.add(new THREE.HemisphereLight(0xdfeaff, 0x554a3a, 1.5)); const sun = new THREE.DirectionalLight(0xfff0d8, 2); sun.position.set(8, 20, 10); s.add(sun);
+s.add(new THREE.Mesh(t.geometry, new THREE.MeshStandardMaterial({ color: 0x6f8a52, flatShading: true })));
+const b = buildStoneBridge(); b.position.set(B.x, 0, B.z); b.rotation.y = R; s.add(b);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshStandardMaterial({ color: 0x2f6f96 })); water.rotation.x = -Math.PI / 2; water.position.set(B.x, -0.9, B.z); s.add(water);
+const w = (x, y, z) => new THREE.Vector3(B.x + x * Math.cos(R) + z * Math.sin(R), y, B.z - x * Math.sin(R) + z * Math.cos(R));
+r.setScissorTest(true);
+[[[0, 55, 1], [0, 0, 0], 0, 450], [[1, 55, 0], [-2, 0, 0], 700, 450], [[-32, 12, 14], [-17, 0, 0], 0, 0], [[26, 16, 16], [11, 1, 0], 700, 0]].forEach(([p, a, x, y]) => {
+  const cam = new THREE.PerspectiveCamera(45, 700 / 450, 0.5, 400); cam.position.copy(w(...p)); cam.lookAt(w(...a));
+  r.setViewport(x, y, 700, 450); r.setScissor(x, y, 700, 450); r.render(s, cam);
+});
+window.done = true;
+</script>
+EOF
+cd /tmp/shot && timeout 250 node r.mjs
+
+> TOOL Read: /tmp/shot/rig.png
+  RESULT: ✓ built in 496ms
+3:  GOTHIC_BRIDGE_POS,
+4:  GOTHIC_BRIDGE_ROT_Y,
+181:    const along = (d: number) => [GOTHIC_BRIDGE_POS.x + Math.cos(GOTHIC_BRIDGE_ROT_Y) * d, GOTHIC_BRIDGE_POS.z - Math.sin(GOTHIC_BRIDGE_ROT_Y) * d] as const;
+Failed to load resource: the server responded with a status of 404 (Not Found)
+Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making
+  RESULT: 
+
+> TOOL Bash: rm _rigtest.html && npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 498ms
+ M src/entities/ProceduralAnimator.ts
+ M src/world/TerrainSystem.ts
+10:28
+
+=== CLAUDE [2026-12-17 03:28:43 UTC] ===
+แก้แล้วทั้งสองข้อ build ผ่าน ยังไม่ได้ push
+
+1. **ขอบสะพาน:** สาเหตุคือแม่น้ำตัดสะพานแบบเฉียง มุมหัวสะพานจึงลอยเหนือน้ำ ผมปรับพื้นดินทั้งสองฝั่งให้ขึ้นมาชนหัวสะพานเต็มความกว้าง ภาพ render พื้นดินกับสะพานแสดงว่าติดกันทั้งสองหัวแล้ว
+2. **แสงตอนโดนตี:** monster และ boss เปลี่ยนจากสว่างจ้าทั้งตัวเป็นติดสีจางๆ แล้วค่อยๆ หายไป
+
+ช่วย refresh แล้วเดินข้ามสะพานกับตีมอนสเตอร์สักตัว ถ้าโอเคบอก "push" ครับ (ตอนนี้ 10:28)
+
+=== USER [2026-12-17 03:31:05 UTC] ===
+push เลยย
+
+> TOOL Bash: (local environment command, omitted)

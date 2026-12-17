@@ -8,6 +8,7 @@ import {
   ZONES,
   WATERFALL_POS,
 } from './WorldMapConfig';
+import { BRIDGE } from './StoneBridge';
 import type { BakedTextures } from '../shaders/TextureBaker';
 import { createTerrainSplatMaterial } from '../shaders/TerrainSplatShader';
 
@@ -117,6 +118,7 @@ export class TerrainSystem {
     hz: number;
     y: number;
     rotY: number;
+    slope: number;
   }> = [];
   private readonly elevatedDisks: Array<{ cx: number; cz: number; radius: number; y: number }> = [];
 
@@ -175,15 +177,40 @@ export class TerrainSystem {
     this.mesh.updateMatrix();
 
     // Register Gothic Bridge walkable deck aligned straight along the road crossing the river (exact top surface y = 2.64m)
-    this.registerElevatedRect(GOTHIC_BRIDGE_POS.x, GOTHIC_BRIDGE_POS.z, 11.8, 3.3, 2.64, GOTHIC_BRIDGE_ROT_Y);
+    // The deck and the south ramp of the great bridge (slope is height gained per metre along +x).
+    const along = (d: number) => [GOTHIC_BRIDGE_POS.x + Math.cos(GOTHIC_BRIDGE_ROT_Y) * d, GOTHIC_BRIDGE_POS.z - Math.sin(GOTHIC_BRIDGE_ROT_Y) * d] as const;
+    const { deck, end, rampTop, rampStart, rampBase } = BRIDGE;
+    const hz = BRIDGE.halfWidth - 0.3;
+    this.registerElevatedRect(...along((rampTop + end) / 2), (end - rampTop) / 2, hz, deck, GOTHIC_BRIDGE_ROT_Y);
+    this.registerElevatedRect(...along((rampStart + rampTop) / 2), (rampTop - rampStart) / 2, hz,
+      (deck + rampBase) / 2, GOTHIC_BRIDGE_ROT_Y, (deck - rampBase) / (rampTop - rampStart));
   }
 
-  registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0): void {
-    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY });
+  registerElevatedRect(cx: number, cz: number, hx: number, hz: number, y: number, rotY = 0, slope = 0): void {
+    this.elevatedRects.push({ cx, cz, hx, hz, y, rotY, slope });
   }
 
   registerElevatedDisk(cx: number, cz: number, radius: number, y: number): void {
     this.elevatedDisks.push({ cx, cz, radius, y });
+  }
+
+  /**
+   * The river crosses the bridge at an angle, which left one corner of each bridge end hanging over
+   * the bank. Build up (or trim) the ground there so the road meets the stonework across its width.
+   */
+  private bridgeAbutments(x: number, z: number, h: number): number {
+    const c = Math.cos(GOTHIC_BRIDGE_ROT_Y), s = Math.sin(GOTHIC_BRIDGE_ROT_Y);
+    const dx = x - GOTHIC_BRIDGE_POS.x, dz = z - GOTHIC_BRIDGE_POS.z;
+    const along = dx * c - dz * s, across = Math.abs(dx * s + dz * c);
+    if (along < -30 || along > 24 || across > 11) return h;
+    const side = 1.0 - smoothstep(6.8, 11, across);
+    const { rampStart, rampBase, deck, end } = BRIDGE;
+    // North end: level with the deck, then climbing with the road.
+    const north = side * smoothstep(9.5, end - 1, along) * (1.0 - smoothstep(18, 23, along));
+    h = THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(deck - 0.08, 5.3, smoothstep(end, 21, along)), north);
+    // South end: level with the foot of the ramp.
+    const south = side * smoothstep(-29, -24, along) * (1.0 - smoothstep(rampStart + 0.5, rampStart + 3.5, along));
+    return THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(rampBase - 0.04, 2.4, smoothstep(-rampStart, 29, -along)), south);
   }
 
   /** Multi-scale handcrafted heightmap with terraced plateaus, river gorge, and dramatic perimeter mountain ridges. */
@@ -279,7 +306,7 @@ export class TerrainSystem {
       h += Math.pow(rimT, 1.55) * peaks;
     }
 
-    return h;
+    return this.bridgeAbutments(x, z, h);
   }
 
   /** Returns walkable ground height (including bridges, floating rocks, citadel deck, and active Cleave gashes). */
@@ -307,8 +334,9 @@ export class TerrainSystem {
       const s = Math.sin(r.rotY);
       const rx = lx * c - lz * s;
       const rz = lx * s + lz * c;
-      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= r.y - 3.2) {
-        h = Math.max(h, r.y);
+      const top = r.y + rx * r.slope;
+      if (Math.abs(rx) <= r.hx && Math.abs(rz) <= r.hz && currentY >= top - 3.2) {
+        h = Math.max(h, top);
       }
     }
 

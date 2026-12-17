@@ -10,6 +10,7 @@ import {
   GOTHIC_BRIDGE_ROT_Y,
   ZONES,
 } from './WorldMapConfig';
+import { buildStoneBridge } from './StoneBridge';
 import { bus } from '../core/EventBus';
 import { WorldMorphUniforms } from '../shaders/WorldMorphInjector';
 import { OpenWorldDressing } from './OpenWorldDressing';
@@ -167,11 +168,9 @@ export class WorldBuilder {
     // =========================================================================
     // ZONE 1: FROSTFANG RIVER VALLEY (-95, 35)
     // =========================================================================
-    const bridge = assets.instantiate('env_gothic_bridge').root;
-    // Align straight along the cobblestone road across the river, spanning bank-to-bank with top deck at y = 2.64m
-    bridge.position.set(GOTHIC_BRIDGE_POS.x, -2.30, GOTHIC_BRIDGE_POS.z);
+    const bridge = buildStoneBridge();
+    bridge.position.set(GOTHIC_BRIDGE_POS.x, 0, GOTHIC_BRIDGE_POS.z);
     bridge.rotation.y = GOTHIC_BRIDGE_ROT_Y;
-    bridge.scale.set(1.25, 0.34, 1.15);
     this.zoneStaticGroups[1].add(bridge);
 
     const pineCoords: Array<[number, number]> = [

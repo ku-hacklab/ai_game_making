@@ -182,8 +182,9 @@ export class EnemyBase implements CombatTarget {
       this.animator = new MobAnimator(cfg.assetKey);
     } else {
       const inst = assets.instantiate(cfg.assetKey);
+      const limbs = BossRig.attach(cfg.assetKey, inst.root);
       const animator = new ProceduralAnimator(inst.root, inst.animations, cfg.height, this.isAerial);
-      animator.limbs = BossRig.attach(cfg.assetKey, inst.root);
+      animator.limbs = limbs;
       this.animator = animator;
     }
     this.animator.root.position.copy(this.position);
