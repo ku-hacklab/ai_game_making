@@ -1,5 +1,5 @@
 /**
- * Contextual "how to play" card on the right side of the HUD. One tip at a time, each shown once per
+ * Contextual "how to play" card in the bottom-right corner of the HUD. One tip at a time, each shown once per
  * run: it appears when the move becomes available and leaves after the player tries it (or times out).
  * It lives inside #hud, so it hides together with the HUD during cutscenes, menus and inventory.
  */
@@ -62,16 +62,16 @@ const TIPS: Tip[] = [
 ];
 
 const CSS = `
-#hud .tutorial { right: var(--right); top: 52%; width: 300px; transform-origin: top right; padding: 14px 18px 14px;
-  background: #14100ce0; border: 1px solid var(--gold); border-radius: 12px; box-shadow: 0 4px 14px #0008;
-  opacity: 0; translate: 16px 0; transition: opacity .3s, translate .3s }
+#hud .tutorial { right: var(--right); bottom: calc(var(--bottom) + 130px); width: 224px; transform-origin: bottom right; padding: 9px 12px 10px;
+  background: #14100ce0; border: 1px solid var(--gold); border-radius: 9px; box-shadow: 0 3px 10px #0008;
+  opacity: 0; translate: 12px 0; transition: opacity .3s, translate .3s }
 #hud .tutorial.shown { opacity: 1; translate: 0 0 }
-#hud .tutorial kbd { display: inline-block; min-width: 38px; margin-right: 6px; padding: 6px 10px; text-align: center;
-  font: 600 15px/1 system-ui, sans-serif; color: #fff1cf; border: 1px solid var(--gold); border-radius: 7px;
-  box-shadow: inset 0 0 0 3px #14100c, inset 0 0 0 4px #c8a24a66 }
-#hud .tutorial h4 { margin: 10px 0 4px; font-size: 21px; color: #ffdf88 }
-#hud .tutorial p { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #f4ead2 }
-@media (max-width: 760px) { #hud .tutorial { width: 220px; top: 34%; scale: .8 } }`;
+#hud .tutorial kbd { display: inline-block; min-width: 28px; margin-right: 4px; padding: 4px 7px; text-align: center;
+  font: 600 12px/1 system-ui, sans-serif; color: #fff1cf; border: 1px solid var(--gold); border-radius: 5px }
+#hud .tutorial h4 { margin: 6px 0 2px; font-size: 15px; color: #ffdf88 }
+#hud .tutorial p { margin: 0; font: 12px/1.45 system-ui, sans-serif; color: #f4ead2 }
+#hud .hints { display: none } /* the tutorial card teaches the controls */
+@media (max-width: 760px) { #hud .tutorial { width: 190px; bottom: calc(var(--bottom) + 200px); scale: .85 } }`;
 
 export class Tutorial {
   private readonly el = document.createElement('section');
