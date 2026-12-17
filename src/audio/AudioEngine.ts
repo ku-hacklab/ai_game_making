@@ -842,7 +842,9 @@ export class AudioEngine {
       name === 'parry_block' ||
       // The ice recordings sound like breaking glass; the procedural ice is a low crunch.
       name === 'ice_cast' ||
-      name === 'ice_shatter';
+      name === 'ice_shatter' ||
+      // Each extra cleave line raised the recording's pitch into a "ting"; the synth stays low.
+      name === 'cleave_line';
     if (!useProceduralFoley && !this.synthOnly.has(name) && this.files && this.playFileSfx(name, vol, pitch)) return;
     if (this.playLoose(name, vol)) return;
 
@@ -922,10 +924,13 @@ export class AudioEngine {
         this.noise({ dur: 0.7, freq: 120, end: 700, q: 1.8, gain: 0.35 * vol, attack: 0.55, wet: 0.6 });
         this.swell([65.41, 98], vol, 0.45, 0.5, 0.5);
         break;
-      case 'cleave_line':
-        this.noise({ dur: 0.18, freq: 300, end: 850, q: 2.5, gain: 0.7 * vol, attack: 0.03, wet: 0.3 });
-        this.punch(0.3 * vol, 0.1, 140, 60, 800, 0.1, 0.03);
+      case 'cleave_line': {
+        // Low air-cut: dark swish that rises only slightly per extra line (pitch capped at 1.15).
+        const lp = Math.min(1.15, p);
+        this.noise({ dur: 0.2, freq: 200 * lp, end: 520 * lp, q: 1.6, gain: 0.6 * vol, attack: 0.03, wet: 0.25 });
+        this.punch(0.35 * vol, 0.14, 120, 48, 700, 0.1, 0.03);
         break;
+      }
       case 'cleave_silence':
         this.triggerSakugaSilence(45);
         break;
