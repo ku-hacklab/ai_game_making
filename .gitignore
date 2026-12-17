@@ -6,3 +6,6 @@ dist/
 *.local
 .DS_Store
 *.zip
+.tmp-video/
+exports/
+pitch/
