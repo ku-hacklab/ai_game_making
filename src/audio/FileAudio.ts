@@ -29,9 +29,11 @@ interface LoopVoice {
 const MUSIC_CACHE = 4;
 /** Recordings with a lot of 2–6 kHz "ting" energy (measured): routed through an extra darkening filter. */
 const BRIGHT_SFX = new Set([
-  'parry', 'ice_shatter', 'cleave_cut', 'cleave_sheath', 'air_dash', 'steam_blast', 'ice_cast',
+  'parry', 'cleave_cut', 'cleave_sheath', 'air_dash', 'steam_blast',
   'mantis_cry', 'mantis_death', 'mantis_hurt',
 ]);
+/** Glassy ice recordings: pitched down and cut hard above 3 kHz so they read as heavy ice, not breaking glass. */
+const DEEP_SFX: Record<string, number> = { ice_shatter: 0.78, ice_cast: 0.84 };
 const DUCK_VOICE = 0.32; // ≈ −10 dB
 const DUCK_HIT = 0.5; // ≈ −6 dB
 
@@ -49,6 +51,8 @@ export class FileAudio {
   private sfxBus: GainNode;
   /** Extra tone-down stage for BRIGHT_SFX, feeding sfxBus. */
   private sfxDark: AudioNode;
+  /** Heavier tone-down stage for DEEP_SFX, feeding sfxBus. */
+  private sfxDeep: AudioNode;
   private voiceBus: GainNode;
   private duck: GainNode;
 
@@ -96,6 +100,22 @@ export class FileAudio {
     dark.Q.value = 0.5;
     notch.connect(dark).connect(this.sfxBus);
     this.sfxDark = notch;
+    const deepCut = ctx.createBiquadFilter();
+    deepCut.type = 'lowpass';
+    deepCut.frequency.value = 2400;
+    deepCut.Q.value = 0.6;
+    const deepCut2 = ctx.createBiquadFilter();
+    deepCut2.type = 'lowpass';
+    deepCut2.frequency.value = 2400;
+    deepCut2.Q.value = 0.6;
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowshelf';
+    body.frequency.value = 300;
+    body.gain.value = 4;
+    const lift = ctx.createGain();
+    lift.gain.value = 1.25; // make up for the removed top end
+    deepCut.connect(deepCut2).connect(body).connect(lift).connect(this.sfxBus);
+    this.sfxDeep = deepCut;
     this.voiceBus.connect(out);
   }
 
@@ -272,10 +292,11 @@ export class FileAudio {
     const t = this.tracks.get(id)!;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = rate;
+    const deep = DEEP_SFX[id];
+    src.playbackRate.value = rate * (deep ?? 1);
     const g = this.ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(BRIGHT_SFX.has(id) ? this.sfxDark : this.sfxBus);
+    src.connect(g).connect(deep ? this.sfxDeep : BRIGHT_SFX.has(id) ? this.sfxDark : this.sfxBus);
     src.start(0, t.syncAt ?? 0);
     src.onended = () => g.disconnect();
     return true;

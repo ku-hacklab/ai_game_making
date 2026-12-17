@@ -36,7 +36,7 @@ const ZONE_CUTOFF = [900, 1200, 1000, 820, 1100];
 const ANVIL_MODES = [140, 230, 370, 520, 710, 950];
 
 /** Synth SFX name → recorded file id in public/audio/audio-manifest.json. */
-const SFX_FILE: Record<string, string> = {
+export const SFX_FILE: Record<string, string> = {
   hit_wood: 'hit_1',
   hit_blade: 'hit_2',
   hit_heavy: 'hit_3',
@@ -157,6 +157,8 @@ interface NoiseOpts {
  * - Noise-based foley (whooshes, membrane punches, inharmonic metal), trailer braams, warm pad score
  */
 export class AudioEngine {
+  /** Cues that skip the recording and use the procedural version (DEV sound board can edit it). */
+  readonly synthOnly = new Set<string>();
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -838,7 +840,7 @@ export class AudioEngine {
       name === 'parry_wood' ||
       name === 'parry_steel' ||
       name === 'parry_block';
-    if (!useProceduralFoley && this.files && this.playFileSfx(name, vol, pitch)) return;
+    if (!useProceduralFoley && !this.synthOnly.has(name) && this.files && this.playFileSfx(name, vol, pitch)) return;
     if (this.playLoose(name, vol)) return;
 
     switch (name) {
