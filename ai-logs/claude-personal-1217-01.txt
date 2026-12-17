@@ -4871,3 +4871,165 @@ Shell cwd was reset to /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_gam
 push เลยย
 
 > TOOL Bash: (local environment command, omitted)
+
+=== CLAUDE [2026-12-17 03:31:21 UTC] ===
+push แล้ว (`45ae8de` บน `main`) และทำ zip ใหม่จากโค้ดล่าสุดแล้ว ขนาดราว 46 MB อยู่ใน artifacts ชื่อ `emberbound-web.zip`
+
+**อัพขึ้น itch.io** (ทำเลยตอนนี้ ส่งได้ถึง 15:00):
+1. เข้าหน้าเกม → **Edit game** → ส่วน **Uploads**
+2. ลบไฟล์เก่า แล้วอัพ `emberbound-web.zip` ตัวใหม่
+3. ติ๊ก **This file will be played in the browser**
+4. กด **Save** แล้วเปิดหน้าเกมแบบ private window เพื่อเช็กว่าเล่นได้
+
+**ก่อนส่ง ลองรอบสุดท้ายบน itch.io:** เริ่มเกมใหม่ ฝึกกับพ่อ ข้ามสะพาน ตีมอนสเตอร์ และกด `F9` ดูตอนจบ เพราะท่ากอดครอบครัวที่รวมกับโค้ดเพื่อนยังไม่มีใครเช็ก
+
+แนะนำให้ส่งลิงก์ itch.io กับ repo ภายใน **14:00** จะได้มีเวลาเผื่อแก้ครับ
+
+=== USER [2026-12-17 03:32:14 UTC] ===
+แล้วแก้ให้แสงสีตอนผู้เล่นตี หรือ monster ตาย เอา effect ระเบิด แสง จ้าๆ เกินไป หรือ ไม่จำเป็น ออกไปหน่อย เอาแค่ที่จำเป็น
+
+> TOOL Bash: cd /home/ubuntu/dev-server/ultron/workspace/hackathon/ai_game_making/src && grep -rn "bus\.on('combat:\|bus\.on('enemy:\|bus\.on('boss:\|bus\.on('vfx:\|bus\.on('loot\|bus\.on('player:" --include=*.ts . | grep -v "audio\|Audio" ; grep -n "bloom\|Bloom" -i core/Engine.ts | head -20
+  RESULT: main.ts:413:  bus.on('vfx:radialShock', ({ position, strength, duration }) => engine.triggerRadialShockwave(position, strength, duration));
+main.ts:595:  bus.on('combat:hitstop', ({ duration, timeScale }) => {
+main.ts:601:  bus.on('combat:playerDamaged', () => engine.triggerDamageFlash(0.85));
+main.ts:602:  bus.on('combat:parentsGrace', ({ position }) => {
+main.ts:606:  bus.on('vfx:impactFrame', ({ blackoutMs, invertMs, bloomBoost }) =>
+game/Progression.ts:67:    bus.on('enemy:killed', (ev) => {
+game/Progression.ts:71:    bus.on('boss:defeated', ({ id }) => {
+game/LootSystem.ts:91:    bus.on(' …[truncated]
+
+> TOOL Bash: sed -n 250,312p core/Engine.ts; sed -n 440,500p vfx/VFXManager.ts; grep -n "onMeleeHitCallback\s*=" -A30 main.ts | head -45; sed -n 595,620p main.ts; grep -n "die()\|'enemy:killed'\|private die\|protected die" -A18 entities/EnemyBase.ts | grep -n "vfx\|emit\|spawn\|fx\." ; grep -rn "vfx:impactFrame'\|vfx:radialShock'\|pulseBloom\|triggerImpactFrame" --include=*.ts . | grep emit\\\|pulse\\\|trigger | head -30
+  RESULT: triggerImpactFrame(
+    blackoutMs: number,
+    invertMs: number,
+    bloomBoost = 1.4,
+    blackoutStrength = 0.95,
+    invertStrength = 1.0,
+  ): void {
+    this.impactBlackoutTimer = Math.max(this.impactBlackoutTimer, blackoutMs * 0.001);
+    this.impactInvertTimer = Math.max(this.impactInvertTimer, (blackoutMs + invertMs) * 0.001);
+    this.impactBlackoutStrength = Math.max(this.impactBlackoutStrength, blackoutStrength);
+    this.impactInvertStrength = Math.max(this.impactInvertStrength, invertStrength);
+    this.bloomBoost = Math.max(this.bloomBoost, bloomBoost);
+  }
+
+  /** Fires a screen …[truncated]
+
+> TOOL Bash: grep -n "vfx\.\|fx\.\|this\.fx\b\|emit('vfx\|emit('camera:fov" entities/EnemyBase.ts entities/Boss*.ts entities/EnemyManager.ts combat/PlayerController.ts | grep -v "^.*import" | head -60; grep -n "onHit\|onKill\|onDeath\|onEnemy\w*\s*=" -A8 main.ts | head -60; grep -n "^  spawn\w*(\|^  [a-zA-Z]*(.*): void {" vfx/VFXManager.ts | head -50
+  RESULT: entities/EnemyBase.ts:298:    this.vfx.spawnClouds(pos, 0x3b3330, 8, 3.2, 0.5, 1.8, 0.75, 1.4);
+entities/EnemyBase.ts:354:        this.vfx.spawnBurst(c, 0xbfeeff, 22, 7, 0.35, 0.6, -14);
+entities/EnemyBase.ts:387:      this.vfx.spawnRing(this.position, 0xffd24c, 0.5, this.radius * 3.5, 0.45);
+entities/EnemyBase.ts:405:    this.vfx.spawnBurst(
+entities/EnemyBase.ts:419:      this.vfx.fx.burst(_projOrigin, pal, { count: Math.round(18 * k), speed: 5 + 2 * k, size: 0.45 * k, life: 0.35, smoke: source === 'melee' ? 2 : 0 });
+entities/EnemyBase.ts:442:    this.vfx.spawnClouds(_projOrigin, color, 3,  …[truncated]
+
+> TOOL Bash: sed -n 489,530p vfx/VFXManager.ts; sed -n 671,730p vfx/VFXManager.ts; sed -n 345,462p entities/EnemyBase.ts; sed -n 576,594p main.ts; grep -n "boss:defeated" -r . ; grep -n "triggerImpact(" -r . | wc -l; grep -n "die()" -A16 entities/Boss{Frostfang,Mantis,Phoenix}.ts | grep vfx
+  RESULT: triggerImpact(tier: ImpactTier, worldPos: THREE.Vector3): void {
+    const blackoutMs = tier === 'ULTIMATE' ? 48 : tier === 'HEAVY' ? 38 : 22;
+    const invertMs = tier === 'ULTIMATE' ? 72 : tier === 'HEAVY' ? 58 : 34;
+    const bloomBoost = tier === 'ULTIMATE' ? 1.9 : tier === 'HEAVY' ? 1.4 : 0.85;
+    const blackoutStr = tier === 'ULTIMATE' ? 0.98 : tier === 'HEAVY' ? 0.9 : 0.82;
+    const invertStr = tier === 'ULTIMATE' ? 1.0 : tier === 'HEAVY' ? 0.92 : 0.72;
+    const hitStop = tier === 'ULTIMATE' ? 0.055 : tier === 'HEAVY' ? 0.042 : 0.032;
+
+    // Beat 1: Instant Hit-Stop + Millisecond Bl …[truncated]
+
+> TOOL Bash: grep -n "pendingWhipTimer <= 0\|pendingWhipTimer > 0" -A22 vfx/VFXManager.ts; grep -n "opacity\|intensity\|uOpacity" vfx/ParticleFX.ts | head -20
+  RESULT: 816:    if (this.pendingWhipTimer > 0) {
+817-      this.pendingWhipTimer -= unscaledDt;
+818:      if (this.pendingWhipTimer <= 0) {
+819-        const tier = this.pendingWhipTier;
+820-        this.engine?.triggerRadialShockwave(
+821-          this.pendingWhipPos,
+822-          tier === 'ULTIMATE' ? 1.15 : tier === 'HEAVY' ? 0.85 : 0.45,
+823-          tier === 'ULTIMATE' ? 0.52 : 0.38,
+824-        );
+825-        if (tier !== 'LIGHT') {
+826-          this.engine?.triggerSpeedLines(tier === 'ULTIMATE' ? 0.95 : 0.65, 0.36);
+827-        }
+828-        bus.emit('camera:fovSurge', { delta: this.pending …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+import re
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+v='vfx/VFXManager.ts'
+s=open(v).read()
+a=s.index("    const blackoutMs = tier === 'ULTIMATE' ? 48"); b=s.index("    const hitStop = tier ===",a)
+s=s[:a]+"    // No black/white screen flashes: a short hit-stop, a soft bloom accent and camera shake carry the hit.\n    const bloomBoost = tier === 'ULTIMATE' ? 0.45 : tier === 'HEAVY' ? 0.2 : 0;\n"+s[b:]
+s=s.replace("    this.engine?.triggerImpactFrame(blackoutMs, invertMs, bloomBoost, blackoutStr, invertStr);\n    if (tier !== 'LIGHT') {\n      this.audio?.triggerSakugaSilence(blackoutMs);\n    }\n",
+            "    this.engine?.pulseBloom(bloomBoost);\n    if (tier !== 'LIGHT') this.audio?.triggerSakugaSilence(30);\n")
+s=s.replace("    this.pendingWhipTimer = blackoutMs * 0.001;","    this.pendingWhipTimer = 0.03;")
+s=s.replace("tier === 'ULTIMATE' ? 1.15 : tier === 'HEAVY' ? 0.85 : 0.45,","tier === 'ULTIMATE' ? 0.7 : tier === 'HEAVY' ? 0.4 : 0.15,")
+s=s.replace("""    slot.light.intensity = intensity;
+    slot.peakIntensity = intensity;""","""    intensity *= 0.4; // spell lights used to wash the whole scene white
+    slot.light.intensity = intensity;
+    slot.peakIntensity = intensity;""")
+s=s.replace("""    f.startScale = startScale;
+    f.endScale = endScale;
+    const mat = f.mesh.material as THREE.MeshBasicMaterial;
+    mat.color.setHex(colorHex);
+    mat.opacity = 1.0;
+    f.mesh.scale.setScalar(startScale);""","""    f.startScale = startScale * 0.6;
+    f.endScale = endScale * 0.55;
+    const mat = f.mesh.material as THREE.MeshBasicMaterial;
+    mat.color.setHex(colorHex);
+    mat.opacity = 0.7;
+    f.mesh.scale.setScalar(f.startScale);""")
+assert 'mat.opacity = 0.7' in s and 'intensity *= 0.4' in s and 'pulseBloom(bloomBoost)' in s
+open(v,'w').write(s)
+e='entities/EnemyBase.ts'
+s=open(e).read()
+a=s.index("    this.vfx.spawnBurst(\n      this.position.clone().add(new THREE.Vector3(0, this.height * 0.55, 0)),")
+b=s.index("    if (!this.isBoss && this.state !== 'FROZEN') {",a)
+s=s[:a]+"""    {
+      // One small elemental puff toward the attacker side
+      _projOrigin.set(this.position.x - knockbackDir.x * this.radius * 0.6, this.position.y + this.height * 0.55, this.position.z - knockbackDir.z * this.radius * 0.6);
+      const pal = source === 'ice' ? 'FROST' : source === 'cleave' ? 'ARC' : source === 'parry_reflect' ? 'SOLAR' : 'FIRE';
+      const k = Math.min(1.5, 0.6 + finalDmg / 60);
+      this.vfx.fx.burst(_projOrigin, pal, { count: Math.round(6 * k), speed: 4 + k, size: 0.3 * k, life: 0.28, smoke: source === 'melee' ? 1 : 0 });
+    }
+
+"""+s[b:]
+s=s.replace("this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0)), 0xff8c42, 18, 8, 0.55, 0.7, -8);\n","")
+s=s.replace("this.vfx.fx.burst(_projOrigin, 'FIRE', { count: 50, speed: 6, size: 0.8 + this.radius * 0.3, life: 0.8, smoke: 18, upward: 0.9 });",
+            "// Death: mostly smoke with a few embers\n    this.vfx.fx.burst(_projOrigin, 'FIRE', { count: 10, speed: 3.5, size: 0.4 + this.radius * 0.15, life: 0.6, smoke: 14, upward: 0.9 });")
+s=s.replace("this.vfx.spawnBurst(c, 0xbfeeff, 22, 7, 0.35, 0.6, -14);","this.vfx.spawnBurst(c, 0xbfeeff, 10, 6, 0.28, 0.45, -14);")
+open(e,'w').write(s)
+m='main.ts'
+s=open(m).read()
+a=s.index("      vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16"); 
+s=s.replace("vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);",
+            "vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 12 : 6, isHeavy ? 11 : 8, isHeavy ? 0.7 : 0.55, 0.3, -15);")
+a=s.index("        vfx.triggerImpact('LIGHT', player.position);\n        vfx.spawnRing(player.position, wpnCol"); b=s.index("        interactivity.affectArea(player.position, 5.2",a)
+s=s[:a]+"        vfx.spawnClouds(player.position, 0xd8c8b0, 6, 5, 0.6, 1.8, 0.5, 1.2);\n        bus.emit('camera:tr
+  RESULT: ✓ built in 486ms
+ src/entities/EnemyBase.ts | 23 +++++++----------------
+ src/main.ts               | 14 +++++---------
+ src/vfx/VFXManager.ts     | 26 +++++++++++---------------
+ 3 files changed, 23 insertions(+), 40 deletions(-)
+    if (isClub) {
+      // Restrained grounded club impact: small subtle sparks/dust, NO oversized rings/blackout/scorch decals
+      const clubSparkCol = player.weaponTier === 1 ? 0xb8e8ff : 0xeadbc8;
+      vfx.spawnSparks(hitPos, clubSparkCol, isHeavy ? 8 : 4, isHeavy ? 9 : 6, 0.55, 0.26, -15);
+    } else {
+      vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 12 : 6, is …[truncated]
+
+=== CLAUDE [2026-12-17 03:32:47 UTC] ===
+ลดเอฟเฟกต์แสงและระเบิดแล้ว build ผ่าน ยังไม่ได้ push
+
+- **จอกระพริบขาว/ดำตอนปล่อยท่าแรง:** เอาออก เหลือหยุดจังหวะสั้นๆ กับกล้องสั่น
+- **ตีโดน:** ประกายเล็กลงและน้อยลง ท่าหนักไม่มีวงแหวน รอยไหม้ หรือแสงวาบแล้ว
+- **Monster ตาย:** เอาระเบิดไฟออก เหลือควันกับเศษไฟเล็กน้อย
+- **แสงจากเวท:** สว่างเหลือราว 40% และแสงแฉกเล็กลง
+
+ส่วนที่เก็บไว้เพราะช่วยให้อ่านเกมได้: สัญญาณเตือนก่อนศัตรูโจมตี ประกายตอน parry และฉากระเบิดใน cutscene
+
+ผมยังไม่ได้ลองสู้จริง ช่วย refresh แล้วตีมอนสเตอร์กับใช้สกิลดู ถ้าโอเคบอก "push" ผมจะ push และทำ zip ใหม่ให้ เพราะตัวที่อยู่ใน artifacts ยังไม่มีการแก้นี้ครับ
+
+=== USER [2026-12-17 03:35:13 UTC] ===
+push ให้หมด logs ใส่ไปด้วยแล้ว push แล้วเอา ไฟล์ zip มา
+
+> TOOL Bash: (local environment command, omitted)

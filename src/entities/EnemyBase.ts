@@ -351,7 +351,7 @@ export class EnemyBase implements CombatTarget {
       if (this.state === 'FROZEN') this.state = 'CHASE';
       if (this.alive) {
         const c = this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0));
-        this.vfx.spawnBurst(c, 0xbfeeff, 22, 7, 0.35, 0.6, -14);
+        this.vfx.spawnBurst(c, 0xbfeeff, 10, 6, 0.28, 0.45, -14);
         bus.emit('audio:sfx', { name: 'ice_shatter', pitch: this.isBoss ? 0.8 : 1.1 });
       }
     }
@@ -402,21 +402,12 @@ export class EnemyBase implements CombatTarget {
     const finalDmg = Math.max(1, Math.round(dmg * staggerMult * gapMult));
     this.hp = Math.max(0, this.hp - finalDmg);
     this.animator.triggerHitFlash(source === 'ice' ? 0x7fd4ff : source === 'cleave' ? 0x38e8ff : 0xffddaa, 0.16);
-    this.vfx.spawnBurst(
-      this.position.clone().add(new THREE.Vector3(0, this.height * 0.55, 0)),
-      source === 'ice' ? 0x8be2ff : source === 'cleave' ? 0x38e8ff : source === 'phoenix' ? 0xff6b22 : 0xffcc77,
-      10,
-      7.5,
-      0.42,
-      0.4,
-      -12,
-    );
     {
-      // Soft elemental hit bloom toward the attacker side
+      // One small elemental puff toward the attacker side
       _projOrigin.set(this.position.x - knockbackDir.x * this.radius * 0.6, this.position.y + this.height * 0.55, this.position.z - knockbackDir.z * this.radius * 0.6);
       const pal = source === 'ice' ? 'FROST' : source === 'cleave' ? 'ARC' : source === 'parry_reflect' ? 'SOLAR' : 'FIRE';
-      const k = Math.min(2.2, 0.6 + finalDmg / 40);
-      this.vfx.fx.burst(_projOrigin, pal, { count: Math.round(18 * k), speed: 5 + 2 * k, size: 0.45 * k, life: 0.35, smoke: source === 'melee' ? 2 : 0 });
+      const k = Math.min(1.5, 0.6 + finalDmg / 60);
+      this.vfx.fx.burst(_projOrigin, pal, { count: Math.round(6 * k), speed: 4 + k, size: 0.3 * k, life: 0.28, smoke: source === 'melee' ? 1 : 0 });
     }
 
     if (!this.isBoss && this.state !== 'FROZEN') {
@@ -454,9 +445,9 @@ export class EnemyBase implements CombatTarget {
     this.hpBarBg.visible = false;
     this.animator.setFrozen(false);
     this.animator.setPose('dead', 0.7);
-    this.vfx.spawnBurst(this.position.clone().add(new THREE.Vector3(0, this.height * 0.5, 0)), 0xff8c42, 18, 8, 0.55, 0.7, -8);
-    _projOrigin.set(this.position.x, this.position.y + this.height * 0.5, this.position.z);
-    this.vfx.fx.burst(_projOrigin, 'FIRE', { count: 50, speed: 6, size: 0.8 + this.radius * 0.3, life: 0.8, smoke: 18, upward: 0.9 });
+        _projOrigin.set(this.position.x, this.position.y + this.height * 0.5, this.position.z);
+    // Death: mostly smoke with a few embers
+    this.vfx.fx.burst(_projOrigin, 'FIRE', { count: 10, speed: 3.5, size: 0.4 + this.radius * 0.15, life: 0.6, smoke: 14, upward: 0.9 });
     if (!this.isBoss) {
       bus.emit('enemy:killed', {
         id: this.id,

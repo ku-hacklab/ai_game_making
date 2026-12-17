@@ -558,14 +558,13 @@ async function bootstrap(): Promise<void> {
       const clubSparkCol = player.weaponTier === 1 ? 0xb8e8ff : 0xeadbc8;
       vfx.spawnSparks(hitPos, clubSparkCol, isHeavy ? 8 : 4, isHeavy ? 9 : 6, 0.55, 0.26, -15);
     } else {
-      vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 42 : 16, isHeavy ? 18 : 11, isHeavy ? 1.3 : 0.9, 0.45, -15);
+      vfx.spawnSparks(hitPos, wpnCol, isHeavy ? 12 : 6, isHeavy ? 11 : 8, isHeavy ? 0.7 : 0.55, 0.3, -15);
     }
     // Check frozen crystal shatter on melee strike!
     if (target instanceof EnemyBase && target.isFrozen) {
       target.frozenTimer = 0;
-      vfx.spawnCrystalShards(hitPos, 50, 20, 0x9eeeff);
-      vfx.flashSpellLight(hitPos, 0x52e0ff, 34, 46, 0.55);
-      vfx.triggerImpact('HEAVY', hitPos);
+      vfx.spawnCrystalShards(hitPos, 18, 14, 0x9eeeff);
+      vfx.flashSpellLight(hitPos, 0x52e0ff, 18, 20, 0.3);
       bus.emit('audio:sfx', { name: 'ice_shatter' });
     }
     if (isHeavy) {
@@ -573,11 +572,8 @@ async function bootstrap(): Promise<void> {
         vfx.spawnClouds(player.position, 0xd8c8b0, 4, 4.5, 0.6, 1.5, 0.45, 1.2);
         interactivity.affectArea(player.position, 4.2, 'TOPLE', player.position);
       } else {
-        vfx.triggerImpact('LIGHT', player.position);
-        vfx.spawnRing(player.position, wpnCol, 0.8, 12.5, 0.44);
-        vfx.spawnClouds(player.position, 0xd8c8b0, 14, 8, 1.0, 3.2, 0.75, 1.5);
-        vfx.spawnScorchDecal(player.position, 1.35, 8.0);
-        vfx.flashSpellLight(hitPos, wpnCol, 22, 34, 0.35);
+        vfx.spawnClouds(player.position, 0xd8c8b0, 6, 5, 0.6, 1.8, 0.5, 1.2);
+        bus.emit('camera:trauma', { amount: 0.3 });
         interactivity.affectArea(player.position, 5.2, 'TOPLE', player.position);
       }
     }
