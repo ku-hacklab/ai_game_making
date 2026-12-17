@@ -206,3 +206,4 @@ Offline tooling (not game code, not shipped): `scripts/teaser_audio.py` and `scr
 - Teaser-only VFX softening: spell point lights, star flares, clouds and particle bursts are scaled down while recording; impact invert off; enemy HP bars hidden. Fight shots skip frames whose mean brightness is above a limit (`flashCut`), which reads as a cut.
 
 - 2026-12-17 (Claude Code): pre-judging self-review. Added `vitest` + `playwright-core` as dev dependencies, `tests/` (SaveSystem + progression/difficulty tables, 11 tests), `npm test` and `npm run check:world`. Split `three` into its own Vite chunk (entry 1.47 MB -> 0.72 MB, three 0.75 MB). Redacted personal e-mail addresses from two Antigravity logs, replaced the banner-only `claude-kit-1216-01.txt` with an honest session note. README gained a "Known limitations" section.
+- 2026-12-17 (Claude Code): AI log for the teaser session added as `ai-logs/claude-personal-1217-02.txt` (sanitised).
