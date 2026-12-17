@@ -18,6 +18,8 @@ export interface DifficultyConfig {
   bossDamageMult: number;
   /** Time scale for enemy AI: faster wind-ups, recoveries and movement above 1. */
   foeSpeed: number;
+  /** Player damage is divided by this, so enemies take longer to kill above 1. */
+  foeToughness: number;
 }
 
 export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
@@ -36,8 +38,9 @@ export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
     aetherPerParry: 25,
     aetherPerPostureBreak: 18,
     parryWindowSec: 0.13,
-    bossDamageMult: 1.15,
+    bossDamageMult: 2.3,
     foeSpeed: 1.2,
+    foeToughness: 1.5,
   },
   STORY: {
     label: 'STORY',
@@ -56,6 +59,7 @@ export const DIFFICULTY_TABLE: Record<Difficulty, DifficultyConfig> = {
     parryWindowSec: 0.25,
     bossDamageMult: 0.55,
     foeSpeed: 1,
+    foeToughness: 1,
   },
 };
 

@@ -848,6 +848,7 @@ async function bootstrap(): Promise<void> {
           (bossPhoenix.engaged && !bossPhoenix.defeated) ||
           (bossIgnisRex.engaged && !bossIgnisRex.defeated);
         const foeDt = dt * DIFFICULTY_TABLE[player.difficulty].foeSpeed;
+        EnemyBase.toughness = DIFFICULTY_TABLE[player.difficulty].foeToughness;
         enemyMgr.update(foeDt, activeZone, player, terrain, engine.camera.position, progression.level);
         roamerSpawner.update(
           foeDt,

@@ -5033,3 +5033,118 @@ s=s[:a]+"        vfx.spawnClouds(player.position, 0xd8c8b0, 6, 5, 0.6, 1.8, 0.5,
 push ให้หมด logs ใส่ไปด้วยแล้ว push แล้วเอา ไฟล์ zip มา
 
 > TOOL Bash: (local environment command, omitted)
+
+=== CLAUDE [2026-12-17 03:35:33 UTC] ===
+ไฟล์ zip อยู่ใน artifacts ชื่อ `emberbound-web.zip` (ราว 46 MB) สร้างจากโค้ดล่าสุด มี `index.html` อยู่ชั้นบนสุดและตรวจไฟล์แล้วไม่เสีย
+
+push แล้ว (`40d3b9d` บน `main`) พร้อม log ของ session นี้ สแกนไม่เจอ key
+
+**ที่ต้องทำต่อ** (ตอนนี้ 10:35 ส่งได้ถึง 15:00):
+1. **อัพ itch.io:** Edit game → ลบไฟล์เก่า → อัพ zip ใหม่ → ติ๊ก **This file will be played in the browser** → Save
+2. **เล่นทดสอบบน itch.io:** เริ่มเกมใหม่ ฝึกกับพ่อ ข้ามสะพาน ตีมอนสเตอร์ และกด `F9` ดูตอนจบ
+3. **ส่งลิงก์** itch.io กับ https://github.com/ku-hacklab/ai_game_making ผ่านลิงก์ส่งงานของผู้จัด
+
+Log ที่ push ไปครอบคลุมถึงก่อนข้อความนี้ ถ้าแก้อะไรต่อ ให้บอกก่อนปิด session ผมจะอัพเดต log ให้ครับ
+
+=== USER [2026-12-17 03:37:22 UTC] ===
+แก้เอา ui ปุ่ม G ออก แล้ทำกล่อ
+
+=== USER [2026-12-17 03:37:24 UTC] ===
+[Request interrupted by user]
+
+=== CLAUDE [2026-12-17 03:37:50 UTC] ===
+No response requested.
+
+=== USER [2026-12-17 03:37:50 UTC] ===
+แก้เอา ui ปุ่ม G ออก แล้ทำกล่องสอนเล่นล่างขวา ให้เล็กลงหน่อย แล้วโหมด emberbound ขอยากกว่านี้ 3 เท่า
+
+> TOOL Bash: grep -rn -i "world inspect\|\[G\]" src --include=*.ts --include=*.css | head; grep -n "inspectBtn\|inspectHint\|inspectPill\|setInspectModeActive" -A14 src/ui/StoryOverlay.ts | head -60; grep -n "toughness\|static " src/entities/EnemyBase.ts | head; TZ=Asia/Bangkok date +%H:%M
+  RESULT: src/main.ts:688:        speaker: 'World Inspect',
+src/main.ts:689:        text: 'Free-Fly Inspection Enabled — Mobs & Cutscenes Paused. WASD Move · Space/E Ascend · C/Ctrl Descend · Shift Boost · [G] Exit.',
+src/main.ts:695:        speaker: 'World Inspect',
+src/narrative/CottageKit.ts:316:    else this.parts.set(mat, [g]);
+src/ui/StoryOverlay.ts:9: * zone banner, sparring tracker, combo banner, Dimension Cleave preview and the [G] inspect pill.
+src/ui/StoryOverlay.ts:316:    this.inspect.textContent = active ? '[G] Free fly · Space/E up · C down · Shift boost' : '[G] World inspect';
+src/combat …[truncated]
+
+> TOOL Bash: python3 -I - <<'EOF'
+def sub(p, old, new, n=1):
+    s = open(p).read()
+    assert s.count(old) == n, (p, old, s.count(old))
+    open(p, 'w').write(s.replace(old, new))
+sub('src/ui/StoryOverlay.ts', "    this.inspect.textContent = active ? '[G] Free fly · Space/E up · C down · Shift boost' : '[G] World inspect';\n",
+    "    // Nothing on screen during normal play; the key help only appears while free-flying.\n    this.inspect.textContent = '[G] Free fly · Space/E up · C down · Shift boost';\n    this.inspect.style.display = active ? '' : 'none';\n")
+t='src/ui/Tutorial.ts'
+s=open(t).read()
+a=s.index("#hud .tutorial { right:"); b=s.index("@media (max-width: 760px)",a); e=s.index("`;",b)
+s=s[:a]+"""#hud .tutorial { right: var(--right); bottom: calc(var(--bottom) + 46px); width: 224px; transform-origin: bottom right; padding: 9px 12px 10px;
+  background: #14100ce0; border: 1px solid var(--gold); border-radius: 9px; box-shadow: 0 3px 10px #0008;
+  opacity: 0; translate: 12px 0; transition: opacity .3s, translate .3s }
+#hud .tutorial.shown { opacity: 1; translate: 0 0 }
+#hud .tutorial kbd { display: inline-block; min-width: 28px; margin-right: 4px; padding: 4px 7px; text-align: center;
+  font: 600 12px/1 system-ui, sans-serif; color: #fff1cf; border: 1px solid var(--gold); border-radius: 5px }
+#hud .tutorial h4 { margin: 6px 0 2px; font-size: 15px; color: #ffdf88 }
+#hud .tutorial p { margin: 0; font: 12px/1.45 system-ui, sans-serif; color: #f4ead2 }
+#hud .hints { display: none } /* the tutorial card teaches the controls */
+@media (max-width: 760px) { #hud .tutorial { width: 190px; bottom: calc(var(--bottom) + 130px); scale: .85 } }"""+s[e:]
+s=s.replace("on the right side of the HUD","in the bottom-right corner of the HUD")
+open(t,'w').write(s)
+c='src/combat/CombatConstants.ts'
+sub(c,"bossDamageMult: 1.15,","bossDamageMult: 2.3,")
+sub(c,"foeSpeed: 1.2,","foeSpeed: 1.2,\n    foeToughness: 1.5,")
+sub(c,"foeSpeed: 1,","foeSpeed: 1,\n    foeToughness: 1,")
+sub(c,"  foeSpeed: number;\n}","  foeSpeed: number;\n  /** Player damage is divided by this, so enemies take longer to kill above 1. */\n  foeToughness: number;\n}")
+e='src/entities/EnemyBase.ts'
+sub(e,"const finalDmg = Math.max(1, Math.round(dmg * staggerMult * gapMult));","const finalDmg = Math.max(1, Math.round((dmg * staggerMult * gapMult) / EnemyBase.toughness));")
+s=open(e).read()
+import re
+s,n=re.subn(r"(export (?:abstract )?class EnemyBase[^\n]*\{\n)",r"\1  /** Set from the difficulty table: divides all damage the player deals. */\n  static toughness = 1;\n",s); assert n==1
+open(e,'w').write(s)
+m='src/main.ts'
+sub(m,"        const foeDt = dt * DIFFICULTY_TABLE[player.difficulty].foeSpeed;\n","        const foeDt = dt * DIFFICULTY_TABLE[player.difficulty].foeSpeed;\n        EnemyBase.toughness = DIFFICULTY_TABLE[player.difficulty].foeToughness;\n")
+EOF
+npm run build 2>&1 | grep -E "error|built in"; git status --short; TZ=Asia/Bangkok date +%H:%M
+  RESULT: ✓ built in 523ms
+ M src/combat/CombatConstants.ts
+ M src/entities/EnemyBase.ts
+ M src/main.ts
+ M src/ui/StoryOverlay.ts
+ M src/ui/Tutorial.ts
+10:38
+
+=== CLAUDE [2026-12-17 03:38:13 UTC] ===
+ทำครบแล้ว build ผ่าน ยังไม่ได้ commit/push และยังไม่ได้ลองเล่นจริง
+
+- **ปุ่ม G:** เอาป้าย `[G] World inspect` ออกแล้ว ปุ่ม G ยังใช้ได้ และจะโชว์วิธีบังคับเฉพาะตอนอยู่ในโหมดบินสำรวจ
+- **กล่องสอนเล่น:** ย้ายไปล่างขวาและเล็กลง พร้อมเอาข้อความปุ่มเดิมตรงมุมนั้นออกไม่ให้ทับกัน
+- **EMBERBOUND:** ยากขึ้นราว 3 เท่า โดยรวมสองอย่างเข้าด้วยกัน ส่วน STORY เหมือนเดิม
+
+| | เดิม | ใหม่ |
+|---|---|---|
+| ดาเมจจากศัตรู (ตัวคูณ) | 1.15 | **2.3** (แรง 2 เท่า) |
+| ความอึดของศัตรู | 1x | **1.5x** (ฆ่านานขึ้น) |
+
+ผมไม่ได้คูณดาเมจ 3 เท่าตรงๆ เพราะบอสบางท่าจะตีทีเดียวตายจากเลือดเต็ม ตอนนี้ท่าแรงสุดของบอสกินเลือดราว 80% ส่วนมากโดนสองทีก็ตาย
+
+**ตอน demo ให้กรรมการเลือก STORY** เพราะค่าเริ่มต้นคือ EMBERBOUND ซึ่งตอนนี้ยากมาก
+
+ลองสู้ Frostfang (`F5`) ดูครับ ถ้าโอเคบอก "push" ผมจะ push พร้อม log และทำ zip ใหม่ให้
+
+=== USER [2026-12-17 03:40:02 UTC] ===
+count hit ui กับ กล่องสอนเล่นมันทับกัน เอากล่องสอนเล่นขึ้นไปหน่อย
+
+> TOOL Bash: sed -i 's/bottom: calc(var(--bottom) + 46px); width: 224px/bottom: calc(var(--bottom) + 130px); width: 224px/; s/bottom: calc(var(--bottom) + 130px); scale: .85/bottom: calc(var(--bottom) + 200px); scale: .85/' src/ui/Tutorial.ts && grep -n "bottom: calc" src/ui/Tutorial.ts; npm run build 2>&1 | grep -E "error|built in"; TZ=Asia/Bangkok date +%H:%M
+  RESULT: 65:#hud .tutorial { right: var(--right); bottom: calc(var(--bottom) + 130px); width: 224px; transform-origin: bottom right; padding: 9px 12px 10px;
+74:@media (max-width: 760px) { #hud .tutorial { width: 190px; bottom: calc(var(--bottom) + 200px); scale: .85 } }`;
+✓ built in 495ms
+10:40
+
+=== CLAUDE [2026-12-17 03:40:09 UTC] ===
+ย้ายกล่องสอนเล่นขึ้นไปอีกให้พ้นตัวนับคอมโบแล้ว build ผ่าน ลอง refresh แล้วตีมอนสเตอร์ดูครับ ถ้ายังทับอยู่ส่งรูปมาได้เลย
+
+ยังไม่ได้ push ถ้าโอเคบอก "push" ผมจะ push พร้อม log และทำ zip ใหม่ (ตอนนี้ 10:40)
+
+=== USER [2026-12-17 03:44:41 UTC] ===
+Push แล้วส่ง zip ใหม่มา
+
+> TOOL Bash: (local environment command, omitted)

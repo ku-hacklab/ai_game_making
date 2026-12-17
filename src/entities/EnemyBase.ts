@@ -67,6 +67,8 @@ function getGlintTexture(): THREE.CanvasTexture {
 }
 
 export class EnemyBase implements CombatTarget {
+  /** Set from the difficulty table: divides all damage the player deals. */
+  static toughness = 1;
   readonly id: string;
   readonly assetKey: AssetKey;
   readonly zoneId: number;
@@ -399,7 +401,7 @@ export class EnemyBase implements CombatTarget {
     if (!this.alive || this.emergeTimer > 0) return;
     const staggerMult = this.state === 'STAGGERED' ? 1.45 : 1.0;
     const gapMult = computeLevelGapScaling(this.currentPlayerLevel, this.level).damageDealtMult;
-    const finalDmg = Math.max(1, Math.round(dmg * staggerMult * gapMult));
+    const finalDmg = Math.max(1, Math.round((dmg * staggerMult * gapMult) / EnemyBase.toughness));
     this.hp = Math.max(0, this.hp - finalDmg);
     this.animator.triggerHitFlash(source === 'ice' ? 0x7fd4ff : source === 'cleave' ? 0x38e8ff : 0xffddaa, 0.16);
     {
